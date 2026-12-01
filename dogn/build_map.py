@@ -18,6 +18,7 @@ def tm(lon, lat):
     return x, -y
 
 arcs = [[tm(*p) for p in arc] for arc in t['arcs']]
+arcs_m = arcs  # projected metres, full resolution (for areas)
 xs = [p[0] for arc in arcs for p in arc]; ys = [p[1] for arc in arcs for p in arc]
 minx, maxx, miny, maxy = min(xs), max(xs), min(ys), max(ys)
 W = 1000.0
@@ -69,6 +70,13 @@ def path(pts):
         if dx or dy: d.append(f"{dx} {dy}")
     return out[0] + " ".join(d) + "z"
 
+def ring_m(ring):
+    pts = []
+    for i in ring:
+        a_ = arcs_m[i] if i >= 0 else arcs_m[~i][::-1]
+        pts += a_ if not pts else a_[1:]
+    return pts
+
 MIN_AREA = 2500  # in (Q units)^2 => 25 sq viewBox units; drop tiny islets
 arc_use = {}
 kommuner = []
@@ -98,9 +106,14 @@ for g in geoms:
                 sy = sum((pts[k][1] + pts[k+1][1]) * (pts[k][0]*pts[k+1][1] - pts[k+1][0]*pts[k][1]) for k in range(len(pts)-1)) / (6*A)
                 w = abs(A); cx += sx * w; cy += sy * w; wsum += w
     # label anchor: centroid of largest outer ring if it falls inside, else weighted
+    km2 = 0
+    for poly in polys:
+        for ri, ring in enumerate(poly):
+            ar = abs(area(ring_m(ring))) / 1e6
+            km2 += ar if ri == 0 else -ar
     names = [n.strip() for n in pr['kommunenavn'].split(' - ')]
     kommuner.append({'nr': pr['kommunenummer'], 'navn': names, 'd': ''.join(d),
-                     'c': [round(cx / wsum), round(cy / wsum)] if wsum else [round((bx[0]+bx[2])/2), round((bx[1]+bx[3])/2)], 'b': [round(v) for v in bx]})
+                     'a': round(km2), 'c': [round(cx / wsum), round(cy / wsum)] if wsum else [round((bx[0]+bx[2])/2), round((bx[1]+bx[3])/2)], 'b': [round(v) for v in bx]})
 
 # meshes: coast (arc used once), fylke borders, kommune borders
 coast, fyl, kom = [], [], []
@@ -113,6 +126,14 @@ for i, users in arc_use.items():
     elif len({x[:2] for x in u}) > 1: fyl.append(seg)
     elif len(u) > 1: kom.append(seg)
 
+by = {k['nr']: k for k in kommuner}
+for k in kommuner: k['nb'] = set()
+for i, users in arc_use.items():
+    u = sorted(set(users))
+    for x in u:
+        for y in u:
+            if x != y: by[x]['nb'].add(y)
+for k in kommuner: k['nb'] = sorted(k['nb'])
 data = {'w': round(W * Q), 'h': round(H * Q), 'kommuner': kommuner,
         'mesh': {'fylke': ''.join(fyl), 'kommune': ''.join(kom)},
         'kilde': 'Kartverket (CC BY 4.0) via robhop/fylker-og-kommuner'}
