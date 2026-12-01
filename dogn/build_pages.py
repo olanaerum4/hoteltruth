@@ -93,6 +93,13 @@ def main():
     shutil.rmtree(DIST, ignore_errors=True)
     os.makedirs(DIST)
     shutil.copy(os.path.join(ROOT, 'kart.json'), DIST)
+    url, key = os.environ.get('SUPABASE_URL', ''), os.environ.get('SUPABASE_ANON_KEY', '')
+    if url and key:
+        prov = [p.strip() for p in os.environ.get('DOGN_PROVIDERS', 'google').split(',') if p.strip()]
+        with open(os.path.join(DIST, 'config.js'), 'w', encoding='utf-8') as fh:
+            fh.write('window.DOGN = ' + json.dumps({'supabaseUrl': url, 'supabaseAnonKey': key, 'providers': prov}) + ';\n')
+    else:
+        shutil.copy(os.path.join(ROOT, 'config.js'), DIST)
     game = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
     og = f'<link rel="canonical" href="{SITE}/"><meta property="og:title" content="døgn – kan du alle kommunene i Norge?"><meta property="og:description" content="Skriv inn alle fylker og kommuner og se kartet fylles. Ny utfordring hvert døgn."><meta property="og:type" content="website">'
     with open(os.path.join(DIST, 'index.html'), 'w', encoding='utf-8') as f:
