@@ -123,6 +123,7 @@ def main():
     shutil.rmtree(DIST, ignore_errors=True)
     os.makedirs(DIST)
     shutil.copy(os.path.join(ROOT, 'kart.json'), DIST)
+    shutil.copy(os.path.join(ROOT, 'steder.json'), DIST)
     if os.path.exists(os.path.join(ROOT, 'fakta.json')):
         shutil.copy(os.path.join(ROOT, 'fakta.json'), DIST)
     url, key = os.environ.get('SUPABASE_URL', ''), os.environ.get('SUPABASE_ANON_KEY', '')
@@ -135,7 +136,7 @@ def main():
     game = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
     # The game lives at /spill, so its data files are loaded from the site root
     for a, b in (('fetch("kart.json")', 'fetch("/kart.json")'), ('fetch("fakta.json")', 'fetch("/fakta.json")'),
-                 ('<script src="config.js">', '<script src="/config.js">')):
+                 ('<script src="config.js">', '<script src="/config.js">'), ('fetch("steder.json")', 'fetch("/steder.json")')):
         assert a in game, a
         game = game.replace(a, b)
     og = (f'<title>Spill døgn – kan du alle kommunene i Norge?</title><link rel="canonical" href="{SITE}/spill">'

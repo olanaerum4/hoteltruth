@@ -8,6 +8,9 @@ Geografispill om Norge: skriv inn alle fylker og kommuner og se kartet fylles. N
 - `build_map.py` – lager `kart.json`: `python3 build_map.py Kommuner-M.topojson kart.json 3`
 - `build_pages.py` – bygger nettstedet til `dist/`: spillet, én side per kommune (`/lom`), oversikten `/kommuner`, `sitemap.xml` og `robots.txt`
 - `fakta.json` – fakta og funfacts for alle kommuner, brukt av kommunesidene og spillet
+- `steder.json` – kategoriene i «Norge på kartet»: de 60 største tettstedene (SSB), 50 kjente fjell, de 50 største innsjøene og de 50 største øyene (Wikidata)
+- `fetch_steder.py` – lager `steder.json` på nytt: `python3 fetch_steder.py` (bruker samme kartprojeksjon som `kart.json`)
+- `landing.py` – landingssiden på `/`. Spillet ligger på `/spill`
 - `fetch_facts.py` – lager `fakta.json` på nytt. Kjør den én gang i året, etter at SSB har publisert nye folketall (februar): `python3 fetch_facts.py --year 2027`
 
 ### Kilder for kommunefakta

@@ -180,6 +180,10 @@ def build_landing(*, K, KM, FK, by_f, FYLKER, fpath, SITE, HEAD, SUN, nb):
         ('#fylker', '15', 'Fylkene', 'Den perfekte oppvarmingen'),
         ('#kommuner', '357', 'Alle kommunene', 'Den ultimate testen'),
         ('', '46', 'Ett fylke om gangen', 'Fra Oslo til Finnmark'),
+        ('#tettsteder', '60', 'Tettstedene', 'De største byene og tettstedene'),
+        ('#fjell', '50', 'Fjellene', 'Fra Galdhøpiggen til Stetind'),
+        ('#innsjoer', '50', 'Innsjøene', 'Fra Mjøsa og nedover'),
+        ('#oyer', '50', 'Øyene', 'Fra Hinnøya og nedover'),
     ]
     modes_html = ''.join(f'<a class="mode" href="/spill{h}"><span class="n cond">{n}</span><b>{e(t)}</b><small>{e(s)}</small></a>' for h, n, t, s in modes)
     feats = [
@@ -218,7 +222,7 @@ def build_landing(*, K, KM, FK, by_f, FYLKER, fpath, SITE, HEAD, SUN, nb):
 </section>
 
 <section class="wrap">
-  <h2 class="cond">Velg utfordring</h2><p class="sub">Start rolig med fylkene, eller gå rett på alle 357.</p>
+  <h2 class="cond">Velg utfordring</h2><p class="sub">Kommuner og fylker, eller tettsteder, fjell, innsjøer og øyer. Start rolig, eller gå rett på alle 357.</p>
   <div class="modes">{modes_html}</div>
 </section>
 
@@ -245,7 +249,7 @@ def build_landing(*, K, KM, FK, by_f, FYLKER, fpath, SITE, HEAD, SUN, nb):
 <footer><div class="wrap"><span>døgn · Kart: Kartverket (CC BY 4.0) · Fakta: SSB, Wikidata, Wikipedia</span><span><a href="/kommuner">Alle kommuner</a> · <a href="/spill#personvern">Personvern</a></span></div></footer>
 <script>
 (()=>{{
-const R=["dagens","fylker","kommuner","personvern","ovelse"];
+const R=["dagens","fylker","kommuner","personvern","ovelse","tettsteder","fjell","innsjoer","oyer"];
 const toGame=()=>{{const h=decodeURIComponent(location.hash.slice(1));if(h&&(R.includes(h)||/^(k|f|fylke)-/.test(h))){{location.replace("/spill#"+encodeURIComponent(h));return true}}return false}};
 addEventListener("hashchange",toGame);if(toGame())return;
 const F={json.dumps(fyl, ensure_ascii=False)};
