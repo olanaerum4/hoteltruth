@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Prosjekter</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗂️</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/config.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <!-- Innlogging -->
+  <main id="login" class="login" hidden>
+    <form id="login-form" class="card login-card">
+      <div class="logo">🗂️</div>
+      <h1>Prosjekter</h1>
+      <p class="muted" id="login-tekst">Logg inn for å se prosjektene dine.</p>
+      <label>E-post<input type="email" name="epost" autocomplete="email" required></label>
+      <label>Passord<input type="password" name="passord" autocomplete="current-password" minlength="8" required></label>
+      <button class="btn primary" type="submit" id="login-knapp">Logg inn</button>
+      <p class="feil" id="login-feil" hidden></p>
+      <button class="lenkeknapp" type="button" id="bytt-modus">Første gang? Opprett konto</button>
+    </form>
+  </main>
+
+  <!-- Oppsett mangler -->
+  <main id="oppsett" class="login" hidden>
+    <div class="card login-card">
+      <div class="logo">🛠️</div>
+      <h1>Nesten klar</h1>
+      <p class="muted">Legg inn Supabase-URL og anon-nøkkel i <code>config.js</code> for å ta siden i bruk.</p>
+    </div>
+  </main>
+
+  <!-- Ingen tilgang -->
+  <main id="ingen-tilgang" class="login" hidden>
+    <div class="card login-card">
+      <div class="logo">🔒</div>
+      <h1>Ingen tilgang</h1>
+      <p class="muted">Denne siden er privat.</p>
+      <button class="btn" id="logg-ut-2">Logg ut</button>
+    </div>
+  </main>
+
+  <!-- Appen -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand">🗂️ <span>Prosjekter</span></div>
+      <div class="sok"><input id="sok" type="search" placeholder="Søk i prosjekter, tagger, notater …"></div>
+      <button class="btn primary" id="nytt">+ Nytt prosjekt</button>
+      <button class="btn ghost" id="logg-ut" title="Logg ut">Logg ut</button>
+    </header>
+
+    <section class="stats" id="stats"></section>
+
+    <nav class="filter" id="filter">
+      <button data-status="alle" class="chip valgt">Alle</button>
+      <button data-status="aktiv" class="chip">🚀 Aktive</button>
+      <button data-status="ide" class="chip">💡 Idéer</button>
+      <button data-status="pause" class="chip">⏸️ På pause</button>
+      <button data-status="ferdig" class="chip">✅ Ferdige</button>
+      <button data-status="arkivert" class="chip">📦 Arkivert</button>
+      <span class="spacer"></span>
+      <label class="sorter">Sorter
+        <select id="sortering">
+          <option value="oppdatert">Sist oppdatert</option>
+          <option value="prioritet">Prioritet</option>
+          <option value="frist">Frist</option>
+          <option value="navn">Navn</option>
+        </select>
+      </label>
+    </nav>
+
+    <section class="grid" id="liste"></section>
+    <p class="tom" id="tom" hidden>Ingen prosjekter her ennå — trykk <b>+ Nytt prosjekt</b> for å komme i gang ✨</p>
+  </div>
+
+  <!-- Prosjekt-dialog -->
+  <dialog id="dialog">
+    <form id="skjema" method="dialog">
+      <div class="dialog-hode">
+        <h2 id="dialog-tittel">Nytt prosjekt</h2>
+        <button type="button" class="lukk" id="lukk" aria-label="Lukk">×</button>
+      </div>
+      <div class="felt-rad">
+        <label class="vid">Navn<input name="navn" required maxlength="120"></label>
+        <label>Farge<input name="farge" type="color" value="#6366f1"></label>
+      </div>
+      <label>Beskrivelse<textarea name="beskrivelse" rows="2"></textarea></label>
+      <div class="felt-rad">
+        <label>Status
+          <select name="status">
+            <option value="ide">💡 Idé</option>
+            <option value="aktiv">🚀 Aktiv</option>
+            <option value="pause">⏸️ På pause</option>
+            <option value="ferdig">✅ Ferdig</option>
+            <option value="arkivert">📦 Arkivert</option>
+          </select>
+        </label>
+        <label>Prioritet
+          <select name="prioritet">
+            <option value="1">🔥 Høy</option>
+            <option value="2">Middels</option>
+            <option value="3">Lav</option>
+          </select>
+        </label>
+        <label>Frist<input name="frist" type="date"></label>
+      </div>
+      <label>Neste steg<input name="neste_steg" maxlength="300" placeholder="Hva er det neste du skal gjøre?"></label>
+      <div class="felt-rad">
+        <label class="vid">Nettside<input name="lenke" type="url" placeholder="https://…"></label>
+        <label class="vid">Repo<input name="repo" type="url" placeholder="https://github.com/…"></label>
+      </div>
+      <label>Tagger <span class="muted">(kommaseparert)</span><input name="tagger" placeholder="vercel, supabase, hobby"></label>
+      <label>Notater<textarea name="notater" rows="4"></textarea></label>
+
+      <div id="oppgave-seksjon" hidden>
+        <h3>Oppgaver</h3>
+        <ul id="oppgaver" class="oppgaver"></ul>
+        <div class="ny-oppgave">
+          <input id="ny-oppgave" placeholder="Ny oppgave … (Enter)">
+          <button type="button" class="btn" id="legg-til-oppgave">Legg til</button>
+        </div>
+      </div>
+
+      <div class="dialog-fot">
+        <button type="button" class="btn fare" id="slett" hidden>Slett</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn ghost" id="avbryt">Avbryt</button>
+        <button type="submit" class="btn primary" value="lagre">Lagre</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>
