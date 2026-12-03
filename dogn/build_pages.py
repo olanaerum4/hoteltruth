@@ -133,11 +133,19 @@ def main():
     else:
         shutil.copy(os.path.join(ROOT, 'config.js'), DIST)
     game = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
-    og = f'<link rel="canonical" href="{SITE}/"><meta property="og:title" content="døgn – kan du alle kommunene i Norge?"><meta property="og:description" content="Skriv inn alle fylker og kommuner og se kartet fylles. Ny utfordring hvert døgn."><meta property="og:type" content="website">'
-    with open(os.path.join(DIST, 'index.html'), 'w', encoding='utf-8') as f:
+    # The game lives at /spill, so its data files are loaded from the site root
+    for a, b in (('fetch("kart.json")', 'fetch("/kart.json")'), ('fetch("fakta.json")', 'fetch("/fakta.json")'),
+                 ('<script src="config.js">', '<script src="/config.js">')):
+        assert a in game, a
+        game = game.replace(a, b)
+    og = (f'<title>Spill døgn – kan du alle kommunene i Norge?</title><link rel="canonical" href="{SITE}/spill">'
+          '<meta name="description" content="Skriv inn alle fylker og kommuner i Norge og se kartet fylles. Ny utfordring hvert døgn.">'
+          '<meta property="og:title" content="døgn – kan du alle kommunene i Norge?"><meta property="og:description" content="Skriv inn alle fylker og kommuner og se kartet fylles. Ny utfordring hvert døgn."><meta property="og:type" content="website">')
+    os.makedirs(os.path.join(DIST, 'spill'))
+    with open(os.path.join(DIST, 'spill', 'index.html'), 'w', encoding='utf-8') as f:
         f.write(HEAD + og + '<style>body{margin:0}</style></head><body>' + game + '</body></html>')
 
-    urls = [SITE + '/', SITE + '/kommuner']
+    urls = [SITE + '/', SITE + '/spill', SITE + '/kommuner']
     fpath = lambda fid: '/oslo' if fid == '03' else '/fylke/' + slugify(FYLKER[fid])
     e = html.escape
     FK = load_facts()
@@ -153,9 +161,9 @@ def main():
         return f'''{HEAD}<title>{e(title)}</title><meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{url}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="article"><meta property="og:url" content="{url}"><meta property="og:locale" content="nb_NO">{img}
 {lds}{PAGE_CSS}</head><body><main>
-<header class="top"><a class="logo cond" href="/">{SUN}døgn</a><nav class="topnav"><a href="/kommuner">Alle kommuner</a><a class="btn gold" href="/">Spill</a></nav></header>
+<header class="top"><a class="logo cond" href="/">{SUN}døgn</a><nav class="topnav"><a href="/kommuner">Alle kommuner</a><a class="btn gold" href="/spill">Spill</a></nav></header>
 {body}
-<footer class="foot">Fakta: {e(", ".join(meta.get("kilder", {}).values()))}. Folketall og areal per 1. januar {year}. Funfacts er regnet ut fra disse tallene og kartet. <a href="/kommuner">Alle kommuner</a> · <a href="/">Spill døgn</a></footer>
+<footer class="foot">Fakta: {e(", ".join(meta.get("kilder", {}).values()))}. Folketall og areal per 1. januar {year}. Funfacts er regnet ut fra disse tallene og kartet. <a href="/kommuner">Alle kommuner</a> · <a href="/spill">Spill døgn</a></footer>
 </main></body></html>'''
 
     for k in K:
@@ -230,7 +238,7 @@ def main():
 <p class="lead">{e(lead)}</p>
 <div class="facts">{cards_html}</div>
 {ffl}
-<div class="cta"><a class="btn gold" href="/#fylke-{k['f']}">Kan du alle kommunene i {e(f)}?</a><a class="btn" href="/#kommuner">Alle 357 kommunene</a></div>
+<div class="cta"><a class="btn gold" href="/spill#fylke-{k['f']}">Kan du alle kommunene i {e(f)}?</a><a class="btn" href="/spill#kommuner">Alle 357 kommunene</a></div>
 </div><div class="col side">{fig}<svg class="map" viewBox="{view}" role="img" aria-label="Kart over {e(f)} med {e(k['name'])} markert">{svg}</svg></div></div>
 {about}
 <section class="card"><h2 class="cond">Nabokommuner</h2>{nbl}</section>
@@ -295,7 +303,7 @@ def main():
 <p class="lead">{e(lead)}</p>
 <div class="facts">{cards_html}</div>
 {ffl}
-<div class="cta"><a class="btn gold" href="/#fylke-{fid}">Kan du alle {len(kids)} kommunene?</a><a class="btn" href="/kommuner">Alle fylker og kommuner</a></div>
+<div class="cta"><a class="btn gold" href="/spill#fylke-{fid}">Kan du alle {len(kids)} kommunene?</a><a class="btn" href="/kommuner">Alle fylker og kommuner</a></div>
 </div><div class="col side"><svg class="map fmap" viewBox="{view}" role="img" aria-label="Kart over {e(fname)}. Trykk på en kommune for å lese om den.">{svg}</svg><p class="muted maphint">Trykk på en kommune i kartet for å lese om den.</p>{fig}</div></div>
 <section class="card"><h2 class="cond">Kommunene i {e(fname)}</h2><p class="muted">Trykk på en overskrift for å sortere.</p><div class="tw"><table class="ktab"><thead><tr><th>Kommune</th><th>Innbyggere</th><th>km²</th></tr></thead><tbody>{rows}</tbody></table></div></section>
 {about}
@@ -321,7 +329,7 @@ def main():
         secs += (f'<section class="card fy" id="fylke-{fid}"><h2 class="cond"><a class="hl" href="{fpath(fid)}">{e(FYLKER[fid])}</a> <small class="muted">{len(kids)} {"kommune" if len(kids) == 1 else "kommuner"}'
                  + (f' · {nb(fp)} innbyggere' if fp else '') + '</small></h2><ul class="klist">'
                  + ''.join(f'<li data-n="{e(" ".join(x["navn"]).lower())}"><a href="/{x["slug"]}">{e(x["name"])}</a><span>{nb(kpop(x)) if kpop(x) else ""}</span></li>' for x in kids)
-                 + '</ul>' + (f'<a class="btn sm" href="/#fylke-{fid}">Spill {e(FYLKER[fid])}</a>' if len(kids) > 1 else '') + '</section>')
+                 + '</ul>' + (f'<a class="btn sm" href="/spill#fylke-{fid}">Spill {e(FYLKER[fid])}</a>' if len(kids) > 1 else '') + '</section>')
     hub_body = f'''<h1 class="cond">Alle Norges 357 kommuner</h1>
 <p class="lead">Fakta, kart og funfacts om hver eneste kommune i Norge, fra Lindesnes i sør til Nordkapp i nord. Folketall per 1. januar {year}. Trykk på en kommune for å lese mer, eller test deg selv i spillet.</p>
 <form class="filter" role="search" onsubmit="return false"><input id="q" type="search" placeholder="Finn en kommune …" autocomplete="off" aria-label="Finn en kommune"></form>
@@ -333,6 +341,10 @@ def main():
     hub_ld = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": "Alle Norges kommuner", "url": SITE + "/kommuner", "description": hub_desc}]
     with open(os.path.join(DIST, 'kommuner', 'index.html'), 'w', encoding='utf-8') as fh:
         fh.write(page_shell("Alle Norges 357 kommuner – liste med fakta og kart | døgn", hub_desc, SITE + '/kommuner', hub_body, None, hub_ld))
+
+    from landing import build_landing
+    with open(os.path.join(DIST, 'index.html'), 'w', encoding='utf-8') as fh:
+        fh.write(build_landing(K=K, KM=KM, FK=FK, by_f=by_f, FYLKER=FYLKER, fpath=fpath, SITE=SITE, HEAD=HEAD, SUN=SUN, nb=nb))
 
     with open(os.path.join(DIST, 'sitemap.xml'), 'w', encoding='utf-8') as fh:
         fh.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
