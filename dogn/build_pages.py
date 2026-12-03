@@ -87,6 +87,10 @@ a{color:var(--blue)}.btn.sm{min-height:38px;padding:0 14px;font-size:14px}
 .filter input:focus{outline:3px solid var(--gold);border-color:var(--gold-hot)}
 .fy h2 small{font-family:Archivo,system-ui,sans-serif;font-stretch:100%;font-weight:500;font-size:15px}.klist{list-style:none;margin:0 0 14px;padding:0;columns:200px;column-gap:24px}
 .klist li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--edge);break-inside:avoid}.klist a{font-weight:650;color:var(--ink);text-decoration:none}.klist a:hover,.tops a:hover{color:var(--blue)}.klist span{color:var(--muted);font-variant-numeric:tabular-nums;font-size:14px}
+.hl{color:inherit;text-decoration:none}.hl:hover{color:var(--blue)}
+.fmap a path{cursor:pointer;transition:fill .15s}.fmap a:hover path,.fmap a:focus path{fill:var(--gold-hot)}.maphint{margin:-6px 0 0;text-align:center}
+.tw{overflow-x:auto}.ktab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.ktab th{text-align:left;font-size:13px;color:var(--muted);font-weight:700;padding:6px 8px;border-bottom:1.5px solid var(--edge);cursor:pointer;user-select:none;white-space:nowrap}
+.ktab th[data-d="1"]::after{content:" ↓"}.ktab th[data-d="0"]::after{content:" ↑"}.ktab td{padding:7px 8px;border-bottom:1px solid var(--edge)}.ktab td:not(:first-child),.ktab th:not(:first-child){text-align:right}.ktab a{font-weight:650;color:var(--ink);text-decoration:none}.ktab a:hover{color:var(--blue)}
 [hidden]{display:none!important}.foot{margin-top:32px;color:var(--muted);font-size:13px;line-height:1.5}
 @media(max-width:520px){.klist{columns:2;column-gap:16px}.klist span{display:none}.topnav>a:not(.btn){display:none}h1{font-size:44px}.vap{width:52px}.card{padding:16px}}
 </style>'''
@@ -134,6 +138,7 @@ def main():
         f.write(HEAD + og + '<style>body{margin:0}</style></head><body>' + game + '</body></html>')
 
     urls = [SITE + '/', SITE + '/kommuner']
+    fpath = lambda fid: '/oslo' if fid == '03' else '/fylke/' + slugify(FYLKER[fid])
     e = html.escape
     FK = load_facts()
     meta = FK.get('_', {})
@@ -215,11 +220,11 @@ def main():
                "sameAs": [x for x in ['https://no.wikipedia.org/wiki/' + urllib.parse.quote(wp['t'].replace(' ', '_')) if wp else None, fx.get('web')] if x] or None},
               {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
                   {"@type": "ListItem", "position": 1, "name": "Kommuner", "item": SITE + "/kommuner"},
-                  {"@type": "ListItem", "position": 2, "name": f, "item": f"{SITE}/kommuner#fylke-{k['f']}"},
+                  {"@type": "ListItem", "position": 2, "name": f, "item": SITE + fpath(k['f'])},
                   {"@type": "ListItem", "position": 3, "name": k["name"], "item": url}]}]
         ld = [{a: b for a, b in x.items() if b is not None} for x in ld]
 
-        body = f'''<nav class="crumbs" aria-label="Brødsmuler"><a href="/kommuner">Kommuner</a> › <a href="/kommuner#fylke-{k['f']}">{e(f)}</a> › <span>{e(k['name'])}</span></nav>
+        body = f'''<nav class="crumbs" aria-label="Brødsmuler"><a href="/kommuner">Kommuner</a> › <a href="{fpath(k['f'])}">{e(f)}</a> › <span>{e(k['name'])}</span></nav>
 <div class="grid"><div class="col">
 <div class="khead">{vap}<div><div class="kicker">Kommune i {e(f)} · nr. {e(k['nr'])}</div><h1 class="cond">{e(k['name'])}</h1>{f'<p class="muted alt">Også: {e(", ".join(alt))}</p>' if alt else ''}</div></div>
 <p class="lead">{e(lead)}</p>
@@ -229,10 +234,76 @@ def main():
 </div><div class="col side">{fig}<svg class="map" viewBox="{view}" role="img" aria-label="Kart over {e(f)} med {e(k['name'])} markert">{svg}</svg></div></div>
 {about}
 <section class="card"><h2 class="cond">Nabokommuner</h2>{nbl}</section>
-<section class="card"><h2 class="cond">Alle kommunene i {e(f)}</h2><div class="links">{others}</div></section>'''
+<section class="card"><h2 class="cond"><a class="hl" href="{fpath(k['f'])}">Alle kommunene i {e(f)}</a></h2><div class="links">{others}</div></section>'''
         os.makedirs(os.path.join(DIST, k['slug']))
         with open(os.path.join(DIST, k['slug'], 'index.html'), 'w', encoding='utf-8') as fh:
             fh.write(page_shell(title, desc, url, body, img['u'] if img else None, ld))
+
+    # ---- fylke pages: /fylke/<slug> ----
+    fchips = ''.join(f'<a href="{fpath(fid)}">{e(FYLKER[fid])}</a>' for fid in FYLKER)
+    for fid, fname in FYLKER.items():
+        if fid == '03':
+            continue
+        fx = FK.get('f' + fid, {})
+        kids = sorted(by_f[fid], key=lambda x: x['name'])
+        url = SITE + fpath(fid)
+        urls.append(url)
+        view = sq_view(union([x['b'] for x in kids]), .03)
+        svg = ''.join(f'<a href="/{x["slug"]}"><title>{e(x["name"])}</title><path class="k" d="{x["d"]}" fill-rule="evenodd"/></a>' for x in kids)
+        p, ar = fx.get('p'), fx.get('ar')
+        top = fx.get('top', {})
+        nm = lambda nr: KM[nr]['name'] if nr in KM else ''
+        cards = []
+        if p:
+            cards.append((nb(p), f"innbyggere · nr. {fx['rp']} av 15 fylker"))
+        if ar:
+            cards.append((f"{nb(ar)} km²", f"areal · nr. {fx['ra']} av 15 fylker"))
+        cards.append((str(len(kids)), "kommuner"))
+        if fx.get('sen'):
+            cards.append((e(fx['sen']), "administrasjonssenter", 1))
+        if top.get('most'):
+            cards.append((e(nm(top['most'])), "flest innbyggere", 1))
+        if top.get('big'):
+            cards.append((e(nm(top['big'])), "største kommune", 1))
+        cards_html = ''.join(f'<div><b class="cond{" t" if len(c) > 2 else ""}">{c[0]}</b><small>{e(c[1])}</small></div>' for c in cards)
+        ff = fx.get('ff', [])
+        img = fx.get('img')
+        fig = ''
+        if img:
+            by = f"Foto: {e(img['by'])}, " if img.get('by') else 'Foto: '
+            fig = (f'<figure class="photo"><img src="{e(img["u"])}" alt="{e(fname)}" width="{img.get("w") or 960}" height="{img.get("h") or 640}" decoding="async" referrerpolicy="no-referrer">'
+                   f'<figcaption>{by}<a href="{e(img["src"])}" rel="nofollow">{e(img["lic"])}</a>, via Wikimedia Commons</figcaption></figure>')
+        vap = f'<img class="vap" src="{e(fx["vap"])}" alt="Fylkesvåpenet til {e(fname)}" width="64" height="76" referrerpolicy="no-referrer">' if fx.get('vap') else ''
+        wp = fx.get('wp')
+        about = ''
+        if wp:
+            wurl = 'https://no.wikipedia.org/wiki/' + urllib.parse.quote(wp['t'].replace(' ', '_'))
+            about = (f'<section class="card about"><h2 class="cond">Om {e(fname)}</h2>' + ''.join(f'<p>{e(x)}</p>' for x in wp['x'].split('\n'))
+                     + f'<p class="muted">Utdrag fra <a href="{wurl}">Wikipedia</a> (CC BY-SA 4.0).</p></section>')
+        ffl = (f'<section class="card ff"><h2 class="cond">Visste du?</h2><ul>' + ''.join(f'<li>{e(x)}</li>' for x in ff) + '</ul></section>') if ff else ''
+        rows = ''.join(f'<tr><td><a href="/{x["slug"]}">{e(x["name"])}</a></td><td>{nb(kpop(x))}</td><td>{nb(FK.get(x["nr"], {}).get("ar", x["a"]))}</td></tr>' for x in kids)
+        lead = f"{fname} er et fylke med {len(kids)} kommuner" + (f" og {nb(p)} innbyggere" if p else '') + (f" på {nb(ar)} km²" if ar else '') + "."
+        desc = lead + ' ' + (ff[0] + ' ' if ff else '') + 'Se kart og alle kommunene.'
+        ld = [{"@context": "https://schema.org", "@type": "AdministrativeArea", "name": fname, "description": lead, "url": url,
+               **({"image": img['u']} if img else {}), "containedInPlace": {"@type": "Country", "name": "Norge"}},
+              {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+                  {"@type": "ListItem", "position": 1, "name": "Kommuner", "item": SITE + "/kommuner"},
+                  {"@type": "ListItem", "position": 2, "name": fname, "item": url}]}]
+        body = f'''<nav class="crumbs" aria-label="Brødsmuler"><a href="/kommuner">Kommuner</a> › <span>{e(fname)}</span></nav>
+<div class="grid"><div class="col">
+<div class="khead">{vap}<div><div class="kicker">Fylke · nr. {fid}</div><h1 class="cond">{e(fname)}</h1></div></div>
+<p class="lead">{e(lead)}</p>
+<div class="facts">{cards_html}</div>
+{ffl}
+<div class="cta"><a class="btn gold" href="/#fylke-{fid}">Kan du alle {len(kids)} kommunene?</a><a class="btn" href="/kommuner">Alle fylker og kommuner</a></div>
+</div><div class="col side"><svg class="map fmap" viewBox="{view}" role="img" aria-label="Kart over {e(fname)}. Trykk på en kommune for å lese om den.">{svg}</svg><p class="muted maphint">Trykk på en kommune i kartet for å lese om den.</p>{fig}</div></div>
+<section class="card"><h2 class="cond">Kommunene i {e(fname)}</h2><p class="muted">Trykk på en overskrift for å sortere.</p><div class="tw"><table class="ktab"><thead><tr><th>Kommune</th><th>Innbyggere</th><th>km²</th></tr></thead><tbody>{rows}</tbody></table></div></section>
+{about}
+<section class="card"><h2 class="cond">Andre fylker</h2><div class="links">{fchips}</div></section>
+<script>document.querySelectorAll(".ktab th").forEach((th,i)=>th.addEventListener("click",()=>{{const tb=th.closest("table").tBodies[0],rows=[...tb.rows],num=i>0,dir=th.dataset.d==="1"?-1:1;th.closest("tr").querySelectorAll("th").forEach(x=>delete x.dataset.d);th.dataset.d=dir===1?"1":"0";const v=r=>num?+r.cells[i].textContent.replace(/[^0-9]/g,""):r.cells[i].textContent;rows.sort((a,b)=>(num?(v(b)-v(a)):v(a).localeCompare(v(b),"nb"))*dir);rows.forEach(r=>tb.appendChild(r))}}))</script>'''
+        os.makedirs(os.path.join(DIST, 'fylke', slugify(fname)), exist_ok=True)
+        with open(os.path.join(DIST, 'fylke', slugify(fname), 'index.html'), 'w', encoding='utf-8') as fh:
+            fh.write(page_shell(f"{fname} fylke – kart, kommuner og fakta | døgn", desc, url, body, img['u'] if img else None, ld))
 
     # ---- hub page: /kommuner ----
     fy_order = sorted(by_f, key=lambda fid: list(FYLKER).index(fid))
@@ -247,15 +318,16 @@ def main():
     for fid in fy_order:
         kids = sorted(by_f[fid], key=lambda x: x['name'])
         fp = sum(kpop(x) for x in kids)
-        secs += (f'<section class="card fy" id="fylke-{fid}"><h2 class="cond">{e(FYLKER[fid])} <small class="muted">{len(kids)} {"kommune" if len(kids) == 1 else "kommuner"}'
+        secs += (f'<section class="card fy" id="fylke-{fid}"><h2 class="cond"><a class="hl" href="{fpath(fid)}">{e(FYLKER[fid])}</a> <small class="muted">{len(kids)} {"kommune" if len(kids) == 1 else "kommuner"}'
                  + (f' · {nb(fp)} innbyggere' if fp else '') + '</small></h2><ul class="klist">'
                  + ''.join(f'<li data-n="{e(" ".join(x["navn"]).lower())}"><a href="/{x["slug"]}">{e(x["name"])}</a><span>{nb(kpop(x)) if kpop(x) else ""}</span></li>' for x in kids)
                  + '</ul>' + (f'<a class="btn sm" href="/#fylke-{fid}">Spill {e(FYLKER[fid])}</a>' if len(kids) > 1 else '') + '</section>')
     hub_body = f'''<h1 class="cond">Alle Norges 357 kommuner</h1>
 <p class="lead">Fakta, kart og funfacts om hver eneste kommune i Norge, fra Lindesnes i sør til Nordkapp i nord. Folketall per 1. januar {year}. Trykk på en kommune for å lese mer, eller test deg selv i spillet.</p>
 <form class="filter" role="search" onsubmit="return false"><input id="q" type="search" placeholder="Finn en kommune …" autocomplete="off" aria-label="Finn en kommune"></form>
+<div class="kicker" style="margin:18px 0 8px">Velg et fylke</div><div class="links fchips">{fchips}</div>
 {tops}{secs}
-<script>document.getElementById("q").addEventListener("input",e=>{{const v=e.target.value.trim().toLowerCase();document.querySelectorAll(".klist li").forEach(li=>li.hidden=!!v&&!li.dataset.n.includes(v));document.querySelectorAll(".fy").forEach(s=>s.hidden=!!v&&!s.querySelector("li:not([hidden])"));document.querySelector(".tops").hidden=!!v}})</script>'''
+<script>document.getElementById("q").addEventListener("input",e=>{{const v=e.target.value.trim().toLowerCase();document.querySelectorAll(".klist li").forEach(li=>li.hidden=!!v&&!li.dataset.n.includes(v));document.querySelectorAll(".fy").forEach(s=>s.hidden=!!v&&!s.querySelector("li:not([hidden])"));document.querySelector(".tops").hidden=!!v;document.querySelector(".fchips").hidden=!!v}})</script>'''
     hub_desc = f"Oversikt over alle {len(K)} kommuner i Norge, ordnet etter fylke, med folketall {year}, areal, kart og funfacts. Hvor mange kan du?"
     os.makedirs(os.path.join(DIST, 'kommuner'))
     hub_ld = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": "Alle Norges kommuner", "url": SITE + "/kommuner", "description": hub_desc}]

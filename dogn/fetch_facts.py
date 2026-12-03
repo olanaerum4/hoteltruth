@@ -29,6 +29,8 @@ SAMI_FIRST = {"Hábmer", "Raarvihke", "Unjárga", "Rosse", "Loabák", "Aarborte"
 PLACES = [("Gibraltar", 6.8), ("Manhattan", 59), ("San Marino", 61), ("Liechtenstein", 160), ("Malta", 316),
           ("Andorra", 468), ("Bornholm", 588), ("Singapore", 734), ("Hongkong", 1114), ("Gran Canaria", 1560),
           ("Tenerife", 2034), ("Luxembourg", 2586), ("Mallorca", 3640), ("Kreta", 8336), ("Kypros", 9251)]
+PLACES_BIG = PLACES + [("Jamaica", 10991), ("Montenegro", 13812), ("Slovenia", 20271), ("Wales", 20779),
+                       ("Belgia", 30689), ("Sveits", 41285), ("Nederland", 41850), ("Danmark", 42933)]
 FOTBALLBANE = 105 * 68  # m²
 
 
@@ -72,6 +74,12 @@ Q_MAIN = '''SELECT ?item ?nr ?article ?coa ?img ?centerLabel ?inception ?hpLabel
   OPTIONAL { ?item wdt:P571 ?inception } OPTIONAL { ?item wdt:P610 ?hp . OPTIONAL { ?hp wdt:P2044 ?hpElev } }
   OPTIONAL { ?item wdt:P856 ?web }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "nb,nn,no,se,en". } }'''
+Q_FYLKE = '''SELECT ?item ?itemLabel ?article ?coa ?img ?centerLabel ?hpLabel ?hpElev WHERE {
+  ?item wdt:P31 wd:Q192299 . FILTER NOT EXISTS { ?item wdt:P576 ?d }
+  OPTIONAL { ?article schema:about ?item ; schema:isPartOf <https://no.wikipedia.org/> }
+  OPTIONAL { ?item wdt:P94 ?coa } OPTIONAL { ?item wdt:P18 ?img } OPTIONAL { ?item wdt:P36 ?center }
+  OPTIONAL { ?item wdt:P610 ?hp . OPTIONAL { ?hp wdt:P2044 ?hpElev } }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "nb,nn,en". } }'''
 Q_TWIN = '''SELECT ?nr ?twinLabel ?cLabel WHERE {
   ?item p:P2504 ?st . ?st ps:P2504 ?nr . FILTER NOT EXISTS { ?st pq:P582 ?end }
   ?item wdt:P31 wd:Q755707 . ?item wdt:P190 ?twin . OPTIONAL { ?twin wdt:P17 ?c }
@@ -337,13 +345,109 @@ def main():
         f['ff'] = ff
         out[nr] = f
 
+    # ---- fylker (Oslo is both, and uses its kommune facts) ----
+    fids = [f for f in FYLKER if f != '03']
+    SF = cached(f'ssb-fylker-{YEAR}.json', lambda: ssb(fids))
+    FW = cached('wikidata-fylker.json', lambda: sparql(Q_FYLKE))
+    fwd = collections.defaultdict(lambda: collections.defaultdict(list))
+    by_name = {v: k for k, v in FYLKER.items()}
+    for b in FW:
+        fid = by_name.get(b['itemLabel']['value'])
+        if not fid:
+            continue
+        for k, v in b.items():
+            if v['value'] not in fwd[fid][k]:
+                fwd[fid][k].append(v['value'])
+    ffiles = sorted({file_name(u) for fid in fids for k in ('coa', 'img') for u in fwd[fid].get(k, [])[:1]})
+    CM.update(wm_batches('commons.wikimedia.org', ['File:' + f for f in ffiles], 50,
+                         {'action': 'query', 'format': 'json', 'formatversion': '2', 'prop': 'imageinfo', 'iiprop': 'url|extmetadata',
+                          'iiurlwidth': '960', 'iiextmetadatafilter': 'LicenseShortName|Artist|LicenseUrl'}, 'commons.json'))
+    ftitles = sorted({urllib.parse.unquote(fwd[fid]['article'][0].rsplit('/wiki/', 1)[1]).replace('_', ' ') for fid in fids if fwd[fid].get('article')})
+    WP.update(wm_batches('no.wikipedia.org', ftitles, 20,
+                         {'action': 'query', 'format': 'json', 'formatversion': '2', 'prop': 'extracts', 'exintro': '1',
+                          'explaintext': '1', 'exlimit': '20', 'redirects': '1'}, 'wikipedia.json'))
+    fpop = {fid: SF[fid][f'Folkemengde{YEAR}'] for fid in fids}
+    farea = {fid: SF[fid][f'ArealKm2{YEAR}'] for fid in fids}
+    for fid in fids:
+        fn, w, kids = FYLKER[fid], fwd[fid], by_f[fid]
+        f = {'p': fpop[fid], 'ar': farea[fid], 'la': SF[fid][f'LandArealKm2{YEAR}'], 'n': len(kids)}
+        f['rp'] = 1 + sum(fpop[x] > fpop[fid] for x in fids)
+        f['ra'] = 1 + sum(farea[x] > farea[fid] for x in fids)
+        p0 = SF[fid].get(f'Folkemengde{YEAR - 2}')
+        if p0:
+            f['p0'] = [YEAR - 2, p0]
+        sen = [{'Q585': 'Oslo'}.get(c, c) for c in w.get('centerLabel', [])]
+        sen = [c for c in sen if not re.fullmatch(r'Q\d+', c)]
+        if sen:
+            f['sen'] = ' og '.join(sorted(sen))
+        hp = [h for h in w.get('hpLabel', []) if not re.fullmatch(r'Q\d+', h)]
+        if hp and len(hp) == 1:
+            el = [float(e) for e in w.get('hpElev', [])]
+            f['hp'] = [hp[0], round(max(el)) if el else None]
+        if w.get('coa'):
+            c = credit(file_name(w['coa'][0]))
+            if c:
+                f['vap'] = c['o'] if c['o'].lower().endswith('.svg') else c['u']
+        if w.get('img'):
+            c = credit(file_name(w['img'][0]))
+            if c and c['lic']:
+                c.pop('o', None)
+                f['img'] = c
+        if w.get('article'):
+            t = urllib.parse.unquote(w['article'][0].rsplit('/wiki/', 1)[1]).replace('_', ' ')
+            x = trim_intro((WP.get(t) or {}).get('extract', ''))
+            if x:
+                f['wp'] = {'t': t, 'x': x}
+        big = max(kids, key=lambda x: area[x]); small = min(kids, key=lambda x: area[x])
+        most = max(kids, key=lambda x: pop[x]); least = min(kids, key=lambda x: pop[x])
+        f['top'] = {'big': big, 'small': small, 'most': most, 'least': least}
+
+        ff = []
+        a = farea[fid]
+        below = [p for p in PLACES_BIG if p[1] < a]
+        if below:
+            pl, pa = below[-1]
+            r = a / pa
+            ff.append(f'{fn} er større enn {pl}.' if r < 2 else f'{fn} er over {int(r)} ganger så stor som {pl}.')
+        share_a = a / S['0'][f'ArealKm2{YEAR}'] * 100
+        share_p = fpop[fid] / P * 100
+        ff.append(f'{fn} dekker {nb(share_a, 1 if share_a < 10 else 0)} % av Norges areal, og {nb(share_p, 1 if share_p < 10 else 0)} % av nordmenn bor her.')
+        ff.append(f'Omtrent hver {nb(round_sig(P / fpop[fid]))}. nordmann bor i {fn}.')
+        sh_most = pop[most] / fpop[fid] * 100
+        ff.append(f'Flest bor i {name[most]}: {nb(sh_most, 0)} % av innbyggerne i fylket.')
+        ff.append(f'Den største kommunen er {name[big]} på {nb(area[big])} km². Den minste er {name[small]} på {nb(area[small])} km².')
+        ff.append(f'{name[least]} har færrest innbyggere i fylket, bare {nb(pop[least])}.')
+        d = f['p'] / max(f['la'], 1)
+        x = d / (P / LA)
+        if x >= 1.5:
+            ff.append(f'Det bor {nb(round_sig(d))} innbyggere per km² land, {nb(x, 1 if x < 10 else 0)} ganger så tett som snittet i Norge.')
+        elif x <= 0.67:
+            ff.append(f'Det bor bare {nb(d, 1 if d < 10 else 0)} innbyggere per km² land, mot {nb(P / LA, 1)} i snitt i Norge.')
+        ncount = sorted(fids, key=lambda x: -len(by_f[x]))
+        if fid == ncount[0]:
+            ff.append(f'{fn} har flest kommuner av alle fylkene: {len(kids)}.')
+        elif fid == ncount[-1]:
+            ff.append(f'{fn} har færrest kommuner av fylkene, bare {len(kids)}.')
+        others = {b[:2] for x in kids for b in K[x]['nb']} - {fid}
+        if others:
+            lst = ", ".join(sorted(FYLKER[o] for o in others))
+            ff.append(f'{fn} grenser bare til ett annet fylke på land: {lst}.' if len(others) == 1 else f'{fn} grenser til {len(others)} andre fylker på land: {lst}.')
+        if p0:
+            g = (fpop[fid] / p0 - 1) * 100
+            if abs(g) >= 0.2:
+                ff.append(f'Folketallet har {"økt" if g > 0 else "gått ned"} med {nb(abs(g), 1)} % siden {YEAR - 2}.')
+        if f.get('hp') and f['hp'][1]:
+            ff.append(f'Det høyeste punktet er {f["hp"][0]}, {nb(f["hp"][1])} meter over havet.')
+        f['ff'] = ff
+        out['f' + fid] = f
+
     meta = {'aar': YEAR, 'p': P, 'kilder': {
         'ssb': f'SSB, tabell 11342 (befolkning og areal 1. januar {YEAR}), NLOD',
         'wikidata': 'Wikidata (CC0)', 'wikipedia': 'Wikipedia på bokmål (CC BY-SA 4.0)',
         'commons': 'Wikimedia Commons (lisens per bilde)', 'kart': 'Kartverket (CC BY 4.0)'}}
     with open(os.path.join(ROOT, 'fakta.json'), 'w', encoding='utf-8') as fh:
         json.dump({'_': meta, **out}, fh, ensure_ascii=False, separators=(',', ':'))
-    print(f'Skrev fakta.json: {len(out)} kommuner, {os.path.getsize(os.path.join(ROOT, "fakta.json")) // 1024} KB')
+    print(f'Skrev fakta.json: {len(fids)} fylker og {len(nrs)} kommuner, {os.path.getsize(os.path.join(ROOT, "fakta.json")) // 1024} KB')
 
 
 if __name__ == '__main__':
