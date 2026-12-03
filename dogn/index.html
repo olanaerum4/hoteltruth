@@ -205,6 +205,15 @@ h3{font-size:24px;line-height:1.1;margin:28px 0 12px}
 .facts b{display:block;font-size:30px;line-height:1.1}
 .facts small{color:var(--muted);font-size:14px}
 .kcta{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.khead.wv{display:flex;gap:16px;align-items:center}.vap{width:60px;height:auto;flex:none;filter:drop-shadow(0 2px 6px rgb(13 38 67/.18))}
+.facts.x{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.facts.x b{font-size:26px;overflow-wrap:break-word;hyphens:auto}.facts b.t{font-size:21px;line-height:1.15;padding-top:4px}
+.kcard{background:var(--card);border:1.5px solid var(--edge);border-radius:20px;padding:16px 18px;margin:16px 0}.kcard h2{font-size:26px;line-height:1;margin:0 0 12px}
+.ffl{list-style:none;margin:0;padding:0;display:grid;gap:9px}.ffl li{position:relative;padding-left:28px;line-height:1.45}
+.ffl li::before{content:"";position:absolute;left:2px;top:5px;width:15px;height:15px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px var(--gold-soft)}
+.kcard.ff{background:linear-gradient(160deg,var(--gold-soft),var(--card) 55%)}
+.kphoto{margin:16px 0;border-radius:20px;overflow:hidden;background:var(--card);border:1.5px solid var(--edge)}.kphoto img{display:block;width:100%;height:auto;max-height:360px;object-fit:cover}
+.kphoto figcaption{font-size:12px;color:var(--muted);padding:7px 12px;overflow-wrap:anywhere}.kphoto figcaption a,.kcard .src a{color:inherit}
+.kcard p{margin:0 0 10px;line-height:1.55}.kcard .src{color:var(--muted);font-size:13px;margin:0}
 .nudge{background:var(--gold-soft);border-radius:16px;padding:14px;margin-top:14px;display:grid;gap:10px}
 .nudge p{margin:0;font-size:15px}
 .nudge b{font-size:17px}
@@ -563,6 +572,25 @@ $("search").addEventListener("submit",e=>{e.preventDefault();const v=$("q").valu
 document.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)go(b.dataset.go)});
 
 /* ---------- kommune page ---------- */
+let FX=null;
+function loadFacts(){return FX=FX||fetch("fakta.json").then(r=>r.ok?r.json():{}).catch(()=>({}))}
+const nbn=(n,d=0)=>new Intl.NumberFormat("nb-NO",{maximumFractionDigits:d,minimumFractionDigits:d}).format(n);
+function kommuneFacts(k,F){
+  const x=F&&F[k.id];if(!x||!$("kfx")||$("kpage").dataset.k!==k.id)return;
+  const nbs=k.nb.length,cards=[];
+  if(x.p)cards.push([nbn(x.p),`innbyggere · nr. ${x.rp} av 357`]);
+  cards.push([`${nbn(x.ar)} km²`,`areal · nr. ${x.ra} av 357`]);
+  if(x.p){const d=x.p/Math.max(x.la||x.ar,1);cards.push([nbn(d,d<10?1:0),"innbyggere per km² land"])}
+  if(x.sen)cards.push([esc(x.sen),"administrasjonssenter",1]);
+  if(x.hp)cards.push([esc(x.hp[0]),`høyeste punkt${x.hp[1]?`, ${nbn(x.hp[1])} moh.`:""}`,1]);
+  cards.push([String(nbs),nbs===1?"nabokommune på land":"nabokommuner på land"]);
+  const f=$("kfacts");f.classList.add("x");f.innerHTML=cards.map(c=>`<div><b class="cond${c[2]?" t":""}">${c[0]}</b><small>${esc(c[1])}</small></div>`).join("");
+  if(x.vap){const h=$("kpage").querySelector(".khead");h.classList.add("wv");h.innerHTML=`<img class="vap" src="${esc(x.vap)}" alt="Kommunevåpenet til ${esc(k.name)}" referrerpolicy="no-referrer" onerror="this.remove()"><div>${h.innerHTML}</div>`}
+  const img=x.img,wp=x.wp;
+  $("kfx").innerHTML=(x.ff&&x.ff.length?`<section class="kcard ff"><h2 class="cond">Visste du?</h2><ul class="ffl">${x.ff.map(t=>`<li>${esc(t)}</li>`).join("")}</ul></section>`:"")
+    +(img?`<figure class="kphoto"><img src="${esc(img.u)}" alt="${esc(k.name)}" width="${img.w||960}" height="${img.h||640}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()"><figcaption>Foto: ${img.by?esc(img.by)+", ":""}<a href="${esc(img.src)}" target="_blank" rel="noopener nofollow">${esc(img.lic)}</a>, via Wikimedia Commons</figcaption></figure>`:"")
+    +(wp?`<section class="kcard"><h2 class="cond">Om ${esc(k.name)}</h2>${wp.x.split("\n").map(p=>`<p>${esc(p)}</p>`).join("")}<p class="src">Utdrag fra <a href="https://no.wikipedia.org/wiki/${encodeURIComponent(wp.t.replace(/ /g,"_"))}" target="_blank" rel="noopener">Wikipedia</a> (CC BY-SA 4.0).${x.web?` <a href="${esc(x.web)}" target="_blank" rel="noopener nofollow">Kommunens nettside</a>`:""}</p></section>`:"");
+}
 function kommunePage(k){
   const f=FM[k.f],alt=k.names.filter(n=>n!==k.name),oslo=453,ratio=k.a/oslo;
   const cmp=ratio>=1.5?`ca. ${NUM.format(Math.round(ratio*10)/10)} ganger så stor som Oslo`:ratio>=.67?"omtrent like stor som Oslo":`ca. ${Math.max(1,Math.round(ratio*100))} % av Oslos areal`;
@@ -571,21 +599,22 @@ function kommunePage(k){
   $("kpage").innerHTML=`<header class="top"><a class="logo cond" href="#"><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="9" fill="var(--gold)"/><g stroke="var(--gold-hot)" stroke-width="2.4" stroke-linecap="round"><path d="M15 1.5v3M15 25.5v3M1.5 15h3M25.5 15h3M5.5 5.5l2 2M22.5 22.5l2 2M5.5 24.5l2-2M22.5 7.5l2-2"/></g></svg>døgn</a><a class="btn sm" href="#">Til forsiden</a></header>
   <div class="kgrid"><div class="kmain">
     <div class="khead"><div class="kicker">Kommune i ${esc(f.name)} · nr. ${esc(k.id)}</div><h1 class="cond">${esc(k.name)}</h1>${alt.length?`<p>Også: ${alt.map(esc).join(", ")}</p>`:""}</div>
-    <div class="facts">
+    <div class="facts" id="kfacts">
       <div><b class="cond">${NUM.format(k.a)} km²</b><small>Areal, ${cmp}</small></div>
       <div><b class="cond">Nr. ${k.rn}</b><small>av 357 etter størrelse i Norge</small></div>
       <div><b class="cond">Nr. ${k.rf}</b><small>av ${f.kids.length} i ${esc(f.name)}</small></div>
       <div><b class="cond">${nbs.length}</b><small>${nbs.length===1?"nabokommune":"nabokommuner"} på land</small></div>
     </div></div>
   <svg class="kmap" viewBox="${sqView(union([f.b,...nbs.map(n=>n.b)]),.05)}" aria-label="Kart over ${esc(f.name)} med ${esc(k.name)} markert">${[...new Set([...f.kids,...nbs])].map(x=>`<path class="k${x===k?" me":k.nb.includes(x.id)?" nb":""}" d="${x.d}" fill-rule="evenodd"/>`).join("")}<path class="mf" d="${D.mesh.fylke}"/></svg>
-  <div class="kmore">
+  <div class="kmore"><div id="kfx"></div>
     ${nbs.length?`<div class="kicker" style="margin-bottom:8px">Grenser til</div><div class="links">${nbs.map(n=>`<a class="klink" href="#k-${n.slug}">${esc(n.name)}${n.f!==k.f?` (${esc(n.sub)})`:""}</a>`).join("")}</div>`:`<p class="next">${esc(k.name)} har ingen landegrense mot andre kommuner. Den er omgitt av sjø.</p>`}
     <p class="next">${seen?`Du har skrevet ${esc(k.name)} riktig ${seen} ${seen===1?"gang":"ganger"}.`:`Du har ikke funnet ${esc(k.name)} i et spill ennå.`}</p>
     <div class="kcta"><button class="btn gold" data-go="fylke-${f.id}">Spill alle kommunene i ${esc(f.name)}</button>${nbs.length?`<button class="btn" id="kpr">Øv på ${esc(k.name)} og naboene</button>`:""}</div>
-    <p class="foot">Areal er regnet ut fra Kartverkets kart og kan avvike litt fra offisielle tall. Nabokommuner er de som deler grense på land.</p>
+    <p class="foot">Folketall og areal: SSB (1. januar). Fakta: Wikidata og Wikipedia. Funfacts er regnet ut fra tallene og Kartverkets kart. Nabokommuner er de som deler grense på land.</p>
   </div></div>`;
   if($("kpr"))$("kpr").onclick=()=>practice("kommune",[k.id,...k.nb],`${k.name} og naboene`);
   document.title=`${k.name} kommune · døgn`;
+  $("kpage").dataset.k=k.id;loadFacts().then(F=>kommuneFacts(k,F));
 }
 
 /* ---------- game map ---------- */

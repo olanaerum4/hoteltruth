@@ -6,7 +6,16 @@ Geografispill om Norge: skriv inn alle fylker og kommuner og se kartet fylles. N
 - `index.html` – hele spillet (ren HTML/CSS/JS, ingen rammeverk)
 - `kart.json` – forenklede kommunegrenser med areal og nabokommuner (Kartverket, CC BY 4.0, via robhop/fylker-og-kommuner, 2024)
 - `build_map.py` – lager `kart.json`: `python3 build_map.py Kommuner-M.topojson kart.json 3`
-- `build_pages.py` – bygger nettstedet til `dist/`: spillet, én side per kommune (`/lom`), `sitemap.xml` og `robots.txt`
+- `build_pages.py` – bygger nettstedet til `dist/`: spillet, én side per kommune (`/lom`), oversikten `/kommuner`, `sitemap.xml` og `robots.txt`
+- `fakta.json` – fakta og funfacts for alle kommuner, brukt av kommunesidene og spillet
+- `fetch_facts.py` – lager `fakta.json` på nytt. Kjør den én gang i året, etter at SSB har publisert nye folketall (februar): `python3 fetch_facts.py --year 2027`
+
+### Kilder for kommunefakta
+- Folketall og areal: SSB, tabell 11342 (NLOD)
+- Administrasjonssenter, høyeste punkt, opprettet, nettside, vennskapsbyer og bilder: Wikidata (CC0)
+- Ingress om kommunen: Wikipedia på bokmål (CC BY-SA 4.0). Lenke og lisens vises på siden.
+- Foto og kommunevåpen: Wikimedia Commons. Fotograf og lisens vises under hvert bilde. Bildene lastes direkte fra Wikimedia.
+- Funfacts regnes ut fra tallene over og kartet, så alt kan spores tilbake til en kilde.
 - `config.js` – Supabase-oppsett (tomt = ingen kontoer, fremgang lagres bare i nettleseren)
 - `supabase/schema.sql` – tabeller, tilgangsregler og funksjoner for kontoer, fremgang og toppliste
 - `api/toppliste.js` – reserveløsning for topplista (Upstash Redis), brukes bare når Supabase ikke er satt opp

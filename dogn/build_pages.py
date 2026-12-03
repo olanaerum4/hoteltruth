@@ -8,7 +8,7 @@
 
 Run: python3 build_pages.py  [--site https://døgn.no]
 """
-import html, json, os, re, shutil, sys, unicodedata
+import html, json, os, re, shutil, sys, unicodedata, urllib.parse
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(ROOT, 'dist')
@@ -28,8 +28,13 @@ def slugify(s):  # mirrors slugify() in index.html
     return re.sub(r'^-|-$', '', re.sub(r'[^a-z0-9]+', '-', s)) or 'x'
 
 
-def nb(n):
-    return f"{n:,}".replace(',', '\u00a0')
+def nb(n, d=0):
+    return f"{n:,.{d}f}".replace(',', '\u00a0').replace('.', ',')
+
+
+def load_facts():
+    p = os.path.join(ROOT, 'fakta.json')
+    return json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
 
 
 def union(bs):
@@ -54,7 +59,7 @@ PAGE_CSS = '''<style>
 main{max-width:1100px;margin:0 auto;padding:20px max(5vw,16px) 48px}
 .cond{font-stretch:72%;font-weight:800}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
 .logo{display:flex;align-items:center;gap:8px;font-size:34px;font-stretch:80%;font-weight:900;color:var(--ink);text-decoration:none}
-.grid{display:grid;gap:22px}@media(min-width:860px){.grid{grid-template-columns:1fr 1fr;align-items:start}}
+.grid{display:grid;gap:22px}@media(min-width:860px){.grid{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:start}}
 .kicker{font-weight:700;color:var(--blue);font-size:14px}h1{font-size:clamp(44px,7vw,72px);line-height:.95;margin:4px 0 8px}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}.facts div{background:var(--card);border:1.5px solid var(--edge);border-radius:16px;padding:12px 14px}
 .facts b{display:block;font-size:30px;line-height:1.1}.facts small{color:var(--muted);font-size:14px}
@@ -63,6 +68,27 @@ main{max-width:1100px;margin:0 auto;padding:20px max(5vw,16px) 48px}
 .btn.gold{background:var(--gold);border-color:transparent;color:#3a2a00}.cta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 svg.map{display:block;width:100%;height:auto;background:var(--sea);border-radius:20px}.k{fill:var(--silk);stroke:var(--bg);stroke-width:.6px;vector-effect:non-scaling-stroke}.k.nb{fill:var(--gold-soft)}.k.me{fill:var(--gold-hot)}
 .mf{fill:none;stroke:var(--fline);stroke-width:1.5px;vector-effect:non-scaling-stroke}.muted{color:var(--muted);font-size:14px}
+a{color:var(--blue)}.btn.sm{min-height:38px;padding:0 14px;font-size:14px}
+.topnav{display:flex;align-items:center;gap:14px}.topnav>a:not(.btn){font-weight:650;color:var(--ink);text-decoration:none;font-size:15px}
+.crumbs{font-size:14px;color:var(--muted);margin:-8px 0 14px}.crumbs a{color:var(--muted);text-decoration:none;font-weight:600}.crumbs a:hover{color:var(--blue)}
+.khead{display:flex;gap:16px;align-items:center}.vap{width:64px;height:auto;flex:none;filter:drop-shadow(0 2px 6px rgb(13 38 67/.18))}.alt{margin:0}
+.lead{font-size:18px;line-height:1.5;margin:10px 0 0;max-width:60ch}
+.facts{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.facts b{font-size:26px;overflow-wrap:break-word;hyphens:auto}.facts b.t{font-size:21px;line-height:1.15;padding-top:4px}
+.card{background:var(--card);border:1.5px solid var(--edge);border-radius:20px;padding:18px 20px;margin-top:22px}.card h2{font-size:28px;line-height:1;margin:0 0 12px}
+.ff ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}.ff li{position:relative;padding-left:30px;font-size:17px;line-height:1.45}
+.ff li::before{content:"";position:absolute;left:2px;top:5px;width:16px;height:16px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px var(--gold-soft)}
+.ff{background:linear-gradient(160deg,var(--gold-soft),var(--card) 55%)}
+.side{display:grid;gap:16px}@media(min-width:860px){.side{position:sticky;top:20px}}
+.photo{margin:0;border-radius:20px;overflow:hidden;background:var(--card);border:1.5px solid var(--edge)}.photo img{display:block;width:100%;height:auto;max-height:420px;object-fit:cover}
+.photo figcaption{font-size:12px;color:var(--muted);padding:7px 12px;overflow-wrap:anywhere}.photo figcaption a{color:inherit}
+.about p{max-width:72ch;margin:0 0 10px}.links a[aria-current]{background:var(--gold);border-color:transparent}
+.tops{display:grid;gap:0 16px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}.tops ol{margin:0;padding-left:22px;display:grid;gap:4px}.tops a{font-weight:650;color:var(--ink);text-decoration:none}
+.filter{margin:18px 0 0}.filter input{width:100%;max-width:440px;min-height:50px;border-radius:14px;border:1.5px solid var(--edge);background:var(--card);color:var(--ink);font:inherit;font-size:17px;padding:0 16px}
+.filter input:focus{outline:3px solid var(--gold);border-color:var(--gold-hot)}
+.fy h2 small{font-family:Archivo,system-ui,sans-serif;font-stretch:100%;font-weight:500;font-size:15px}.klist{list-style:none;margin:0 0 14px;padding:0;columns:200px;column-gap:24px}
+.klist li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--edge);break-inside:avoid}.klist a{font-weight:650;color:var(--ink);text-decoration:none}.klist a:hover,.tops a:hover{color:var(--blue)}.klist span{color:var(--muted);font-variant-numeric:tabular-nums;font-size:14px}
+[hidden]{display:none!important}.foot{margin-top:32px;color:var(--muted);font-size:13px;line-height:1.5}
+@media(max-width:520px){.klist{columns:2;column-gap:16px}.klist span{display:none}.topnav>a:not(.btn){display:none}h1{font-size:44px}.vap{width:52px}.card{padding:16px}}
 </style>'''
 
 SUN = '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="9" fill="#ffd23f"/><g stroke="#ffab00" stroke-width="2.4" stroke-linecap="round"><path d="M15 1.5v3M15 25.5v3M1.5 15h3M25.5 15h3M5.5 5.5l2 2M22.5 22.5l2 2M5.5 24.5l2-2M22.5 7.5l2-2"/></g></svg>'
@@ -93,6 +119,8 @@ def main():
     shutil.rmtree(DIST, ignore_errors=True)
     os.makedirs(DIST)
     shutil.copy(os.path.join(ROOT, 'kart.json'), DIST)
+    if os.path.exists(os.path.join(ROOT, 'fakta.json')):
+        shutil.copy(os.path.join(ROOT, 'fakta.json'), DIST)
     url, key = os.environ.get('SUPABASE_URL', ''), os.environ.get('SUPABASE_ANON_KEY', '')
     if url and key:
         prov = [p.strip() for p in os.environ.get('DOGN_PROVIDERS', 'google').split(',') if p.strip()]
@@ -105,42 +133,134 @@ def main():
     with open(os.path.join(DIST, 'index.html'), 'w', encoding='utf-8') as f:
         f.write(HEAD + og + '<style>body{margin:0}</style></head><body>' + game + '</body></html>')
 
-    urls = [SITE + '/']
+    urls = [SITE + '/', SITE + '/kommuner']
     e = html.escape
+    FK = load_facts()
+    meta = FK.get('_', {})
+    year = meta.get('aar')
+
+    def kpop(k):
+        return FK.get(k['nr'], {}).get('p', 0)
+
+    def page_shell(title, desc, url, body, og_img=None, ld=None):
+        lds = ''.join('<script type="application/ld+json">' + json.dumps(x, ensure_ascii=False).replace('<', '\\u003c') + '</script>' for x in (ld or []))
+        img = f'<meta property="og:image" content="{e(og_img)}"><meta name="twitter:card" content="summary_large_image">' if og_img else ''
+        return f'''{HEAD}<title>{e(title)}</title><meta name="description" content="{e(desc)}">
+<link rel="canonical" href="{url}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="article"><meta property="og:url" content="{url}"><meta property="og:locale" content="nb_NO">{img}
+{lds}{PAGE_CSS}</head><body><main>
+<header class="top"><a class="logo cond" href="/">{SUN}døgn</a><nav class="topnav"><a href="/kommuner">Alle kommuner</a><a class="btn gold" href="/">Spill</a></nav></header>
+{body}
+<footer class="foot">Fakta: {e(", ".join(meta.get("kilder", {}).values()))}. Folketall og areal per 1. januar {year}. Funfacts er regnet ut fra disse tallene og kartet. <a href="/kommuner">Alle kommuner</a> · <a href="/">Spill døgn</a></footer>
+</main></body></html>'''
+
     for k in K:
         f = k['sub']
-        kids = by_f[k['f']]
+        fx = FK.get(k['nr'], {})
+        kids = sorted(by_f[k['f']], key=lambda x: x['name'])
         nbs = sorted((KM[i] for i in k['nb']), key=lambda x: x['name'])
-        ratio = k['a'] / 453
-        cmp = (f"ca. {str(round(ratio, 1)).replace('.', ',')} ganger så stor som Oslo" if ratio >= 1.5
-               else "omtrent like stor som Oslo" if ratio >= .67 else f"ca. {max(1, round(ratio * 100))} % av Oslos areal")
         alt = [n for n in k['navn'] if n != k['name']]
         shapes = {x['nr']: x for x in kids + nbs}
         svg = ''.join(f'<path class="k{" me" if x is k else " nb" if x["nr"] in k["nb"] else ""}" d="{x["d"]}" fill-rule="evenodd"/>' for x in shapes.values())
         view = sq_view(union([x['b'] for x in shapes.values()]))
-        desc = (f"{k['name']} er en kommune i {f} på {nb(k['a'])} km², nr. {k['rn']} av 357 i størrelse. "
-                + (f"Grenser til {', '.join(n['name'] for n in nbs[:6])}{' m.fl.' if len(nbs) > 6 else ''}. " if nbs else '')
-                + "Test deg selv: kan du alle kommunene i Norge?")
-        title = f"{k['name']} kommune: kart, areal og nabokommuner | døgn"
         url = f"{SITE}/{k['slug']}"
         urls.append(url)
-        page = f'''{HEAD}<title>{e(title)}</title><meta name="description" content="{e(desc)}">
-<link rel="canonical" href="{url}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="article">
-<script type="application/ld+json">{json.dumps({"@context": "https://schema.org", "@type": "Place", "name": k["name"] + " kommune", "alternateName": alt or None, "containedInPlace": {"@type": "AdministrativeArea", "name": f}, "url": url}, ensure_ascii=False).replace("<", "\\u003c")}</script>
-{PAGE_CSS}</head><body><main>
-<header class="top"><a class="logo cond" href="/">{SUN}døgn</a><a class="btn" href="/">Spill</a></header>
-<div class="grid"><div>
-<div class="kicker">Kommune i {e(f)} · nr. {e(k['nr'])}</div><h1 class="cond">{e(k['name'])}</h1>{f'<p class="muted">Også: {e(", ".join(alt))}</p>' if alt else ''}
-<div class="facts"><div><b class="cond">{nb(k['a'])} km²</b><small>Areal, {e(cmp)}</small></div><div><b class="cond">Nr. {k['rn']}</b><small>av 357 etter størrelse i Norge</small></div>
-<div><b class="cond">Nr. {k['rf']}</b><small>av {len(kids)} i {e(f)}</small></div><div><b class="cond">{len(nbs)}</b><small>{"nabokommune" if len(nbs) == 1 else "nabokommuner"} på land</small></div></div>
-{('<div class="kicker" style="margin-bottom:8px">Grenser til</div><div class="links">' + ''.join(f'<a href="/{n["slug"]}">{e(n["name"])}{" (" + e(n["sub"]) + ")" if n["f"] != k["f"] else ""}</a>' for n in nbs) + '</div>') if nbs else f'<p class="muted">{e(k["name"])} har ingen landegrense mot andre kommuner. Den er omgitt av sjø.</p>'}
+        p, ar = fx.get('p'), fx.get('ar', k['a'])
+        ff = fx.get('ff', [])
+        sen = fx.get('sen')
+        hp = fx.get('hp')
+
+        lead = (f"{k['name']} er en kommune i {f}" + (f" med {nb(p)} innbyggere" if p else '') + f" og et areal på {nb(ar)} km². "
+                + (f"Administrasjonssenteret er {sen}. " if sen and sen != k['name'] else ''))
+        desc = (f"{k['name']} i {f}: " + (f"{nb(p)} innbyggere, " if p else '') + f"{nb(ar)} km². "
+                + (ff[0] + ' ' if ff else '') + "Se kart, nabokommuner og flere funfacts.")
+        title = f"{k['name']} kommune – fakta, kart og innbyggere | døgn"
+
+        cards = []
+        if p:
+            cards.append((nb(p), f"innbyggere · nr. {fx['rp']} av 357"))
+        cards.append((f"{nb(ar)} km²", f"areal · nr. {fx.get('ra', k['rn'])} av 357"))
+        if p:
+            d = p / max(fx.get('la') or ar, 1)
+            cards.append((nb(d, 1 if d < 10 else 0), "innbyggere per km² land"))
+        if sen:
+            cards.append((e(sen), "administrasjonssenter", 1))
+        if hp:
+            cards.append((e(hp[0]), f"høyeste punkt{f', {nb(hp[1])} moh.' if hp[1] else ''}", 1))
+        cards.append((str(len(nbs)), "nabokommune på land" if len(nbs) == 1 else "nabokommuner på land"))
+        cards_html = ''.join(f'<div><b class="cond{" t" if len(c) > 2 else ""}">{c[0]}</b><small>{e(c[1])}</small></div>' for c in cards)
+
+        img = fx.get('img')
+        fig = ''
+        if img:
+            by = f"Foto: {e(img['by'])}, " if img.get('by') else 'Foto: '
+            fig = (f'<figure class="photo"><img src="{e(img["u"])}" alt="{e(k["name"])}" width="{img.get("w") or 960}" height="{img.get("h") or 640}" loading="eager" decoding="async" referrerpolicy="no-referrer">'
+                   f'<figcaption>{by}<a href="{e(img["src"])}" rel="nofollow">{e(img["lic"])}</a>, via Wikimedia Commons</figcaption></figure>')
+        vap = f'<img class="vap" src="{e(fx["vap"])}" alt="Kommunevåpenet til {e(k["name"])}" width="64" height="76" referrerpolicy="no-referrer">' if fx.get('vap') else ''
+        wp = fx.get('wp')
+        about = ''
+        if wp:
+            wurl = 'https://no.wikipedia.org/wiki/' + urllib.parse.quote(wp['t'].replace(' ', '_'))
+            web = f' <a href="{e(fx["web"])}" rel="nofollow">Kommunens nettside</a>' if fx.get('web') else ''
+            about = (f'<section class="card about"><h2 class="cond">Om {e(k["name"])}</h2>' + ''.join(f'<p>{e(x)}</p>' for x in wp['x'].split('\n'))
+                     + f'<p class="muted">Utdrag fra <a href="{wurl}">Wikipedia</a> (CC BY-SA 4.0).{web}</p></section>')
+        ffl = (f'<section class="card ff"><h2 class="cond">Visste du?</h2><ul>' + ''.join(f'<li>{e(x)}</li>' for x in ff) + '</ul></section>') if ff else ''
+        nbl = (f'<div class="links">' + ''.join(f'<a href="/{n["slug"]}">{e(n["name"])}{" (" + e(n["sub"]) + ")" if n["f"] != k["f"] else ""}</a>' for n in nbs) + '</div>') if nbs \
+            else f'<p class="muted">{e(k["name"])} har ingen landegrense mot andre kommuner.</p>'
+        cur = ' aria-current="page"'
+        others = ''.join(f'<a href="/{x["slug"]}"{cur if x is k else ""}>{e(x["name"])}</a>' for x in kids)
+
+        ld = [{"@context": "https://schema.org", "@type": "AdministrativeArea", "name": k["name"] + " kommune", "alternateName": alt or None,
+               "description": lead.strip(), "url": url, "image": img['u'] if img else None,
+               "containedInPlace": {"@type": "AdministrativeArea", "name": f, "containedInPlace": {"@type": "Country", "name": "Norge"}},
+               "sameAs": [x for x in ['https://no.wikipedia.org/wiki/' + urllib.parse.quote(wp['t'].replace(' ', '_')) if wp else None, fx.get('web')] if x] or None},
+              {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+                  {"@type": "ListItem", "position": 1, "name": "Kommuner", "item": SITE + "/kommuner"},
+                  {"@type": "ListItem", "position": 2, "name": f, "item": f"{SITE}/kommuner#fylke-{k['f']}"},
+                  {"@type": "ListItem", "position": 3, "name": k["name"], "item": url}]}]
+        ld = [{a: b for a, b in x.items() if b is not None} for x in ld]
+
+        body = f'''<nav class="crumbs" aria-label="Brødsmuler"><a href="/kommuner">Kommuner</a> › <a href="/kommuner#fylke-{k['f']}">{e(f)}</a> › <span>{e(k['name'])}</span></nav>
+<div class="grid"><div class="col">
+<div class="khead">{vap}<div><div class="kicker">Kommune i {e(f)} · nr. {e(k['nr'])}</div><h1 class="cond">{e(k['name'])}</h1>{f'<p class="muted alt">Også: {e(", ".join(alt))}</p>' if alt else ''}</div></div>
+<p class="lead">{e(lead)}</p>
+<div class="facts">{cards_html}</div>
+{ffl}
 <div class="cta"><a class="btn gold" href="/#fylke-{k['f']}">Kan du alle kommunene i {e(f)}?</a><a class="btn" href="/#kommuner">Alle 357 kommunene</a></div>
-<p class="muted">Areal er regnet ut fra Kartverkets kart (CC BY 4.0) og kan avvike litt fra offisielle tall. Nabokommuner er de som deler grense på land.</p>
-</div><svg class="map" viewBox="{view}" role="img" aria-label="Kart over {e(f)} med {e(k['name'])} markert">{svg}</svg></div>
-</main></body></html>'''
+</div><div class="col side">{fig}<svg class="map" viewBox="{view}" role="img" aria-label="Kart over {e(f)} med {e(k['name'])} markert">{svg}</svg></div></div>
+{about}
+<section class="card"><h2 class="cond">Nabokommuner</h2>{nbl}</section>
+<section class="card"><h2 class="cond">Alle kommunene i {e(f)}</h2><div class="links">{others}</div></section>'''
         os.makedirs(os.path.join(DIST, k['slug']))
         with open(os.path.join(DIST, k['slug'], 'index.html'), 'w', encoding='utf-8') as fh:
-            fh.write(page)
+            fh.write(page_shell(title, desc, url, body, img['u'] if img else None, ld))
+
+    # ---- hub page: /kommuner ----
+    fy_order = sorted(by_f, key=lambda fid: list(FYLKER).index(fid))
+    def top(key, rev=True, n=5, fmt=lambda k: ''):
+        return ''.join(f'<li><a href="/{k["slug"]}">{e(k["name"])}</a> <span class="muted">{fmt(k)}</span></li>' for k in sorted(K, key=key, reverse=rev)[:n])
+    ar_of = lambda k: FK.get(k['nr'], {}).get('ar', k['a'])
+    tops = (f'<div class="tops"><section class="card"><h2 class="cond">Flest innbyggere</h2><ol>{top(kpop, fmt=lambda k: nb(kpop(k)))}</ol></section>'
+            f'<section class="card"><h2 class="cond">Størst areal</h2><ol>{top(ar_of, fmt=lambda k: nb(ar_of(k)) + " km²")}</ol></section>'
+            f'<section class="card"><h2 class="cond">Færrest innbyggere</h2><ol>{top(kpop, rev=False, fmt=lambda k: nb(kpop(k)))}</ol></section>'
+            f'<section class="card"><h2 class="cond">Minst areal</h2><ol>{top(ar_of, rev=False, fmt=lambda k: nb(ar_of(k)) + " km²")}</ol></section></div>')
+    secs = ''
+    for fid in fy_order:
+        kids = sorted(by_f[fid], key=lambda x: x['name'])
+        fp = sum(kpop(x) for x in kids)
+        secs += (f'<section class="card fy" id="fylke-{fid}"><h2 class="cond">{e(FYLKER[fid])} <small class="muted">{len(kids)} {"kommune" if len(kids) == 1 else "kommuner"}'
+                 + (f' · {nb(fp)} innbyggere' if fp else '') + '</small></h2><ul class="klist">'
+                 + ''.join(f'<li data-n="{e(" ".join(x["navn"]).lower())}"><a href="/{x["slug"]}">{e(x["name"])}</a><span>{nb(kpop(x)) if kpop(x) else ""}</span></li>' for x in kids)
+                 + '</ul>' + (f'<a class="btn sm" href="/#fylke-{fid}">Spill {e(FYLKER[fid])}</a>' if len(kids) > 1 else '') + '</section>')
+    hub_body = f'''<h1 class="cond">Alle Norges 357 kommuner</h1>
+<p class="lead">Fakta, kart og funfacts om hver eneste kommune i Norge, fra Lindesnes i sør til Nordkapp i nord. Folketall per 1. januar {year}. Trykk på en kommune for å lese mer, eller test deg selv i spillet.</p>
+<form class="filter" role="search" onsubmit="return false"><input id="q" type="search" placeholder="Finn en kommune …" autocomplete="off" aria-label="Finn en kommune"></form>
+{tops}{secs}
+<script>document.getElementById("q").addEventListener("input",e=>{{const v=e.target.value.trim().toLowerCase();document.querySelectorAll(".klist li").forEach(li=>li.hidden=!!v&&!li.dataset.n.includes(v));document.querySelectorAll(".fy").forEach(s=>s.hidden=!!v&&!s.querySelector("li:not([hidden])"));document.querySelector(".tops").hidden=!!v}})</script>'''
+    hub_desc = f"Oversikt over alle {len(K)} kommuner i Norge, ordnet etter fylke, med folketall {year}, areal, kart og funfacts. Hvor mange kan du?"
+    os.makedirs(os.path.join(DIST, 'kommuner'))
+    hub_ld = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": "Alle Norges kommuner", "url": SITE + "/kommuner", "description": hub_desc}]
+    with open(os.path.join(DIST, 'kommuner', 'index.html'), 'w', encoding='utf-8') as fh:
+        fh.write(page_shell("Alle Norges 357 kommuner – liste med fakta og kart | døgn", hub_desc, SITE + '/kommuner', hub_body, None, hub_ld))
 
     with open(os.path.join(DIST, 'sitemap.xml'), 'w', encoding='utf-8') as fh:
         fh.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
