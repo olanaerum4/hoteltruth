@@ -1,0 +1,6 @@
+{
+  "buildCommand": "python3 build_pages.py",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "trailingSlash": false
+}
