@@ -74,3 +74,63 @@ create policy "eier har full tilgang" on public.oppgaver
   for all to authenticated using (public.er_eier()) with check (public.er_eier());
 
 revoke all on public.prosjekter, public.oppgaver, public.eiere from anon;
+
+-- ---------- Del 2: to do uten prosjekt, kostnader, domener og timer ----------
+alter table public.oppgaver alter column prosjekt_id drop not null;
+alter table public.oppgaver add column if not exists frist date;
+
+create table if not exists public.kostnader (
+  id uuid primary key default gen_random_uuid(),
+  prosjekt_id uuid references public.prosjekter (id) on delete set null,
+  navn text not null,
+  kategori text not null default 'abonnement' check (kategori in ('abonnement', 'api', 'hosting', 'annet')),
+  belop numeric(12,2) not null default 0 check (belop >= 0),
+  valuta text not null default 'NOK' check (valuta in ('NOK', 'USD', 'EUR')),
+  intervall text not null default 'maned' check (intervall in ('maned', 'aar', 'engang')),
+  neste_betaling date,
+  notat text not null default '',
+  opprettet timestamptz not null default now()
+);
+
+create table if not exists public.domener (
+  id uuid primary key default gen_random_uuid(),
+  prosjekt_id uuid references public.prosjekter (id) on delete set null,
+  domene text not null,
+  registrar text not null default '',
+  utloper date,
+  pris_aar numeric(12,2) not null default 0 check (pris_aar >= 0),
+  valuta text not null default 'NOK' check (valuta in ('NOK', 'USD', 'EUR')),
+  auto_fornyelse boolean not null default false,
+  notat text not null default '',
+  opprettet timestamptz not null default now()
+);
+
+create table if not exists public.timer (
+  id uuid primary key default gen_random_uuid(),
+  prosjekt_id uuid references public.prosjekter (id) on delete set null,
+  dato date not null default current_date,
+  timer numeric(5,2) not null check (timer > 0 and timer <= 24),
+  notat text not null default '',
+  opprettet timestamptz not null default now()
+);
+
+create index if not exists kostnader_prosjekt_idx on public.kostnader (prosjekt_id);
+create index if not exists domener_prosjekt_idx on public.domener (prosjekt_id);
+create index if not exists timer_prosjekt_idx on public.timer (prosjekt_id);
+create index if not exists timer_dato_idx on public.timer (dato);
+
+alter table public.kostnader enable row level security;
+alter table public.domener enable row level security;
+alter table public.timer enable row level security;
+
+drop policy if exists "eier har full tilgang" on public.kostnader;
+create policy "eier har full tilgang" on public.kostnader
+  for all to authenticated using (public.er_eier()) with check (public.er_eier());
+drop policy if exists "eier har full tilgang" on public.domener;
+create policy "eier har full tilgang" on public.domener
+  for all to authenticated using (public.er_eier()) with check (public.er_eier());
+drop policy if exists "eier har full tilgang" on public.timer;
+create policy "eier har full tilgang" on public.timer
+  for all to authenticated using (public.er_eier()) with check (public.er_eier());
+
+revoke all on public.kostnader, public.domener, public.timer from anon;
