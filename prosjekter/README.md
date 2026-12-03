@@ -1,6 +1,6 @@
 # 🗂️ Prosjekter
 
-En privat oversikt over egne prosjekter, som et rent statisk nettsted på Vercel med Supabase som database og innlogging.
+En privat oversikt over egne prosjekter. Selve siden ligger i `app/public/prosjekter/` og publiseres med hoteltruth-prosjektet på Vercel under **/prosjekter**. Supabase er database og innlogging.
 
 **Funksjoner:** prosjektkort med status (idé / aktiv / pause / ferdig / arkivert), prioritet, frist, neste steg, notater, lenker til nettside og repo, tagger, egen farge, oppgavelister med fremdriftslinje, søk (trykk `/`), filtrering, sortering og statistikk. Lys og mørk modus følger systemet.
 
@@ -14,7 +14,7 @@ En privat oversikt over egne prosjekter, som et rent statisk nettsted på Vercel
 
 1. Kjør `supabase/schema.sql` i SQL-editoren i Supabase.
 2. Legg til deg selv: `insert into public.eiere (epost) values ('din@epost.no');`
-3. Fyll inn `supabaseUrl` og `supabaseAnonKey` i `config.js`.
-4. Vercel: importer repoet med **Root Directory** `prosjekter` (Framework: Other, ingen build-kommando).
+3. Fyll inn `supabaseUrl` og `supabaseAnonKey` i `app/public/prosjekter/config.js`.
+4. Push til `main`, så publiseres siden på https://hoteltruth.vercel.app/prosjekter/.
 5. Åpne siden, trykk «Første gang? Opprett konto», bekreft e-posten og logg inn.
 6. Slå av nye registreringer i Supabase: *Authentication → Sign In / Providers → Allow new users to sign up*.
