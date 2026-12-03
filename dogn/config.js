@@ -1,7 +1,8 @@
-// døgn configuration. Leave empty to run without accounts (progress stays in the browser).
-// On Vercel, build_pages.py fills this from SUPABASE_URL, SUPABASE_ANON_KEY and DOGN_PROVIDERS.
+// døgn configuration. Empty values run the game without accounts (progress stays in the browser).
+// On Vercel, SUPABASE_URL, SUPABASE_ANON_KEY and DOGN_PROVIDERS override these values when set.
+// The anon key is public by design: row level security in supabase/schema.sql protects the data.
 window.DOGN = {
-  supabaseUrl: "",      // e.g. https://abcdefgh.supabase.co
-  supabaseAnonKey: "",  // the public "anon" key (safe to publish, protected by row level security)
-  providers: ["google"] // add "apple" once Sign in with Apple is set up in Supabase
+  supabaseUrl: "https://spozdmonhvreawyucdjn.supabase.co",
+  supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwb3pkbW9uaHZyZWF3eXVjZGpuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyOTk2NjksImV4cCI6MjExMTg3NTY2OX0.5UwnhtPhkAa_NPua9TMXjHhtM0mS1lUIjKJEE-NWmZE",
+  providers: []          // add "google" (and "apple") once they are set up in Supabase; e-mail login always works
 };
