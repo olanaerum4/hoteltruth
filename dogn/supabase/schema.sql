@@ -139,3 +139,54 @@ begin
 end $$;
 drop trigger if exists profiles_sync_nick on public.profiles;
 create trigger profiles_sync_nick after update on public.profiles for each row execute function public.profiles_sync_nick();
+
+-- 6. Newsletter opt-in (never pre-ticked; consent time stored) and all leaderboards in one call
+alter table public.profiles add column if not exists newsletter boolean not null default false;
+alter table public.profiles add column if not exists newsletter_at timestamptz;
+create or replace function public.profiles_newsletter_stamp()
+returns trigger language plpgsql as $$
+begin
+  if new.newsletter and (tg_op = 'INSERT' or not coalesce(old.newsletter, false)) then new.newsletter_at := now(); end if;
+  if not new.newsletter then new.newsletter_at := null; end if;
+  return new;
+end $$;
+drop trigger if exists profiles_newsletter_stamp on public.profiles;
+create trigger profiles_newsletter_stamp before insert or update on public.profiles for each row execute function public.profiles_newsletter_stamp();
+
+-- Names and links only for public profiles; private ones are counted in the fylke battle only.
+create or replace function public.toplists()
+returns jsonb language sql stable security definer set search_path = public as $$
+  with d as (select (now() at time zone 'Europe/Oslo')::date as today),
+  w as (select date_trunc('week', today)::date as start, today from d),
+  week as (
+    select coalesce(p.name, max(s.nick)) as name, p.username, p.farge, sum(s.n)::int as n, sum(s.t)::bigint as t, count(*)::int as days
+    from daily_scores s cross join w left join profiles p on p.user_id = s.user_id and p.public
+    where s.dato between w.start and w.today
+    group by s.user_id, p.name, p.username, p.farge
+    order by n desc, t asc limit 25),
+  known as (
+    select name, username, farge, coalesce((stats->>'kn')::int, 0) as kn
+    from profiles where public order by kn desc, created_at limit 25),
+  streak as (
+    select name, username, farge, coalesce((stats->>'st')::int, 0) as st
+    from profiles where public and updated_at > now() - interval '2 days' and coalesce((stats->>'st')::int, 0) > 0
+    order by st desc, updated_at desc limit 25),
+  fylker as (
+    select fylke, count(*)::int as players, round(avg(coalesce((stats->>'kn')::int, 0)))::int as avg_kn, sum(coalesce((stats->>'kn')::int, 0))::int as total
+    from profiles where fylke is not null group by fylke order by avg_kn desc, players desc)
+  select jsonb_build_object(
+    'today', (select today from d),
+    'players_today', (select count(*) from daily_scores where dato = (select today from d)),
+    'players_week', (select count(distinct user_id) from daily_scores, w where dato between w.start and w.today),
+    'profiles', (select count(*) from profiles),
+    'week', coalesce((select jsonb_agg(to_jsonb(week)) from week), '[]'::jsonb),
+    'known', coalesce((select jsonb_agg(to_jsonb(known)) from known), '[]'::jsonb),
+    'streak', coalesce((select jsonb_agg(to_jsonb(streak)) from streak), '[]'::jsonb),
+    'fylker', coalesce((select jsonb_agg(to_jsonb(fylker)) from fylker), '[]'::jsonb));
+$$;
+revoke all on function public.toplists() from public;
+grant execute on function public.toplists() to anon, authenticated;
+
+-- Newsletter list for sending (run in the SQL editor; service role only):
+-- select p.name, u.email, p.newsletter_at from profiles p join auth.users u on u.id = p.user_id
+-- where p.newsletter and u.email is not null order by p.newsletter_at;
