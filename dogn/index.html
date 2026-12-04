@@ -170,7 +170,7 @@ h3{font-size:24px;line-height:1.1;margin:28px 0 12px}
 .plive b{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}.plive .r{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;padding:2px 0}.plive .r span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}.plive .r.me span:nth-child(2){color:var(--blue)}.plive .r em{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}.plive .r.fin em::after{content:" ✓";color:var(--good,#2f9e5b)}
 .pboard{background:linear-gradient(120deg,#0d2643,#1d4f8f);color:#fff;border-radius:18px;padding:14px 16px;margin:0 0 14px}.pboard .kicker{color:#ffd23f}.pboard .r{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgb(255 255 255/.12)}.pboard .r:last-child{border:0}.pboard .r em{font-style:normal;font-weight:800}.pboard .r.me{color:#ffd23f}.pboard .win{font-size:22px;font-weight:800;margin:4px 0 8px}.pboard small{color:#c9dcf2}
 .tmini{margin-top:12px}.tmini .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.tmini h3{margin:0;font-size:24px}.tmini .row a{font-weight:700;font-size:14px}
-.tmini .rows{display:grid;gap:6px;margin-top:10px}.tmini .rr{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;font-weight:650}.tmini .rr .p{color:var(--muted);text-align:center;font-weight:800}.tmini .rr .who{display:flex;align-items:center;gap:8px;min-width:0;color:var(--ink);text-decoration:none}.tmini .rr .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tmini .rr .v{font-variant-numeric:tabular-nums;font-weight:800}.tmini .rr.me{background:var(--gold-soft);border-radius:10px;padding:2px 6px;margin:0 -6px}
+.tmini .rows{display:grid;gap:6px;margin-top:10px}.tmini .rr{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;font-weight:650}.tmini .rr .p{color:var(--muted);text-align:center;font-weight:800}.tmini .rr .who{display:flex;align-items:center;gap:8px;min-width:0;color:var(--ink);text-decoration:none}.botb{font-style:normal;font-size:.85em;flex:none}.tmini .rr .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tmini .rr .v{font-variant-numeric:tabular-nums;font-weight:800}.tmini .rr.me{background:var(--gold-soft);border-radius:10px;padding:2px 6px;margin:0 -6px}
 .tmini p{margin:8px 0 0;color:var(--muted);font-size:14px}
 .count span{color:var(--muted);font-size:.55em}
 .clock{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:650;font-size:15px;white-space:nowrap}
@@ -630,7 +630,7 @@ function profileView(p,own){
   $("kpage").innerHTML=`<header class="top"><a class="logo cond" href="#"><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="9" fill="var(--gold)"/><g stroke="var(--gold-hot)" stroke-width="2.4" stroke-linecap="round"><path d="M15 1.5v3M15 25.5v3M1.5 15h3M25.5 15h3M5.5 5.5l2 2M22.5 22.5l2 2M5.5 24.5l2-2M22.5 7.5l2-2"/></g></svg>døgn</a><a class="btn sm" href="#">Til forsiden</a></header>
   <div class="kgrid"><div class="kmain">
     ${own&&Cloud.anon?`<div class="pwarn"><b>Profilen er ikke sikret ennå</b>Koble til Google eller e-post, så mister du den ikke hvis nettleseren tømmes.<div style="margin-top:10px"><button class="btn gold sm" id="psecure">Sikre profilen</button></div></div>`:""}
-    <div class="phero">${avatar(p,"xl")}<div><h1 class="cond">${esc(p.name)}</h1><div class="meta"><span>@${esc(p.username)}</span>${fy?`<span>${esc(fy.name)}</span>`:""}<span>Medlem siden ${since.toLocaleDateString("nb-NO",{month:"long",year:"numeric"})}</span>${own?`<span class="pill2${p.public?"":" priv"}">${p.public?"Offentlig":"Privat"}</span>`:""}</div></div></div>
+    <div class="phero">${avatar(p,"xl")}<div><h1 class="cond">${esc(p.name)}${p.bot?" 🤖":""}</h1><div class="meta"><span>@${esc(p.username)}</span>${p.bot?`<span>Robotspiller</span>`:""}${fy?`<span>${esc(fy.name)}</span>`:""}<span>Medlem siden ${since.toLocaleDateString("nb-NO",{month:"long",year:"numeric"})}</span>${own?`<span class="pill2${p.public?"":" priv"}">${p.public?"Offentlig":"Privat"}</span>`:""}</div></div></div>
     <div class="pstats"><div><b class="cond">${kn}<small style="font-size:16px"> / 357</small></b><small>kommuner · ${esc(rankOf(kn))}</small></div><div><b class="cond">${+st.st||0}</b><small>døgn på rad</small></div><div><b class="cond">${+st.dp||0}</b><small>døgnutfordringer spilt</small></div><div><b class="cond">${b.size}<small style="font-size:16px"> / ${BADGES.length}</small></b><small>merker</small></div><div><b class="cond">${+st.fd||0}<small style="font-size:16px"> / 14</small></b><small>fylker fullført</small></div></div>
     ${own?`<div class="kcta" style="margin:0 0 16px"><button class="btn" id="pedit">Rediger profil</button>${p.public?`<button class="btn" id="pshare">Del profilen</button>`:""}<button class="btn gold" data-go="dagens">Spill døgnets</button></div><p class="msg" id="pnote" aria-live="polite"></p>`:`<div class="kcta" style="margin:0 0 16px"><a class="btn gold" href="#dagens">Kan du slå ${esc(p.name.split(" ")[0])}? Spill døgnets</a></div>`}
     <section class="kcard"><h2 class="cond">Rekorder</h2><div class="precs">${recs}</div></section>
@@ -724,7 +724,7 @@ async function loadTop(force){if(!Cloud.on)return null;if(TL&&!force&&Date.now()
 const joinHidden=()=>{try{return +localStorage.getItem("dogn.joinHide")>Date.now()}catch(e){return false}};
 async function renderJoin(){const el=$("join");if(!el)return;
   if(!Cloud.on||Cloud.profile||joinHidden()){el.innerHTML="";return}
-  const st=streak(),t=await loadTop(),pl=t?+t.players_today:0,faces=t?[...(t.week||[])].filter(r=>r.name).slice(0,5):[];
+  const st=streak(),t=await loadTop(),pl=t?+t.players_today:0,faces=t?[...(t.week||[])].filter(r=>r.name&&!r.bot).slice(0,5):[];
   if(Cloud.profile||!$("join"))return;
   const head=st>=2?`Du har ${st} døgn på rad!`:pl>1?`${pl} spillere er med i dag`:"Bli med på topplista";
   const sub=st>=2?"Lag profil så du ikke mister døgnrekka, og kom på topplista med navnet ditt.":"Lag profil på 20 sekunder, og se hvordan du ligger an mot resten av Norge.";
@@ -739,12 +739,12 @@ async function topPage(tab){
   await Cloud.init();const t=await loadTop(true);if($("kpage").dataset.k!=="topp")return;
   if(!t){$("kpage").innerHTML=head+`<div class="prose"><h1 class="cond">Topplister</h1><p>Kunne ikke hente topplistene nå. Prøv igjen litt senere.</p></div>`;return}
   const me=Cloud.profile,TABS=[["dag","I dag"],["uke","Denne uken"],["kjent","Flest kommuner"],["rekke","Døgn på rad"],["fylke","Fylkeskampen"]];tab=TABS.some(x=>x[0]===tab)?tab:"dag";
-  const who=r=>{const p={name:r.name||"Anonym",farge:r.farge||"gra"};return r.username?`<a class="who" href="#u-${esc(r.username)}">${avatar(p,"sm")}<span>${esc(p.name)}</span></a>`:`<span class="who">${avatar(p,"sm")}<span>${esc(p.name)}</span></span>`};
+  const who=r=>{const p={name:r.name||"Anonym",farge:r.farge||"gra"};return r.username?`<a class="who" href="#u-${esc(r.username)}">${avatar(p,"sm")}<span>${esc(p.name)}</span>${BOT(r)}</a>`:`<span class="who">${avatar(p,"sm")}<span>${esc(p.name)}</span></span>`};
   const row=(i,r,val,sub,mine)=>`<div class="r${mine?" me":""}"><span class="p">${i+1}</span>${who(r)}<span class="v">${val}${sub?`<small>${sub}</small>`:""}</span></div>`;
   const isMe=r=>me&&r.username&&r.username===me.username;
   let list="",note="";
   if(tab==="dag"){const l=await Board.list(dkey());const s=l&&l.length?[...l].sort(better):[];
-    list=s.slice(0,25).map((r,i)=>row(i,{name:r.p?r.p.name:r.nick,username:r.p&&r.p.username,farge:r.p&&r.p.farge},r.pts!=null?`${r.pts} poeng`:`${r.n}/${r.total}`,`${r.n}/${r.total} · ${fmtUp(r.t)}`,r.me)).join("");
+    list=s.slice(0,25).map((r,i)=>row(i,{name:r.p?r.p.name:r.nick,username:r.p&&r.p.username,farge:r.p&&r.p.farge,bot:r.p&&r.p.bot},r.pts!=null?`${r.pts} poeng`:`${r.n}/${r.total}`,`${r.n}/${r.total} · ${fmtUp(r.t)}`,r.me)).join("");
     note=`Døgnets utfordring i dag: ${esc(FM[dailyFylke()].name)}. Rangert etter poeng: sjeldne kommuner gir 1–5. ${S.daily[dkey()]?"":`<a href="#dagens">Spill nå</a> og kom på lista.`}`}
   if(tab==="uke"){list=t.week.map((r,i)=>row(i,r,`${r.p} poeng`,`${r.n} riktige · ${r.days} døgn`,isMe(r))).join("");note="Summen av poengene i døgnets utfordring fra mandag til i dag. Sjeldne kommuner gir mest."}
   if(tab==="kjent"){list=t.known.map((r,i)=>row(i,r,`${r.kn}`,"av 357 kommuner",isMe(r))).join("");note="Kommunene du har funnet minst én gang. Bare offentlige profiler vises."}
@@ -769,7 +769,7 @@ async function profilePage(own,username){
   if(own){if(!Cloud.on){location.hash="";return}if(!Cloud.profile){location.hash="";setTimeout(()=>profileForm(null),50);return}
     Cloud.profile.stats=profStats();profileView(Cloud.profile,true);return}
   let data=null,fail=!Cloud.sb;
-  if(!fail)try{const r=await Cloud.sb.from("profiles").select("username,name,fylke,farge,public,stats,created_at,user_id").eq("username",username).maybeSingle();if(r.error)throw r.error;data=r.data}catch(e){fail=true}
+  if(!fail)try{const r=await Cloud.sb.from("profiles").select("username,name,fylke,farge,public,stats,created_at,user_id,bot").eq("username",username).maybeSingle();if(r.error)throw r.error;data=r.data}catch(e){fail=true}
   if(location.hash!=="#u-"+username)return;
   if(fail){$("kpage").innerHTML=`<header class="top"><a class="logo cond" href="#">døgn</a><a class="btn sm" href="#">Til forsiden</a></header><div class="prose"><h1 class="cond">Kunne ikke hente profilen</h1><p>Sjekk nettet, eller prøv igjen om litt.</p><p><a class="btn gold" href="#">Spill døgn</a></p></div>`;return}
   if(!data){$("kpage").innerHTML=`<header class="top"><a class="logo cond" href="#">døgn</a><a class="btn sm" href="#">Til forsiden</a></header><div class="prose"><h1 class="cond">Fant ikke @${esc(username)}</h1><p>Profilen finnes ikke, eller den er privat.</p><p><a class="btn gold" href="#">Spill døgn</a></p></div>`;return}
@@ -788,11 +788,12 @@ const Board={mode:"none",db:null,uid:null,ready:null,
   async list(date){await this.init();
     try{if(this.mode==="claude"){const s=await this.db.collection("scores").limit(1000).get();return s.docs.map(d=>{const v=d.data()||{},r=v.d&&v.d[date];return r?{nick:String(v.nick||"Anonym"),n:+r.n,t:+r.t,total:+r.total,pts:r.p!=null?+r.p:undefined,me:d.id===this.uid}:null}).filter(Boolean)}
       if(this.mode==="supa"){const {data,error}=await Cloud.sb.from("daily_scores").select("user_id,nick,n,total,t,p").eq("dato",date).order("p",{ascending:false}).order("t",{ascending:true}).limit(1000);if(error)return null;
-        const ids=data.slice(0,60).map(r=>r.user_id),pm={};if(ids.length){const pr=await Cloud.sb.from("profiles").select("user_id,username,name,farge").in("user_id",ids);(pr.data||[]).forEach(p=>pm[p.user_id]=p)}
+        const ids=data.slice(0,60).map(r=>r.user_id),pm={};if(ids.length){const pr=await Cloud.sb.from("profiles").select("user_id,username,name,farge,bot").in("user_id",ids);(pr.data||[]).forEach(p=>pm[p.user_id]=p)}
         return data.map(r=>({nick:String(r.nick||"Anonym"),n:+r.n,total:+r.total,t:+r.t,pts:+r.p,me:Cloud.user&&r.user_id===Cloud.user.id,p:pm[r.user_id]||(Cloud.user&&r.user_id===Cloud.user.id?Cloud.profile:null)}))}
       if(this.mode==="api"){const x=await fetch("/api/toppliste?dato="+date);if(!x.ok)return null;return (await x.json()).map(r=>({...r,me:r.id===S.cid}))}}catch(e){}return null}};
+const BOT=x=>x&&x.bot?`<i class="botb" title="Robotspiller: spiller døgnets utfordring automatisk, for å ha noen å måle seg mot">🤖</i>`:"";
 const better=(a,b)=>{const pa=a.pts!=null?a.pts:a.n,pb=b.pts!=null?b.pts:b.n;return pa!==pb?pb-pa:a.t-b.t};
-function standing(list){list.sort(better);const me=list.find(r=>r.me);if(!me)return null;const others=list.length-1,beat=list.filter(r=>!r.me&&better(me,r)<0).length;return{me,pos:list.indexOf(me)+1,others,pct:others?Math.round(beat/others*100):100,list}}
+function standing(list){list.sort(better);const me=list.find(r=>r.me);if(!me)return null;const hum=list.filter(r=>!r.me&&!(r.p&&r.p.bot)),others=hum.length,beat=hum.filter(r=>better(me,r)<0).length;return{me,pos:list.indexOf(me)+1,others,pct:others?Math.round(beat/others*100):100,list}}
 
 /* ---------- badges ---------- */
 const allIn=(ids)=>ids.every(f=>FM[f].kids.every(k=>S.seen[k.id]));
@@ -836,10 +837,10 @@ const until=()=>{const t=new Date();t.setHours(24,0,0,0);const m=Math.round((t-n
 async function renderTmini(){const el=$("tmini");if(!el)return;
   if(!Cloud.configured()){el.hidden=true;return}await Board.init();if(Board.mode!=="supa"){el.hidden=true;return}
   const l=await Board.list(dkey());if(!$("tmini"))return;const s=l?[...l].sort(better):[];const me=s.findIndex(r=>r.me);
-  const rr=(r,i)=>{const p=r.p,name=p?p.name:r.nick;const who=p&&p.username?`<a class="who" href="#u-${esc(p.username)}">${avatar(p,"sm")}<span>${esc(name)}</span></a>`:`<span class="who">${avatar({name,farge:p&&p.farge||"gra"},"sm")}<span>${esc(name)}</span></span>`;
+  const rr=(r,i)=>{const p=r.p,name=p?p.name:r.nick;const who=p&&p.username?`<a class="who" href="#u-${esc(p.username)}">${avatar(p,"sm")}<span>${esc(name)}</span>${BOT(p)}</a>`:`<span class="who">${avatar({name,farge:p&&p.farge||"gra"},"sm")}<span>${esc(name)}</span></span>`;
     return `<div class="rr${r.me?" me":""}"><span class="p">${i+1}</span>${who}<span class="v">${r.pts!=null?r.pts+" p":r.n+"/"+r.total}</span></div>`};
   el.hidden=false;el.innerHTML=`<div class="row"><h3 class="cond">Dagens toppliste</h3><a href="#topp">Alle topplister →</a></div>
-    ${s.length?`<div class="rows">${s.slice(0,3).map(rr).join("")}${me>2?rr(s[me],me):""}</div><p>${s.length} ${s.length===1?"spiller":"spillere"} i dag. Sjeldne kommuner gir mest poeng.</p>`
+    ${s.length?`<div class="rows">${s.slice(0,3).map(rr).join("")}${me>2?rr(s[me],me):""}</div><p>${(h=>h?`${h} ${h===1?"spiller":"spillere"} i dag`:"Slå robotene")(s.filter(r=>!(r.p&&r.p.bot)).length)}. Sjeldne kommuner gir mest poeng.</p>`
       :`<p>Ingen har spilt døgnets utfordring ennå i dag. Bli den første på topplista!</p>`}`}
 function renderHome(){
   checkBadges(null,false);renderAccount();renderJoin();renderTmini();
@@ -1191,7 +1192,7 @@ async function dailyBoard(){const g=G,date=dkey(),res=S.daily[date];if(!res)retu
     ${Board.mode==="supa"?(Cloud.profile?"":`<div class="nudge" style="margin:10px 0 0"><b>Vil du vises med navn?</b><p>Lag en profil, så står navnet ditt på topplista i stedet for «${esc(s.me.nick)}».</p><div><button class="btn gold sm" data-acct>Lag profil</button></div></div>`)
       :`<form class="nick" id="nickf"><input id="nick" maxlength="20" placeholder="Ditt kallenavn" value="${esc(S.nick)}" aria-label="Kallenavn på topplista"><button class="btn sm" type="submit">${S.nick?"Endre":"Lagre"}</button></form>`}`;
   if($("nickf"))$("nickf").onsubmit=async e=>{e.preventDefault();S.nick=$("nick").value.trim().slice(0,20);save();await dailyBoard()}}
-function brow(r,pos){const p=r.p,name=p?p.name:r.nick,who=`<span class="who">${p?avatar(p,"sm"):""}<span>${esc(name)}</span></span>`;
+function brow(r,pos){const p=r.p,name=p?p.name:r.nick,who=`<span class="who">${p?avatar(p,"sm"):""}<span>${esc(name)}</span>${BOT(p)}</span>`;
   return `<div class="brow${r.me?" me":""}"><span>${pos}.</span>${p&&p.username?`<a href="#u-${esc(p.username)}" class="who">${avatar(p,"sm")}<span>${esc(name)}</span></a>`:who}<span>${r.pts!=null?`${r.pts} p`:`${r.n}/${r.total}`}</span><span>${fmtUp(r.t)}</span></div>`}
 $("reopen").onclick=()=>{$("result").hidden=false;$("reopen").hidden=true};
 
