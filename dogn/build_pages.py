@@ -204,6 +204,7 @@ def main():
         if hp:
             cards.append((e(hp[0]), f"høyeste punkt{f', {nb(hp[1])} moh.' if hp[1] else ''}", 1))
         cards.append((str(len(nbs)), "nabokommune på land" if len(nbs) == 1 else "nabokommuner på land"))
+        cards.append((f"{k.get('pt', 1)} poeng", "i døgn: sjelden kommune!" if k.get('pt', 1) >= 4 else "i døgn-spillet"))
         cards_html = ''.join(f'<div><b class="cond{" t" if len(c) > 2 else ""}">{c[0]}</b><small>{e(c[1])}</small></div>' for c in cards)
 
         img = fx.get('img')

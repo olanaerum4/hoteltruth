@@ -154,6 +154,13 @@ h3{font-size:24px;line-height:1.1;margin:28px 0 12px}
 .icon{width:42px;height:42px;border-radius:12px;border:1.5px solid var(--edge);background:var(--card);display:grid;place-items:center;flex:none}
 .icon svg{width:20px;height:20px}
 .count{font-size:40px;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gpts{display:inline-block;margin-left:8px;font-weight:800;color:var(--ink);background:var(--gold-soft);border-radius:99px;padding:1px 8px;font-variant-numeric:tabular-nums}
+.gain{display:inline-block;font-weight:800;color:#3a2a00;background:var(--gold);border-radius:99px;padding:0 7px;margin-left:6px;font-size:.9em}
+.ptsline{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:-4px 0 14px;color:var(--muted);font-weight:600}.ptsline b{font-size:26px;color:var(--ink);font-stretch:72%;font-weight:800}
+#toppbtn{display:inline-flex;align-items:center;gap:6px}#toppbtn svg{width:18px;height:18px}@media(max-width:520px){#toppbtn span{display:none}#toppbtn{padding:0 10px}}
+.tmini{margin-top:12px}.tmini .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.tmini h3{margin:0;font-size:24px}.tmini .row a{font-weight:700;font-size:14px}
+.tmini .rows{display:grid;gap:6px;margin-top:10px}.tmini .rr{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;font-weight:650}.tmini .rr .p{color:var(--muted);text-align:center;font-weight:800}.tmini .rr .who{display:flex;align-items:center;gap:8px;min-width:0;color:var(--ink);text-decoration:none}.tmini .rr .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tmini .rr .v{font-variant-numeric:tabular-nums;font-weight:800}.tmini .rr.me{background:var(--gold-soft);border-radius:10px;padding:2px 6px;margin:0 -6px}
+.tmini p{margin:8px 0 0;color:var(--muted);font-size:14px}
 .count span{color:var(--muted);font-size:.55em}
 .clock{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:650;font-size:15px;white-space:nowrap}
 .clock.down{color:var(--blue);font-weight:800}
@@ -281,12 +288,13 @@ h3{font-size:24px;line-height:1.1;margin:28px 0 12px}
   <section id="home" class="page" hidden>
     <header class="top">
       <a class="logo cond" href="#"><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="9" fill="var(--gold)"/><g stroke="var(--gold-hot)" stroke-width="2.4" stroke-linecap="round"><path d="M15 1.5v3M15 25.5v3M1.5 15h3M25.5 15h3M5.5 5.5l2 2M22.5 22.5l2 2M5.5 24.5l2-2M22.5 7.5l2-2"/></g></svg>døgn</a>
-      <div class="r"><button class="btn sm" id="acctbtn" hidden></button><button class="sndbtn snd" aria-label="Lyd av/på"></button><div class="streak" id="streak"><b>0</b><span>døgn på rad</span></div></div>
+      <div class="r"><a class="btn sm" id="toppbtn" href="#topp" aria-label="Topplister"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3.5 2 5 4.5 5M17 6h3c0 3.5-2 5-4.5 5M12 14v3M8.5 20h7l-.8-3H9.3z"/></svg><span>Topplister</span></a><button class="btn sm" id="acctbtn" hidden></button><button class="sndbtn snd" aria-label="Lyd av/på"></button><div class="streak" id="streak"><b>0</b><span>døgn på rad</span></div></div>
     </header>
     <div class="homegrid">
       <div>
         <div id="join"></div>
         <article class="card daily" id="daily"></article>
+        <article class="card tmini" id="tmini" hidden></article>
         <div class="timerow"><span>Tidsgrense</span>
           <div class="seg" id="seg"><button data-t="0">Ingen</button><button data-t="3">3 min</button><button data-t="5">5 min</button><button data-t="15">15 min</button></div>
         </div>
@@ -353,7 +361,7 @@ h3{font-size:24px;line-height:1.1;margin:28px 0 12px}
   <section id="game" hidden>
     <div class="gbar">
       <button class="icon" id="back" aria-label="Tilbake"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 4 6.5 10l6 6"/></svg></button>
-      <div class="ttl"><b id="gtitle">Alle kommunene</b><small class="clock" id="clock">0:00</small></div>
+      <div class="ttl"><b id="gtitle">Alle kommunene</b><small class="clock" id="clock">0:00</small><small class="gpts" id="gpts">0 p</small></div>
       <button class="sndbtn snd" aria-label="Lyd av/på"></button>
       <div class="count cond" id="count">0<span>/357</span></div>
       <div class="bar"><i id="gbarfill" style="width:0"></i></div>
@@ -427,7 +435,7 @@ function prep(){
   FYLKER.forEach(([id,name,...alt])=>{const f={id,name,names:[name,...alt],kids:[]};FY.push(f);FM[id]=f});
   D.kommuner.forEach(k=>{
     const prim=k.navn.find(n=>!SAMI_FIRST.has(n))||k.navn[0];
-    const o={id:k.nr,f:k.nr.slice(0,2),name:prim,names:k.navn,d:k.d,c:k.c,b:k.b,a:k.a,nb:k.nb};
+    const o={id:k.nr,f:k.nr.slice(0,2),name:prim,names:k.navn,d:k.d,c:k.c,b:k.b,a:k.a,nb:k.nb,pts:k.pt||1};
     K.push(o);KM[o.id]=o;FM[o.f].kids.push(o);
   });
   FY.forEach(f=>{f.b=union(f.kids.map(k=>k.b));const area=k=>(k.b[2]-k.b[0])*(k.b[3]-k.b[1]);let tw=0,x=0,y=0;f.kids.forEach(k=>{const w=area(k);tw+=w;x+=k.c[0]*w;y+=k.c[1]*w});x/=tw;y/=tw;f.c=f.kids.reduce((b,k)=>Math.hypot(k.c[0]-x,k.c[1]-y)<Math.hypot(b.c[0]-x,b.c[1]-y)?k:b).c;
@@ -458,7 +466,8 @@ document.addEventListener("click",e=>{if(e.target.closest(".snd")){S.prefs.sound
 /* ---------- cloud accounts (Supabase) ---------- */
 const SUPA_JS="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js";
 const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
-const beats=(a,b)=>a.n>b.n||(a.n===b.n&&a.t<b.t);
+const scoreOf=r=>r&&r.p!=null?+r.p:+(r&&r.n||0);
+const beats=(a,b)=>scoreOf(a)>scoreOf(b)||(scoreOf(a)===scoreOf(b)&&a.t<b.t);
 function mergeInto(L,R){if(!R||typeof R!=="object")return;
   for(const f of ["seen","miss"]){L[f]=L[f]||{};for(const [k,v] of Object.entries(R[f]||{}))L[f][k]=Math.max(L[f][k]||0,+v||0)}
   for(const f of ["best","daily"]){L[f]=L[f]||{};for(const [k,v] of Object.entries(R[f]||{})){const l=L[f][k];if(v&&typeof v.n==="number"&&typeof v.t==="number"&&(!l||beats(v,l)))L[f][k]=v}}
@@ -601,7 +610,7 @@ function profileForm(p){
 function profileView(p,own){
   const st=p.stats||{},kn=+st.kn||0,b=new Set(st.b||[]),fy=p.fylke&&FM[p.fylke],since=new Date(p.created_at||Date.now());
   const seen=new Set();(st.seen||"").replace(/\d{4}/g,id=>{seen.add(id);return""});
-  const recs=PMODES.map(([k,t])=>{const r=st.best&&st.best[k];return `<div><b>${esc(t)}</b><span>${r?`${r.n}/${r.total} · ${fmtUp(r.t)}`:"–"}</span></div>`}).join("");
+  const recs=PMODES.map(([k,t])=>{const r=st.best&&st.best[k];return `<div><b>${esc(t)}</b><span>${r?`${r.p!=null?r.p+" p · ":""}${r.n}/${r.total} · ${fmtUp(r.t)}`:"–"}</span></div>`}).join("");
   const u=Cloud.user||{},who=u.email||(u.identities&&u.identities.find(i=>i.provider!=="anonymous")||{}).provider;
   $("kpage").dataset.k="p";
   $("kpage").innerHTML=`<header class="top"><a class="logo cond" href="#"><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="9" fill="var(--gold)"/><g stroke="var(--gold-hot)" stroke-width="2.4" stroke-linecap="round"><path d="M15 1.5v3M15 25.5v3M1.5 15h3M25.5 15h3M5.5 5.5l2 2M22.5 22.5l2 2M5.5 24.5l2-2M22.5 7.5l2-2"/></g></svg>døgn</a><a class="btn sm" href="#">Til forsiden</a></header>
@@ -652,9 +661,9 @@ async function topPage(tab){
   const isMe=r=>me&&r.username&&r.username===me.username;
   let list="",note="";
   if(tab==="dag"){const l=await Board.list(dkey());const s=l&&l.length?[...l].sort(better):[];
-    list=s.slice(0,25).map((r,i)=>row(i,{name:r.p?r.p.name:r.nick,username:r.p&&r.p.username,farge:r.p&&r.p.farge},`${r.n}/${r.total}`,fmtUp(r.t),r.me)).join("");
-    note=`Døgnets utfordring i dag: ${esc(FM[dailyFylke()].name)}. ${S.daily[dkey()]?"":`<a href="#dagens">Spill nå</a> og kom på lista.`}`}
-  if(tab==="uke"){list=t.week.map((r,i)=>row(i,r,`${r.n} riktige`,`${r.days} ${r.days===1?"døgn":"døgn"} · ${fmtUp(r.t)}`,isMe(r))).join("");note="Summen av døgnets utfordring fra mandag til i dag."}
+    list=s.slice(0,25).map((r,i)=>row(i,{name:r.p?r.p.name:r.nick,username:r.p&&r.p.username,farge:r.p&&r.p.farge},r.pts!=null?`${r.pts} poeng`:`${r.n}/${r.total}`,`${r.n}/${r.total} · ${fmtUp(r.t)}`,r.me)).join("");
+    note=`Døgnets utfordring i dag: ${esc(FM[dailyFylke()].name)}. Rangert etter poeng: sjeldne kommuner gir 1–5. ${S.daily[dkey()]?"":`<a href="#dagens">Spill nå</a> og kom på lista.`}`}
+  if(tab==="uke"){list=t.week.map((r,i)=>row(i,r,`${r.p} poeng`,`${r.n} riktige · ${r.days} døgn`,isMe(r))).join("");note="Summen av poengene i døgnets utfordring fra mandag til i dag. Sjeldne kommuner gir mest."}
   if(tab==="kjent"){list=t.known.map((r,i)=>row(i,r,`${r.kn}`,"av 357 kommuner",isMe(r))).join("");note="Kommunene du har funnet minst én gang. Bare offentlige profiler vises."}
   if(tab==="rekke"){list=t.streak.map((r,i)=>row(i,r,`${r.st}`,"døgn på rad",isMe(r))).join("");note="Antall døgn på rad med døgnets utfordring."}
   if(tab==="fylke"){list=t.fylker.map((f,i)=>`<div class="r${me&&me.fylke===f.fylke?" me":""}"><span class="p">${i+1}</span><a class="who" href="#f-${FM[f.fylke]?FM[f.fylke].slug:""}"><span>${esc(FM[f.fylke]?FM[f.fylke].name:f.fylke)}</span></a><span class="v">${f.avg_kn} i snitt<small>${f.players} ${f.players===1?"spiller":"spillere"}</small></span></div>`).join("");
@@ -688,16 +697,16 @@ const Board={mode:"none",db:null,uid:null,ready:null,
     await Cloud.init();if(Cloud.on){this.mode="supa";return}
     if(/^https?:/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname))this.mode="api"})()},
   async submit(date,r){await this.init();const nick=(S.nick||"").trim().slice(0,20)||"Anonym";
-    try{if(this.mode==="claude"){const ref=this.db.doc("scores/"+this.uid),cur=await ref.get(),body=cur.exists?structuredClone(cur.data()):{d:{}};body.nick=nick;body.d=body.d||{};const p=body.d[date];if(!p||r.n>p.n||(r.n===p.n&&r.t<p.t))body.d[date]={n:r.n,total:r.total,t:r.t};await ref.set(body);return true}
-      if(this.mode==="supa"){const x=await Cloud.sb.rpc("submit_daily",{p_dato:date,p_nick:nick,p_n:r.n,p_total:r.total,p_t:Math.max(1000,Math.round(r.t))});return !x.error}
+    try{if(this.mode==="claude"){const ref=this.db.doc("scores/"+this.uid),cur=await ref.get(),body=cur.exists?structuredClone(cur.data()):{d:{}};body.nick=nick;body.d=body.d||{};const p=body.d[date];if(!p||beats(r,p))body.d[date]={n:r.n,total:r.total,t:r.t,p:scoreOf(r)};await ref.set(body);return true}
+      if(this.mode==="supa"){const x=await Cloud.sb.rpc("submit_daily",{p_dato:date,p_nick:nick,p_n:r.n,p_total:r.total,p_t:Math.max(1000,Math.round(r.t)),p_p:Math.min(r.n*5,Math.max(r.n,scoreOf(r)))});return !x.error}
       if(this.mode==="api"){const x=await fetch("/api/toppliste",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dato:date,id:S.cid,nick,n:r.n,total:r.total,t:r.t})});return x.ok}}catch(e){}return false},
   async list(date){await this.init();
-    try{if(this.mode==="claude"){const s=await this.db.collection("scores").limit(1000).get();return s.docs.map(d=>{const v=d.data()||{},r=v.d&&v.d[date];return r?{nick:String(v.nick||"Anonym"),n:+r.n,t:+r.t,total:+r.total,me:d.id===this.uid}:null}).filter(Boolean)}
-      if(this.mode==="supa"){const {data,error}=await Cloud.sb.from("daily_scores").select("user_id,nick,n,total,t").eq("dato",date).order("n",{ascending:false}).order("t",{ascending:true}).limit(1000);if(error)return null;
+    try{if(this.mode==="claude"){const s=await this.db.collection("scores").limit(1000).get();return s.docs.map(d=>{const v=d.data()||{},r=v.d&&v.d[date];return r?{nick:String(v.nick||"Anonym"),n:+r.n,t:+r.t,total:+r.total,pts:r.p!=null?+r.p:undefined,me:d.id===this.uid}:null}).filter(Boolean)}
+      if(this.mode==="supa"){const {data,error}=await Cloud.sb.from("daily_scores").select("user_id,nick,n,total,t,p").eq("dato",date).order("p",{ascending:false}).order("t",{ascending:true}).limit(1000);if(error)return null;
         const ids=data.slice(0,60).map(r=>r.user_id),pm={};if(ids.length){const pr=await Cloud.sb.from("profiles").select("user_id,username,name,farge").in("user_id",ids);(pr.data||[]).forEach(p=>pm[p.user_id]=p)}
-        return data.map(r=>({nick:String(r.nick||"Anonym"),n:+r.n,total:+r.total,t:+r.t,me:Cloud.user&&r.user_id===Cloud.user.id,p:pm[r.user_id]||(Cloud.user&&r.user_id===Cloud.user.id?Cloud.profile:null)}))}
+        return data.map(r=>({nick:String(r.nick||"Anonym"),n:+r.n,total:+r.total,t:+r.t,pts:+r.p,me:Cloud.user&&r.user_id===Cloud.user.id,p:pm[r.user_id]||(Cloud.user&&r.user_id===Cloud.user.id?Cloud.profile:null)}))}
       if(this.mode==="api"){const x=await fetch("/api/toppliste?dato="+date);if(!x.ok)return null;return (await x.json()).map(r=>({...r,me:r.id===S.cid}))}}catch(e){}return null}};
-const better=(a,b)=>a.n!==b.n?b.n-a.n:a.t-b.t;
+const better=(a,b)=>{const pa=a.pts!=null?a.pts:a.n,pb=b.pts!=null?b.pts:b.n;return pa!==pb?pb-pa:a.t-b.t};
 function standing(list){list.sort(better);const me=list.find(r=>r.me);if(!me)return null;const others=list.length-1,beat=list.filter(r=>!r.me&&better(me,r)<0).length;return{me,pos:list.indexOf(me)+1,others,pct:others?Math.round(beat/others*100):100,list}}
 
 /* ---------- badges ---------- */
@@ -739,8 +748,16 @@ function practice(type,ids,title,cat){PR={type,ids,title,cat};start("ovelse")}
 
 /* ---------- home ---------- */
 const until=()=>{const t=new Date();t.setHours(24,0,0,0);const m=Math.round((t-new Date())/6e4);return `${Math.floor(m/60)} t ${m%60} min`};
+async function renderTmini(){const el=$("tmini");if(!el)return;
+  if(!Cloud.configured()){el.hidden=true;return}await Board.init();if(Board.mode!=="supa"){el.hidden=true;return}
+  const l=await Board.list(dkey());if(!$("tmini"))return;const s=l?[...l].sort(better):[];const me=s.findIndex(r=>r.me);
+  const rr=(r,i)=>{const p=r.p,name=p?p.name:r.nick;const who=p&&p.username?`<a class="who" href="#u-${esc(p.username)}">${avatar(p,"sm")}<span>${esc(name)}</span></a>`:`<span class="who">${avatar({name,farge:p&&p.farge||"gra"},"sm")}<span>${esc(name)}</span></span>`;
+    return `<div class="rr${r.me?" me":""}"><span class="p">${i+1}</span>${who}<span class="v">${r.pts!=null?r.pts+" p":r.n+"/"+r.total}</span></div>`};
+  el.hidden=false;el.innerHTML=`<div class="row"><h3 class="cond">Dagens toppliste</h3><a href="#topp">Alle topplister →</a></div>
+    ${s.length?`<div class="rows">${s.slice(0,3).map(rr).join("")}${me>2?rr(s[me],me):""}</div><p>${s.length} ${s.length===1?"spiller":"spillere"} i dag. Sjeldne kommuner gir mest poeng.</p>`
+      :`<p>Ingen har spilt døgnets utfordring ennå i dag. Bli den første på topplista!</p>`}`}
 function renderHome(){
-  checkBadges(null,false);renderAccount();renderJoin();
+  checkBadges(null,false);renderAccount();renderJoin();renderTmini();
   const n=known(),r=rankOf(n),nx=RANKS.find(x=>x[0]>n);
   $("known").innerHTML=`${n} <span>av 357 kommuner</span>`;$("knownbar").style.width=n/357*100+"%";$("rank").textContent=r;
   $("nextrank").textContent=(nx?`${nx[0]-n} kommuner til du blir «${nx[1]}». `:"Du kan hele Norge. ")+"Trykk på en kommune for å lese om den.";
@@ -749,13 +766,13 @@ function renderHome(){
   const st=streak();$("streak").innerHTML=`<b>${st}</b><span>døgn på rad</span>`;$("streak").title=`${st} døgn på rad`;
   const f=FM[dailyFylke()],res=S.daily[dkey()];
   $("daily").innerHTML=`<div><div class="kicker">Døgnets utfordring · ${DATEFMT.format(new Date())}</div><h2 class="cond">Alle kommunene i ${esc(f.name)}</h2>
-    <div class="meta" id="dmeta">${res?`Du klarte ${res.n} av ${res.total} på ${fmtUp(res.t)}. Ny utfordring om ${until()}.`:`${f.kids.length} kommuner. Samme fylke for alle i dag. Ny om ${until()}.`}</div>
+    <div class="meta" id="dmeta">${res?`Du klarte ${res.n} av ${res.total}${res.p!=null?` (${res.p} poeng)`:""} på ${fmtUp(res.t)}. Ny utfordring om ${until()}.`:`${f.kids.length} kommuner. Samme fylke for alle i dag. Ny om ${until()}.`}</div>
     <button class="btn gold" data-go="dagens">${res?"Prøv å slå deg selv":"Start døgnets"}</button></div>
     <div class="sil">${silhouette(f.kids,f.b,k=>res&&S.seen[k.id]?"found":"")}</div>`;
-  if(res)Board.list(dkey()).then(l=>{const s=l&&standing(l);if(s&&s.others&&$("dmeta"))$("dmeta").textContent=`Du klarte ${res.n} av ${res.total} på ${fmtUp(res.t)} og slo ${s.pct} % av dagens ${s.others+1} spillere. Ny utfordring om ${until()}.`});
+  if(res)Board.list(dkey()).then(l=>{const s=l&&standing(l);if(s&&s.others&&$("dmeta"))$("dmeta").textContent=`Du klarte ${res.n} av ${res.total}${res.p!=null?` (${res.p} poeng)`:""} på ${fmtUp(res.t)} og slo ${s.pct} % av dagens ${s.others+1} spillere. Ny utfordring om ${until()}.`});
   document.querySelectorAll("#seg button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.t===S.prefs.time)));
   const tk=k=>k+(S.prefs.time?"@"+S.prefs.time:"");
-  const bt=(key,def)=>{const b=S.best[tk(key)];return b?`Rekord${S.prefs.time?` på ${S.prefs.time} min`:""}: ${b.n}/${b.total}${S.prefs.time?"":` på ${fmtUp(b.t)}`}`:def};
+  const bt=(key,def)=>{const b=S.best[tk(key)];return b?`Rekord${S.prefs.time?` på ${S.prefs.time} min`:""}: ${b.p!=null?`${b.p} poeng · `:""}${b.n}/${b.total}${S.prefs.time?"":` på ${fmtUp(b.t)}`}`:def};
   $("best-fylker").textContent=bt("fylker","Start her. Tar et minutt.");
   $("cats").innerHTML=ST?Object.entries(CATS).filter(([k])=>catList(k)).map(([k,C])=>`<button class="mode" data-go="${k}"><span class="num cond">${catList(k).length}</span><strong>${esc(C.title)}</strong><small>${esc(bt(k,C.small))}</small></button>`).join(""):"";
   $("best-kommuner").textContent=bt("kommuner",S.prefs.time?`Hvor mange klarer du på ${S.prefs.time} min?`:"Den store testen");
@@ -806,6 +823,7 @@ function kommuneFacts(k,F){
   if(x.sen)cards.push([esc(x.sen),"administrasjonssenter",1]);
   if(x.hp)cards.push([esc(x.hp[0]),`høyeste punkt${x.hp[1]?`, ${nbn(x.hp[1])} moh.`:""}`,1]);
   cards.push([String(nbs),nbs===1?"nabokommune på land":"nabokommuner på land"]);
+  cards.push([`${k.pts} ${k.pts===1?"poeng":"poeng"}`,k.pts>=4?"i spillet: en sjelden en!":"i spillet"]);
   const f=$("kfacts");f.classList.add("x");f.innerHTML=cards.map(c=>`<div><b class="cond${c[2]?" t":""}">${c[0]}</b><small>${esc(c[1])}</small></div>`).join("");
   if(x.vap){const h=$("kpage").querySelector(".khead");h.classList.add("wv");h.innerHTML=`<img class="vap" src="${esc(x.vap)}" alt="Kommunevåpenet til ${esc(k.name)}" referrerpolicy="no-referrer" onerror="this.remove()"><div>${h.innerHTML}</div>`}
   const img=x.img,wp=x.wp;
@@ -924,14 +942,14 @@ function labels(){if(!G)return;const u=upp(),out=[];
 
 /* ---------- game ---------- */
 let G=null,tick=0,pend=0;
-const kt=k=>({id:k.id,label:k.name,names:k.names,sub:k.sub,shapes:[k],c:k.c,b:k.b,f:k.f});
+const kt=k=>({id:k.id,label:k.name,names:k.names,sub:k.sub,shapes:[k],c:k.c,b:k.b,f:k.f,pts:k.pts||1});
 let ST=null;
 const CATS={
   tettsteder:{d:"tettsted",title:"Tettstedene",ph:"Skriv et tettsted …",noun:"tettsteder",one:"tettstedet",q:"Hvilket tettsted er dette?",small:"De største byene og tettstedene"},
   fjell:{d:"fjell",title:"Fjellene",ph:"Skriv et fjell …",noun:"fjell",one:"fjellet",q:"Hvilket fjell er dette?",small:"Kjente topper fra Gausta til Stetind"},
   innsjoer:{d:"innsjo",title:"Innsjøene",ph:"Skriv en innsjø …",noun:"innsjøer",one:"innsjøen",q:"Hvilken innsjø er dette?",small:"De største, fra Mjøsa og nedover"},
   oyer:{d:"oy",title:"Øyene",ph:"Skriv en øy …",noun:"øyer",one:"øya",q:"Hvilken øy er dette?",small:"De største, fra Hinnøya og nedover"}};
-const pt=x=>({id:x.id,label:x.n[0],names:x.n,sub:x.s,shapes:[],c:x.p,b:[x.p[0]-80,x.p[1]-80,x.p[0]+80,x.p[1]+80],pt:true,v:x.v});
+const pt=(x,i=0,a=[x])=>({id:x.id,label:x.n[0],names:x.n,sub:x.s,shapes:[],c:x.p,b:[x.p[0]-80,x.p[1]-80,x.p[0]+80,x.p[1]+80],pt:true,v:x.v,pts:1+Math.floor(3*i/Math.max(1,a.length))});
 const catList=key=>ST&&CATS[key]&&ST[CATS[key].d]||null;
 const noun=()=>G.type==="fylke"?"fylker":G.type==="punkt"?CATS[G.cat].noun:"kommuner";
 const ft=f=>({id:f.id,label:f.name,names:f.names,sub:"",shapes:f.kids,c:f.c,b:f.b});
@@ -942,7 +960,7 @@ function makeTargets(key){
   if(key==="dagens"||key.startsWith("fylke-")){const fid=key==="dagens"?dailyFylke():key.slice(6),f=FM[fid];if(!f)return null;const d=key==="dagens";
     return{type:"kommune",title:d?`Døgnets: ${f.name}`:f.name+ts,ph:`Kommune i ${f.name} …`,targets:f.kids.map(kt),view:f.b,focus:fid,daily:d,limit:d?0:lim}}
   if(catList(key)){const C=CATS[key],tg=catList(key).map(pt);return{type:"punkt",cat:key,title:C.title+ts,ph:C.ph,targets:tg,view:union(K.map(k=>k.b)),limit:lim}}
-  if(key==="ovelse"&&PR&&PR.type==="punkt"&&catList(PR.cat)){const C=CATS[PR.cat],tg=catList(PR.cat).filter(x=>PR.ids.includes(x.id)).map(pt);return{type:"punkt",cat:PR.cat,title:PR.title||"Øv på de du glemte",ph:C.ph,targets:tg,view:union(tg.map(t=>t.b)),practice:true,limit:0}}
+  if(key==="ovelse"&&PR&&PR.type==="punkt"&&catList(PR.cat)){const C=CATS[PR.cat],tg=catList(PR.cat).map(pt).filter(t=>PR.ids.includes(t.id));return{type:"punkt",cat:PR.cat,title:PR.title||"Øv på de du glemte",ph:C.ph,targets:tg,view:union(tg.map(t=>t.b)),practice:true,limit:0}}
   if(key==="ovelse"&&PR&&PR.type!=="punkt"){const tg=PR.type==="fylke"?PR.ids.map(id=>ft(FM[id])):PR.ids.map(id=>kt(KM[id]));return{type:PR.type,title:PR.title||"Øv på de du glemte",ph:PR.type==="fylke"?"Skriv et fylke …":"Skriv en kommune …",targets:tg,view:union(tg.map(t=>t.b)),practice:true,limit:0}}
   return null}
 function go(key){if(key!=="ovelse"&&location.hash!=="#"+key){location.hash=key;return}start(key)}
@@ -950,7 +968,7 @@ function show(id){["loading","home","kpage","privacy","game"].forEach(x=>$(x).hi
 function start(key){
   const m=makeTargets(key);if(!m){home();return}
   G={key,bkey:key+(m.limit?"@"+m.limit/60000:""),...m,byId:{},found:new Set(),recent:new Set(),hints:0,t0:Date.now(),done:false};
-  G.targets.forEach(t=>G.byId[t.id]=t);
+  G.targets.forEach(t=>{G.byId[t.id]=t;t.hinted=false});G.score=0;G.max=G.targets.reduce((s,t)=>s+(t.pts||1),0);
   G.skeys=[];G.smap=new Map();G.lmap=new Map();
   G.targets.forEach(t=>t.names.forEach(n=>{const s=skey(n),l=lkey(n);G.skeys.push([s,t]);(G.smap.get(s)||G.smap.set(s,[]).get(s)).push(t);(G.lmap.get(l)||G.lmap.set(l,[]).get(l)).push(t)}));
   show("game");$("reopen").hidden=true;document.title="døgn";
@@ -961,7 +979,7 @@ function start(key){
   $("game").classList.toggle("punkt",G.type==="punkt");
   $("pg").innerHTML=G.type==="punkt"?G.targets.map(t=>`<circle class="pt" data-p="${t.id}" cx="${t.c[0]}" cy="${t.c[1]}" r="40"/>`).join(""):"";
   G.targets.forEach(t=>{if(t.pt)t.el=$("pg").querySelector(`[data-p="${t.id}"]`)});
-  $("fx").innerHTML="";$("lg").innerHTML="";msg(G.limit?`Klokka går. Skriv så mange du klarer på ${G.limit/60000} minutter!`:"");hideTip();
+  $("fx").innerHTML="";$("lg").innerHTML="";msg(G.limit?`Klokka går. Skriv så mange du klarer på ${G.limit/60000} minutter!`:G.type==="kommune"?"Sjeldne kommuner gir mest: fra 1 poeng for Oslo til 5 for de minste.":G.type==="punkt"?"Mindre kjente steder gir flere poeng (1–3).":"");hideTip();
   armed(false);combo=0;$("combo").classList.remove("on");
   requestAnimationFrame(()=>{aspectFix();fit(G.view,false)});
   update();clearInterval(tick);tick=setInterval(clock,250);clock();
@@ -971,7 +989,7 @@ let lastSec=-1;
 function clock(){if(!G||G.done)return;const el=$("clock"),e=Date.now()-G.t0;
   if(G.limit){const r=G.limit-e;el.textContent=`${fmt(r)} igjen`;el.className="clock down"+(r<=10000?" warn":"");const s=Math.ceil(r/1000);if(r<=10000&&s!==lastSec&&s>0){lastSec=s;SFX.tick()}if(r<=0)finish(false,true)}
   else{el.textContent=fmtUp(e);el.className="clock"}}
-function update(){const n=G.found.size,T=G.targets.length;$("count").innerHTML=`${n}<span>/${T}</span>`;$("gbarfill").style.width=n/T*100+"%";if(G.side)sideList()}
+function update(){const n=G.found.size,T=G.targets.length;$("count").innerHTML=`${n}<span>/${T}</span>`;$("gpts").textContent=`${G.score} p`;$("gbarfill").style.width=n/T*100+"%";if(G.side)sideList()}
 function sideList(){
   const rows=FY.map(f=>{const n=f.kids.filter(k=>G.found.has(k.id)).length;return{f,n,T:f.kids.length}});
   $("flist").innerHTML=rows.map(r=>`<button class="frow${r.n===r.T?" full":""}" data-fy="${r.f.id}"><div>${esc(r.f.name)}<span>${r.n}/${r.T}</span></div><div class="bar"><i style="width:${r.n/r.T*100}%"></i></div></button>`).join("");
@@ -1000,8 +1018,8 @@ $("form").addEventListener("submit",e=>{e.preventDefault();if(!G||G.done)return;
   combo=0;$("combo").classList.remove("on");SFX.bad();
   const i=$("inp");i.classList.remove("shake");void i.offsetWidth;i.classList.add("shake")});
 function accept(list,typo){
-  clearTimeout(pend);const u=upp(),now=Date.now();combo=now-lastOk<7000?combo+1:0;lastOk=now;let fylkeDone=false;
-  list.forEach(t=>{G.found.add(t.id);G.recent.add(t.id);setTimeout(()=>{G&&G.recent.delete(t.id);labelsSoon()},2600);
+  clearTimeout(pend);const u=upp(),now=Date.now();combo=now-lastOk<7000?combo+1:0;lastOk=now;let fylkeDone=false,gain=0;
+  list.forEach(t=>{G.found.add(t.id);G.recent.add(t.id);const g=t.hinted?1:(t.pts||1);G.score+=g;gain+=g;setTimeout(()=>{G&&G.recent.delete(t.id);labelsSoon()},2600);
     t.shapes.forEach(k=>{k.el.classList.add("found","flash");k.el.classList.remove("hint");setTimeout(()=>k.el.classList.remove("flash"),500);if(G.type==="kommune")S.seen[k.id]=(S.seen[k.id]||0)+1});
     if(t.el){const m=t.el;m.classList.add("found","flash");m.classList.remove("hint");setTimeout(()=>m.classList.remove("flash"),500)}
     if(!reduce){const c=document.createElementNS("http://www.w3.org/2000/svg","circle");c.setAttribute("cx",t.c[0]);c.setAttribute("cy",t.c[1]);c.setAttribute("r",46*u);c.setAttribute("stroke-width",4*u);c.setAttribute("class","ripple");$("fx").appendChild(c);setTimeout(()=>c.remove(),950)}
@@ -1009,14 +1027,14 @@ function accept(list,typo){
   save();
   if(fylkeDone)SFX.fylke();else SFX.ok(combo);
   const cb=$("combo");if(combo>=2){cb.textContent=`${combo+1} på rad`;cb.classList.add("on")}else cb.classList.remove("on");
-  const t=list[0];msg(`<span class="pill">${esc(t.label)}</span>${t.sub?esc(t.sub):""}${list.length>1?` + ${list.length-1} til med samme navn`:""}${typo?" (skrivefeil godtatt)":""}`,"ok");
+  const t=list[0];msg(`<span class="pill">${esc(t.label)}</span>${t.sub?esc(t.sub):""}${list.length>1?` + ${list.length-1} til med samme navn`:""}${typo?" (skrivefeil godtatt)":""}<span class="gain">+${gain} p</span>`,"ok");
   const i=$("inp");i.value="";i.classList.add("good");setTimeout(()=>i.classList.remove("good"),400);
   update();labelsSoon();
   if(G.found.size===G.targets.length)setTimeout(()=>finish(true),700)}
 let toastT;function toast(t){const el=$("toast");el.textContent=t;el.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove("on"),2200)}
 $("hint").onclick=()=>{if(!G||G.done)return;const left=G.targets.filter(t=>!G.found.has(t.id));if(!left.length)return;
   const inV=t=>t.c[0]>V.x&&t.c[0]<V.x+V.w&&t.c[1]>V.y&&t.c[1]<V.y+V.h;const pool=left.filter(inV);const t=(pool.length?pool:left)[Math.floor(Math.random()*(pool.length||left.length))];
-  G.hints++;t.shapes.forEach(k=>k.el.classList.add("hint"));setTimeout(()=>t.shapes.forEach(k=>k.el.classList.remove("hint")),6000);
+  G.hints++;t.hinted=true;t.shapes.forEach(k=>k.el.classList.add("hint"));setTimeout(()=>t.shapes.forEach(k=>k.el.classList.remove("hint")),6000);
   if(t.el){t.el.classList.add("hint");setTimeout(()=>t.el&&t.el.classList.remove("hint"),6000)}
   if(!inV(t)){const pad=Math.max(t.b[2]-t.b[0],t.b[3]-t.b[1],900);fit([t.c[0]-pad,t.c[1]-pad,t.c[0]+pad,t.c[1]+pad])}
   if(G.type==="punkt")msg(`${CATS[G.cat].one[0].toUpperCase()+CATS[G.cat].one.slice(1)} som blinker begynner på «${esc(t.label[0])}» · ${esc(t.sub)}`);
@@ -1033,12 +1051,13 @@ function finish(complete,timeout){
   G.missedList=G.targets.filter(t=>!G.found.has(t.id));
   G.missedList.forEach(t=>{t.shapes.forEach(k=>k.el.classList.add("miss"));if(t.el)t.el.classList.add("miss")});
   if(G.type==="kommune"&&(G.focus||G.practice))G.missedList.forEach(t=>S.miss[t.id]=(S.miss[t.id]||0)+1);
-  if(!G.practice){const b=S.best[G.bkey];G.record=!b||n>b.n||(n===b.n&&G.t<b.t);if(G.record)S.best[G.bkey]={n,total:T,t:G.t}}
-  if(G.daily){const p=S.daily[dkey()];if(!p||n>p.n||(n===p.n&&G.t<p.t))S.daily[dkey()]={n,total:T,t:G.t,h:G.hints,f:G.focus}}
+  const cur={n,total:T,t:G.t,p:G.score,max:G.max};
+  if(!G.practice){const b=S.best[G.bkey];G.record=!b||beats(cur,b);if(G.record)S.best[G.bkey]=cur}
+  if(G.daily){const p=S.daily[dkey()];if(!p||beats(cur,p))S.daily[dkey()]={...cur,h:G.hints,f:G.focus}}
   save();G.newBadges=checkBadges(G,complete);
   if(complete||n>0)SFX.end();
   labels();showResult(complete)}
-function scoreLine(){const n=G.found.size,T=G.targets.length;return `${n}/${T} ${G.limit?`på ${G.limit/60000} min`:`på ${fmtUp(G.t)}`}`}
+function scoreLine(){const n=G.found.size,T=G.targets.length;return `${n}/${T} · ${G.score} poeng ${G.limit?`på ${G.limit/60000} min`:`på ${fmtUp(G.t)}`}`}
 function shareText(){const n=G.found.size,T=G.targets.length,sq=Math.round(n/T*10);
   return `døgn.no · ${G.daily?`Døgn #${dayNo()} · `:""}${G.title.replace("Døgnets: ","")}\n${scoreLine()}${G.hints?` · ${G.hints} hint`:""}\n${"🟨".repeat(sq)}${"⬜".repeat(10-sq)}`}
 function showResult(complete){
@@ -1049,6 +1068,7 @@ function showResult(complete){
     else miss=`<p>${G.missedList.map(t=>G.type==="punkt"?`${esc(t.label)} <small>(${esc(t.sub)})</small>`:esc(t.label)).join(", ")}</p>`}
   $("sheet").innerHTML=`<div class="kicker">${esc(G.title)}</div><h2 class="cond" id="rtitle">${h}</h2>
     <div class="big cond">${n}<span>/${T}${G.record&&n?" · ny rekord":""}</span></div>
+    <div class="ptsline"><b>${G.score} poeng</b><span>av ${G.max} mulige${G.hints?" · kommuner du fikk hint på gir 1 poeng":""}</span></div>
     <div class="stats"><div><b class="cond">${G.limit?G.limit/60000+" min":fmtUp(G.t)}</b><small>${G.limit?"Tidsgrense":"Tid"}</small></div><div><b class="cond">${pct}%</b><small>Riktig</small></div><div><b class="cond">${G.type==="kommune"?kn:G.hints}</b><small>${G.type==="kommune"?"Kommuner du kan":"Hint brukt"}</small></div></div>
     ${Cloud.on&&!Cloud.profile?`<div class="rjoin"><b>${G.daily?"Kom på dagens toppliste med navnet ditt":`Lagre ${n} ${n===1?"riktig":"riktige"} og kom på topplista`}</b><p>Lag profil på 20 sekunder. Da følger ${kn?`de ${kn} kommunene dine, `:""}merkene og døgnrekka med deg, og du kan måle deg mot alle andre.</p><button class="btn gold" data-acct>Lag profil</button></div>`
       :Cloud.on&&Cloud.anon&&kn>=10?`<div class="nudge" style="margin:0 0 14px"><b>Du kan ${kn} kommuner nå</b><p>Sikre profilen med e-post så du ikke mister den.</p><div><button class="btn gold sm" data-acct>Sikre profilen</button></div></div>`:""}
@@ -1084,7 +1104,7 @@ async function dailyBoard(){const g=G,date=dkey(),res=S.daily[date];if(!res)retu
       :`<form class="nick" id="nickf"><input id="nick" maxlength="20" placeholder="Ditt kallenavn" value="${esc(S.nick)}" aria-label="Kallenavn på topplista"><button class="btn sm" type="submit">${S.nick?"Endre":"Lagre"}</button></form>`}`;
   if($("nickf"))$("nickf").onsubmit=async e=>{e.preventDefault();S.nick=$("nick").value.trim().slice(0,20);save();await dailyBoard()}}
 function brow(r,pos){const p=r.p,name=p?p.name:r.nick,who=`<span class="who">${p?avatar(p,"sm"):""}<span>${esc(name)}</span></span>`;
-  return `<div class="brow${r.me?" me":""}"><span>${pos}.</span>${p&&p.username?`<a href="#u-${esc(p.username)}" class="who">${avatar(p,"sm")}<span>${esc(name)}</span></a>`:who}<span>${r.n}/${r.total}</span><span>${fmtUp(r.t)}</span></div>`}
+  return `<div class="brow${r.me?" me":""}"><span>${pos}.</span>${p&&p.username?`<a href="#u-${esc(p.username)}" class="who">${avatar(p,"sm")}<span>${esc(name)}</span></a>`:who}<span>${r.pts!=null?`${r.pts} p`:`${r.n}/${r.total}`}</span><span>${fmtUp(r.t)}</span></div>`}
 $("reopen").onclick=()=>{$("result").hidden=false;$("reopen").hidden=true};
 
 /* ---------- share image (9:16) ---------- */
@@ -1106,7 +1126,7 @@ async function shareImage(){
   x.fillStyle=C.ink;cond(86);x.textBaseline="alphabetic";x.fillText(G.title.replace(" · "," – "),80,300,W-160);
   cond(250);const n=G.found.size,T=G.targets.length,ns=String(n);x.fillText(ns,72,540);const nw=x.measureText(ns).width;
   cond(110);x.fillStyle=C.mut;x.fillText("/"+T,72+nw+10,540);
-  x.font="700 44px Archivo, sans-serif";x.fillText(G.limit?`på ${G.limit/60000} minutter`:`på ${fmtUp(G.t)}`+(G.hints?` · ${G.hints} hint`:""),80,610);
+  x.font="700 44px Archivo, sans-serif";x.fillText(`${G.score} poeng · `+(G.limit?`${G.limit/60000} min`:fmtUp(G.t))+(G.hints?` · ${G.hints} hint`:""),80,610);
   // map
   const box=[60,680,W-60,1640],b=G.view,bw=b[2]-b[0],bh=b[3]-b[1],sc=Math.min((box[2]-box[0])/bw,(box[3]-box[1])/bh)*.96;
   const ox=(box[0]+box[2])/2-(b[0]+bw/2)*sc,oy=(box[1]+box[3])/2-(b[1]+bh/2)*sc;

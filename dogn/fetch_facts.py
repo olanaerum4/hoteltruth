@@ -450,5 +450,24 @@ def main():
     print(f'Skrev fakta.json: {len(fids)} fylker og {len(nrs)} kommuner, {os.path.getsize(os.path.join(ROOT, "fakta.json")) // 1024} KB')
 
 
+
+
+def write_points():
+    """Points per kommune for the game, stored in kart.json: rarer (fewer inhabitants) gives more.
+    Tiers by population rank: top 10 % → 1, next 20 % → 2, next 30 % → 3, next 25 % → 4, smallest 15 % → 5."""
+    kp = os.path.join(ROOT, 'kart.json')
+    kart = json.load(open(kp, encoding='utf-8'))
+    facts = json.load(open(os.path.join(ROOT, 'fakta.json'), encoding='utf-8'))
+    ks = sorted(kart['kommuner'], key=lambda k: -(facts.get(k['nr'], {}).get('p') or 0))
+    n = len(ks)
+    for i, k in enumerate(ks):
+        q = i / n
+        k['pt'] = 1 if q < .10 else 2 if q < .30 else 3 if q < .60 else 4 if q < .85 else 5
+    json.dump(kart, open(kp, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    print('Poeng skrevet til kart.json:', collections.Counter(k['pt'] for k in kart['kommuner']))
+
+
 if __name__ == '__main__':
-    main()
+    if '--points-only' not in sys.argv:
+        main()
+    write_points()

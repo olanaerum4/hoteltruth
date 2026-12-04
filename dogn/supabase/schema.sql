@@ -190,3 +190,14 @@ grant execute on function public.toplists() to anon, authenticated;
 -- Newsletter list for sending (run in the SQL editor; service role only):
 -- select p.name, u.email, p.newsletter_at from profiles p join auth.users u on u.id = p.user_id
 -- where p.newsletter and u.email is not null order by p.newsletter_at;
+
+-- 7. Points: rarer kommuner give more (1-5, stored in kart.json as "pt"). Leaderboards rank by points, then time.
+alter table public.daily_scores add column if not exists p int not null default 0;
+update public.daily_scores set p = n where p = 0 and n > 0;
+alter table public.daily_scores drop constraint if exists daily_scores_points_check;
+alter table public.daily_scores add constraint daily_scores_points_check check (p between n and n * 5);
+drop index if exists daily_scores_dato;
+create index if not exists daily_scores_dato_p on public.daily_scores (dato, p desc, t asc);
+-- submit_daily(p_dato, p_nick, p_n, p_total, p_t, p_p) keeps the best result by points, then time,
+-- and rejects points outside n..5n. The 5-argument version stays for cached pages (1 point each).
+-- toplists() ranks the week by summed points. See the "dogn_points" migration in Supabase for the full bodies.
