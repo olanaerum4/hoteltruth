@@ -1,19 +1,11 @@
-# Kronereisen
+# Partikalkulatoren
 
-Folkeopplysningsside om skatt og statsbudsjettet.
+Én enkel, statisk side (`index.html`) som regner ut hva du sitter igjen med etter skatt i 2027 med statsbudsjettet til hvert parti, sammenlignet med regjeringens forslag. Ingen server, ingen nøkler, ingen miljøvariabler.
 
-1. **Kronereisen**: følg 100 kr i lønn fra arbeidsgiveren, gjennom skattetrekket, momsen og avgiftene i butikken, og helt til butikkeieren og leverandørene. Du velger lønn og vare (ost, øl, bensin, genser, kino).
-2. **Hvor går skatten din?**: din årlige skatt fordelt på postene i statsbudsjettet for 2027.
-3. **Skatte-AI-en**: chat som svarer om skatt og budsjett (Claude Opus 5.5, politisk nøytral, strømmer svaret).
-
-## Filer
-- `index.html`: hele siden (ren HTML/CSS/JS). Satser og budsjettandeler ligger øverst i `<script>` (`TRINN`, `VARER`, `BUTIKK`, `POSTER`).
-- `api/spor.js`: Vercel-funksjon som snakker med Claude. Systemprompten med fakta ligger øverst i filen.
-
-## Publisere (Vercel)
-1. Nytt Vercel-prosjekt med rotmappe `skattekroner/`.
-2. Miljøvariabel: `ANTHROPIC_API_KEY` (fra console.anthropic.com).
-3. Koble på et domene.
+## Publisere på Netlify
+Gå til https://app.netlify.com/drop og dra mappen `skattekroner/` inn i vinduet. Ferdig.
 
 ## Oppdatere tallene
-Når nye skattesatser og et nytt statsbudsjett kommer (oktober), oppdaterer du konstantene i `index.html` og faktaene i `SYSTEM` i `api/spor.js`.
+Alt ligger øverst i `<script>` i `index.html`:
+- `R2026` / `R2027`: skattereglene (personfradrag, minstefradrag, trygdeavgift, trinnskatt).
+- `PARTIER`: hvert partis endringer. `regler: null` betyr at partiet ikke har oppgitt nok tall til å regne på, og da vises bare hovedforslagene.

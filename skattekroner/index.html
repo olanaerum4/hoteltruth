@@ -3,522 +3,198 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kronereisen – hvor blir det av hundrelappen din?</title>
-<meta name="description" content="Følg 100 kroner fra lønnsslippen til butikkdisken, se hvor skattepengene dine går i statsbudsjettet, og spør Skatte-AI-en om alt du lurer på.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪙</text></svg>">
+<title>Partikalkulatoren – hva sitter du igjen med i 2027?</title>
+<meta name="description" content="Regn ut hva du sitter igjen med etter skatt med budsjettforslaget til hvert parti for 2027.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧮</text></svg>">
 <style>
-:root{
-  --bg:#0b1020; --bg2:#121a33; --card:#161f3d; --line:#26305a;
-  --txt:#eef1fb; --mut:#9aa4c7;
-  --gold:#ffd447; --stat:#ff6b5b; --eier:#38d39f; --ans:#5ab0ff; --lev:#8b93b8; --deg:#c792ff;
-  --r:18px;
-}
+:root{--bg:#f6f7fb;--card:#fff;--txt:#14182b;--mut:#646b85;--line:#e3e6ef;--pos:#0a8f5a;--neg:#d23b3b;--acc:#2450e6}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--txt);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;-webkit-font-smoothing:antialiased}
-a{color:var(--gold)}
-.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-nav{position:sticky;top:0;z-index:10;background:rgba(11,16,32,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;align-items:center;gap:22px;height:58px}
-nav b{font-size:19px;letter-spacing:-.02em}
-nav a{color:var(--mut);text-decoration:none;font-size:15px}
-nav a:hover{color:var(--txt)}
-nav .sp{flex:1}
-@media(max-width:640px){nav a.hide{display:none}}
-
-/* Hero */
-.hero{padding:80px 0 50px;position:relative;overflow:hidden}
-.hero h1{font-size:clamp(40px,7vw,78px);line-height:1.02;letter-spacing:-.04em;margin:0 0 20px;max-width:900px}
-.hero h1 em{font-style:normal;color:var(--gold)}
-.hero p{font-size:20px;color:var(--mut);max-width:640px;margin:0 0 30px}
-.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:14px 24px;font-family:inherit;font-weight:600;font-size:16px;line-height:1;cursor:pointer;text-decoration:none;transition:transform .15s,background .15s}
-.btn:active{transform:scale(.97)}
-.btn.gold{background:var(--gold);color:#1a1400}
-.btn.gold:hover{background:#ffe27a}
-.btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
-.btn.ghost:hover{border-color:var(--mut)}
-.btn[disabled]{opacity:.4;cursor:default}
-.coins{position:absolute;right:-40px;top:40px;font-size:120px;opacity:.12;transform:rotate(-12deg);pointer-events:none;user-select:none}
-
-section{padding:70px 0;border-top:1px solid var(--line)}
-.kick{color:var(--gold);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:13px;margin-bottom:10px}
-h2{font-size:clamp(30px,4.5vw,46px);letter-spacing:-.03em;line-height:1.08;margin:0 0 14px}
-.lead{color:var(--mut);font-size:19px;max-width:700px;margin:0 0 34px}
-
-/* Controls */
-.controls{display:grid;grid-template-columns:1.2fr 2fr;gap:18px;margin-bottom:26px}
-@media(max-width:820px){.controls{grid-template-columns:1fr}}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px}
-.panel label{display:block;color:var(--mut);font-size:14px;margin-bottom:8px}
-.lonn{display:flex;align-items:baseline;gap:8px}
-.lonn input[type=number]{background:transparent;border:0;color:var(--txt);font-family:inherit;font-weight:800;font-size:34px;line-height:1;width:100%;letter-spacing:-.02em;outline:none;-moz-appearance:textfield}
-.lonn input::-webkit-outer-spin-button,.lonn input::-webkit-inner-spin-button{-webkit-appearance:none}
-input[type=range]{width:100%;accent-color:var(--gold);margin:12px 0 4px}
-.hint{color:var(--mut);font-size:14px}
-.varer{display:flex;flex-wrap:wrap;gap:10px}
-.vare{background:var(--bg2);border:1px solid var(--line);color:var(--txt);border-radius:14px;padding:10px 14px;cursor:pointer;font:inherit;font-size:15px;display:flex;align-items:center;gap:8px;transition:border-color .15s,background .15s}
-.vare span{font-size:22px}
-.vare:hover{border-color:var(--mut)}
-.vare.on{border-color:var(--gold);background:#2a2610}
-
-/* Money bar */
-.barbox{position:sticky;top:58px;z-index:5;background:var(--bg);padding:14px 0 12px;margin-bottom:10px}
-.bar{display:flex;height:34px;border-radius:10px;overflow:hidden;background:var(--bg2);border:1px solid var(--line)}
-.bar div{height:100%;transition:width .7s cubic-bezier(.2,.8,.2,1);width:0;position:relative}
-.bar .stat{background:var(--stat)} .bar .eier{background:var(--eier)} .bar .ans{background:var(--ans)}
-.bar .lev{background:var(--lev)} .bar .drift{background:#5b6488} .bar .deg{background:var(--deg)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:14px;color:var(--mut)}
-.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.legend b{color:var(--txt);font-variant-numeric:tabular-nums}
-
-/* Steps */
-.steps{display:grid;gap:14px;margin:18px 0 22px}
-.step{display:grid;grid-template-columns:64px 1fr auto;gap:18px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 22px;opacity:0;transform:translateY(16px);transition:opacity .5s,transform .5s}
-.step.vis{opacity:1;transform:none}
-.step .ico{font-size:38px;text-align:center}
-.step h3{margin:0 0 4px;font-size:19px;letter-spacing:-.01em}
-.step p{margin:0;color:var(--mut);font-size:15px}
-.step .amt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.step .amt b{display:block;font-size:24px}
-.step .amt small{font-size:13px;color:var(--mut)}
-.neg{color:var(--stat)} .pos{color:var(--eier)}
-.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(255,107,91,.15);color:var(--stat);margin-left:6px;vertical-align:2px}
-.tag.est{background:rgba(139,147,184,.18);color:var(--lev)}
-@media(max-width:620px){.step{grid-template-columns:44px 1fr;padding:16px}.step .ico{font-size:30px}.step .amt{grid-column:2;text-align:left}}
-.play{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-
-.result{display:none;margin-top:26px;background:linear-gradient(135deg,#2a1420,#1a1f45);border:1px solid #4a2a45;border-radius:24px;padding:30px}
-.result.vis{display:block;animation:pop .6s cubic-bezier(.2,1.4,.4,1)}
-@keyframes pop{from{transform:scale(.95);opacity:0}to{transform:none;opacity:1}}
-.result .big{font-size:clamp(30px,5vw,50px);font-weight:800;letter-spacing:-.03em;line-height:1.1;margin:0 0 14px}
-.result .big .s{color:var(--stat)}
-.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}
-@media(max-width:620px){.trio{grid-template-columns:1fr}}
-.trio div{background:rgba(0,0,0,.25);border-radius:14px;padding:16px}
-.trio b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
-.trio small{color:var(--mut)}
-.fine{color:var(--mut);font-size:13.5px;margin-top:18px}
-
-/* Budget */
-.sum{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:26px}
-.sum .panel{flex:1;min-width:220px}
-.sum .panel b{font-size:32px;letter-spacing:-.02em;display:block;font-variant-numeric:tabular-nums}
-.toggles{display:flex;flex-wrap:wrap;gap:18px;margin:0 0 22px;color:var(--mut);font-size:15px}
-.toggles input{accent-color:var(--gold);margin-right:6px}
-.cats{display:grid;gap:10px}
-.cat{display:grid;grid-template-columns:44px 1fr 150px;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;cursor:pointer;transition:border-color .15s}
-.cat:hover{border-color:var(--gold)}
-.cat .e{font-size:28px;text-align:center}
-.cat .n{font-weight:650}
-.cat .d{color:var(--mut);font-size:13.5px}
-.cat .track{height:8px;background:var(--bg2);border-radius:99px;margin-top:7px;overflow:hidden}
-.cat .fill{height:100%;border-radius:99px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
-.cat .k{text-align:right;font-variant-numeric:tabular-nums}
-.cat .k b{display:block;font-size:20px}
-.cat .k small{color:var(--mut);font-size:13px}
-@media(max-width:620px){.cat{grid-template-columns:36px 1fr}.cat .k{grid-column:2;text-align:left}}
-
-/* Chat */
-.chat{background:var(--card);border:1px solid var(--line);border-radius:24px;overflow:hidden;display:flex;flex-direction:column;height:620px;max-height:80vh}
-.chathead{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
-.ava{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff3b0,var(--gold) 45%,#b8860b);display:grid;place-items:center;font-size:20px;box-shadow:0 0 24px rgba(255,212,71,.35)}
-.chathead small{display:block;color:var(--mut);font-size:13px}
-.log{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
-.msg{max-width:85%;padding:12px 16px;border-radius:18px;font-size:16px;line-height:1.5}
-.msg.u{align-self:flex-end;background:var(--gold);color:#1a1400;border-bottom-right-radius:6px}
-.msg.a{align-self:flex-start;background:var(--bg2);border:1px solid var(--line);border-bottom-left-radius:6px}
-.msg.a p{margin:0 0 8px}.msg.a p:last-child{margin:0}
-.msg.a ul,.msg.a ol{margin:4px 0 8px;padding-left:22px}
-.msg.a strong{color:var(--gold)}
-.dots span{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mut);margin:0 2px;animation:b 1s infinite}
-.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
-@keyframes b{0%,80%,100%{opacity:.3;transform:none}40%{opacity:1;transform:translateY(-4px)}}
-.chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 20px 12px}
-.chip{background:transparent;border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
-.chip:hover{border-color:var(--gold);color:var(--gold)}
-form.ask{display:flex;gap:10px;padding:14px;border-top:1px solid var(--line)}
-form.ask input{flex:1;background:var(--bg2);border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:14px 20px;font:inherit;outline:none}
-form.ask input:focus{border-color:var(--gold)}
-
-footer{border-top:1px solid var(--line);padding:40px 0 60px;color:var(--mut);font-size:14px}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:880px;margin:0 auto;padding:0 18px}
+header{padding:48px 0 24px}
+h1{font-size:clamp(30px,5.5vw,46px);line-height:1.08;letter-spacing:-.03em;margin:0 0 12px}
+header p{color:var(--mut);font-size:18px;margin:0;max-width:640px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 1px 2px rgba(20,24,43,.04)}
+.inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0 14px}
+@media(max-width:720px){.inputs{grid-template-columns:1fr}}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:6px}
+.field{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff}
+.field:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px rgba(36,80,230,.12)}
+.field input,.field select{flex:1;border:0;outline:none;background:transparent;font:inherit;font-size:20px;font-weight:650;padding:10px 0;min-width:0;color:var(--txt)}
+.field span{color:var(--mut);font-size:14px}
+.small{font-size:13px;color:var(--mut);margin-top:6px}
+.summary{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;margin-bottom:26px}
+.summary b{font-size:22px}
+h2{font-size:22px;letter-spacing:-.01em;margin:32px 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+.party{display:grid;grid-template-columns:8px 1fr;gap:0;padding:0;overflow:hidden;margin-bottom:12px}
+.party .stripe{background:var(--c)}
+.party .in{padding:16px 18px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;align-items:baseline}
+.name{font-weight:750;font-size:18px}
+.name small{font-weight:500;color:var(--mut);font-size:14px;margin-left:6px}
+.diff{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.diff small{font-size:13px;font-weight:500;color:var(--mut);margin-left:4px}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.zero{color:var(--mut)}
+.track{position:relative;height:10px;background:#eef0f6;border-radius:99px;margin:12px 0 10px}
+.track .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:#c5cada}
+.track .fill{position:absolute;top:0;bottom:0;border-radius:99px;transition:all .4s}
+.rows{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mut)}
+.rows b{color:var(--txt);font-variant-numeric:tabular-nums}
+details{margin-top:8px;font-size:14.5px}
+summary{cursor:pointer;color:var(--acc);font-weight:600}
+details ul{margin:8px 0 0;padding-left:20px}
+details li{margin:3px 0}
+.na{color:var(--mut);font-size:14.5px;margin-top:6px}
+.note{background:#fff8e1;border:1px solid #f3e2a6;border-radius:12px;padding:12px 16px;font-size:14.5px;margin:0 0 16px}
+footer{color:var(--mut);font-size:13.5px;padding:30px 0 60px}
 footer ul{padding-left:18px}
+footer a{color:var(--acc)}
 </style>
 </head>
 <body>
+<div class="wrap">
+<header>
+  <h1>Hva sitter du igjen med i 2027?</h1>
+  <p>Skriv inn lønnen din og se hvor mye mer eller mindre du får i lomma med statsbudsjettet til hvert parti, sammenlignet med regjeringens forslag.</p>
+</header>
 
-<nav><div class="wrap">
-  <b>🪙 Kronereisen</b>
-  <a href="#reisen">Hundrelappen</a>
-  <a href="#budsjett" class="hide">Statsbudsjettet</a>
-  <a href="#ai">Spør AI-en</a>
-  <span class="sp"></span>
-</div></nav>
-
-<header class="hero"><div class="wrap">
-  <div class="coins">🪙</div>
-  <div class="kick">Statsbudsjettet, forklart med én hundrelapp</div>
-  <h1>Du tjener <em>100 kroner</em>.<br>Hvor mange blir igjen?</h1>
-  <p>Følg pengene fra arbeidsgiveren din, gjennom skattetrekket og butikkdisken, og helt til statskassen. Se så hvor skatten din går, og spør AI-en om alt du lurer på.</p>
-  <a class="btn gold" href="#reisen">▶ Start kronereisen</a>
-  <a class="btn ghost" href="#ai" style="margin-left:8px">✨ Spør Skatte-AI-en</a>
-</div></header>
-
-<!-- ───────────── KRONEREISEN ───────────── -->
-<section id="reisen"><div class="wrap">
-  <div class="kick">Del 1 · Kronereisen</div>
-  <h2>Hundrelappens reise</h2>
-  <p class="lead">Velg lønnen din og hva du vil kjøpe. Trykk så på «Spill av» og se hvem som får hva, steg for steg.</p>
-
-  <div class="controls">
-    <div class="panel">
-      <label for="lonn">Årslønn før skatt</label>
-      <div class="lonn"><input id="lonn" type="number" min="100000" max="3000000" step="10000" value="600000"><span class="hint">kr</span></div>
-      <input id="lonnR" type="range" min="150000" max="2000000" step="10000" value="600000" aria-label="Årslønn">
-      <div class="hint" id="lonnInfo"></div>
-    </div>
-    <div class="panel">
-      <label>Hva kjøper du for pengene?</label>
-      <div class="varer" id="varer"></div>
-      <div class="hint" id="vareInfo" style="margin-top:10px"></div>
-    </div>
+<div class="inputs">
+  <div class="card">
+    <label for="lonn">Årslønn før skatt</label>
+    <div class="field"><input id="lonn" type="number" inputmode="numeric" min="0" step="10000" value="600000"><span>kr</span></div>
   </div>
-
-  <div class="barbox">
-    <div class="bar" id="bar">
-      <div class="stat"></div><div class="ans"></div><div class="lev"></div><div class="drift"></div><div class="eier"></div><div class="deg"></div>
-    </div>
-    <div class="legend" id="legend"></div>
+  <div class="card">
+    <label for="mat">Matbudsjett i året (husstanden)</label>
+    <div class="field"><input id="mat" type="number" inputmode="numeric" min="0" step="5000" value="90000"><span>kr</span></div>
+    <div class="small">Brukes for forslag om matmoms</div>
   </div>
-
-  <div class="play">
-    <button class="btn gold" id="playBtn">▶ Spill av</button>
-    <button class="btn ghost" id="nextBtn">Neste steg →</button>
-    <button class="btn ghost" id="allBtn">Vis alt</button>
-    <button class="btn ghost" id="resetBtn">↺ Start på nytt</button>
+  <div class="card">
+    <label for="liter">Drivstoff i året</label>
+    <div class="field"><input id="liter" type="number" inputmode="numeric" min="0" step="100" value="800"><span>liter</span>
+      <select id="driv" aria-label="Type drivstoff" style="flex:0 0 auto;font-size:15px;margin-left:8px"><option value="bensin">bensin</option><option value="diesel">diesel</option></select></div>
+    <div class="small">Sett 0 hvis du har elbil eller ikke bil</div>
   </div>
+</div>
 
-  <div class="steps" id="steps"></div>
+<div class="card summary" id="summary"></div>
 
-  <div class="result" id="result"></div>
-</div></section>
+<h2>Partiene</h2>
+<p class="sub">Grønt betyr mer i lomma enn med regjeringens forslag, rødt betyr mindre. Trykk på «Dette vil partiet også» for å se resten av forslaget, også det som koster deg eller andre noe.</p>
+<div class="note">Budsjettet vedtas i desember. Ap, SV, Sp og Rødt har blitt enige om et budsjettforlik, og det er det som mest sannsynlig blir vedtatt.</div>
+<div id="list"></div>
 
-<!-- ───────────── BUDSJETTET ───────────── -->
-<section id="budsjett"><div class="wrap">
-  <div class="kick">Del 2 · Statsbudsjettet</div>
-  <h2>Hvor går skatten din?</h2>
-  <p class="lead">Statsbudsjettet for 2027 er på rundt <b>2 287 milliarder kroner</b>. Slik fordeles <em>dine</em> skattekroner hvis de deles ut som resten av budsjettet. Trykk på en post for å spørre AI-en om den.</p>
-
-  <div class="toggles">
-    <label><input type="checkbox" id="tAga" checked>Ta med arbeidsgiveravgiften</label>
-    <label><input type="checkbox" id="tMoms" checked>Ta med anslått moms på det du handler</label>
-  </div>
-
-  <div class="sum" id="sum"></div>
-  <div class="cats" id="cats"></div>
-  <p class="fine">Andelene er avrundet og bygger på regjeringens forslag til statsbudsjett for 2027 (Prop. 1 S 2026–2027). For enkelhets skyld legger vi all skatt i én felles pott. I virkeligheten går en del av inntektsskatten rett til kommunen og fylket ditt, og en stor del av statsbudsjettet (rundt en fjerdedel) dekkes av penger fra oljefondet.</p>
-</div></section>
-
-<!-- ───────────── AI ───────────── -->
-<section id="ai"><div class="wrap">
-  <div class="kick">Del 3 · Skatte-AI-en</div>
-  <h2>Spør om hva som helst</h2>
-  <p class="lead">Lurer du på hvorfor vi har arbeidsgiveravgift, hva handlingsregelen er eller hvorfor det alltid blir budsjettstyr? AI-en svarer enkelt og nøytralt, og regner med lønnen du la inn over.</p>
-
-  <div class="chat">
-    <div class="chathead"><div class="ava">💰</div><div><b>Skatte-AI-en</b><small>Forklarer skatt og statsbudsjett · politisk nøytral</small></div></div>
-    <div class="log" id="log">
-      <div class="msg a"><p>Hei! 👋 Jeg kan forklare alt om skatt, avgifter og statsbudsjettet. Hva lurer du på?</p></div>
-    </div>
-    <div class="chips" id="chips"></div>
-    <form class="ask" id="ask">
-      <input id="q" autocomplete="off" maxlength="1200" placeholder="F.eks. «Hvor mye skatt betaler jeg på en ekstra tusenlapp?»">
-      <button class="btn gold" id="send">Send</button>
-    </form>
-  </div>
-</div></section>
-
-<footer><div class="wrap">
-  <b>Om tallene</b>
+<footer>
+  <b>Slik er det regnet</b>
   <ul>
-    <li>Skatt på lønn bruker skattesatsene for 2026: 22 % på alminnelig inntekt, 7,6 % trygdeavgift, trinnskatt, personfradrag på 114 540 kr og minstefradrag på 46 % (maks 95 700 kr). Arbeidsgiveravgiften er 14,1 % (sone I).</li>
-    <li>Kronereisen bruker marginalskatten din, altså skatten på de neste 100 kronene du tjener.</li>
-    <li>Fordelingen i butikken (innkjøp, lønn, drift og overskudd) og leverandørenes skatt er grove anslag for en typisk norsk butikk. De er merket med «anslag».</li>
-    <li>Særavgiftene på øl og bensin er omtrentlige og varierer med pris og produkt.</li>
-    <li>Kilder: <a href="https://www.regjeringen.no/no/tema/okonomi-og-budsjett/skatter-og-avgifter/skattesatser-2026/id3121978/">Skattesatser 2026</a> · <a href="https://www.regjeringen.no/no/dokumenter/prop.-1-s-20262027/id3175738/">Prop. 1 S (2026–2027)</a> · <a href="https://www.skatteetaten.no/">Skatteetaten</a></li>
-    <li>AI-svarene kan inneholde feil. Sjekk viktige ting hos Skatteetaten.</li>
+    <li>Kun lønnsinntekt for én person: 22 % skatt på alminnelig inntekt, trygdeavgift, trinnskatt, personfradrag og minstefradrag. Ikke formue, renter, fagforening eller andre fradrag.</li>
+    <li>Regjeringens forslag for 2027: personfradrag 120 180 kr, minstefradrag 46 % (maks 99 550 kr), trygdeavgift 7,4 %, trinnskatt fra 235 150 / 331 050 / 754 050 / 1 019 300 / 1 525 900 kr med satsene 1,7 / 4,0 / 13,7 / 16,8 / 17,8 %.</li>
+    <li>Partienes forslag er hentet fra deres alternative budsjetter og omtale i media (november 2026). Der et parti ikke har oppgitt et tall, regner vi med regjeringens tall. Partier uten nok konkrete tall vises uten kronebeløp.</li>
+    <li>Matmoms og drivstoff gjelder husstanden. Forslag som starter midt i året er regnet bare for de månedene de gjelder.</li>
+    <li>Tallene er anslag og kan inneholde feil. Sjekk partienes egne dokumenter for detaljer.</li>
+    <li>Kilder: <a href="https://www.regjeringen.no/no/statsbudsjett/2027/statsbudsjettet-2027-skatter-og-avgifter/id3173278/">Regjeringen</a> · <a href="https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-002s/?m=2">Finanskomiteens innstilling</a> · <a href="https://hoyre.no/hoyres-alternative-budsjett-2027/">Høyre</a> · <a href="https://www.frp.no/files/Statsbudsjett/alternativt-statsbudsjett-2027-web.pdf">FrP</a> · <a href="https://www.sv.no/wp-content/uploads/2026/11/alt-statsbudsjett-2027-interaktiv.pdf">SV</a> · <a href="https://www.senterpartiet.no/aktuelt/sp-varsler-hard-kamp-mot-sentralisering">Sp</a> · <a href="https://roedt.no/budsjett2027">Rødt</a> · <a href="https://mdg.no/politikk/aktuelt/nyhet/altbud27-nyhet">MDG</a> · <a href="https://krf.no/">KrF</a> · <a href="https://www.venstre.no/tema/statsbudsjett/venstres-alternative-statsbudsjett-for-2027/">Venstre</a> · <a href="https://www.arbeiderpartiet.no/aktuelt/enighet-om-budsjett/">Budsjettforliket</a></li>
   </ul>
-</div></footer>
+</footer>
+</div>
 
 <script>
-// ───────────── Tall og satser (2026) ─────────────
-const AGA = 0.141, ALM = 0.22, TRYGD = 0.076, PF = 114540, MF_SATS = 0.46, MF_MAX = 95700, TRYGD_MIN = 99650;
-const TRINN = [[226100,.017],[318300,.04],[725050,.137],[980100,.168],[1467200,.178]];
-const TIMER_I_AARET = 1695;
+// ── Skatteregler ──────────────────────────────────────────────
+const R2026 = {pf:114540, mfMax:95700, trygd:.076, trinn:[[226100,.017],[318300,.04],[725050,.137],[980100,.168],[1467200,.178]]};
+const R2027 = {pf:120180, mfMax:99550, trygd:.074, trinn:[[235150,.017],[331050,.04],[754050,.137],[1019300,.168],[1525900,.178]]};
+const med = (endring) => ({...R2027, ...endring});
 
-const VARER = [
-  {id:'ost',  e:'🧀', navn:'Ost',          moms:.15, avg:0,   avgNavn:'',               tekst:'Mat har redusert moms: 15 %.'},
-  {id:'ol',   e:'🍺', navn:'Øl',           moms:.25, avg:.38, avgNavn:'Alkoholavgift',  tekst:'25 % moms og alkoholavgift. Avgiften er omtrent 38 % av prisen før moms.'},
-  {id:'bensin',e:'⛽',navn:'Bensin',       moms:.25, avg:.45, avgNavn:'Vei- og CO₂-avgift', tekst:'25 % moms, veibruksavgift og CO₂-avgift. Avgiftene er rundt 45 % av prisen før moms.'},
-  {id:'genser',e:'👕',navn:'Genser',       moms:.25, avg:0,   avgNavn:'',               tekst:'Vanlig moms: 25 %.'},
-  {id:'kino', e:'🎟️', navn:'Kinobillett',  moms:.12, avg:0,   avgNavn:'',               tekst:'Kino har lav moms: 12 %.'},
-];
-// Typisk fordeling av butikkens inntekt (uten moms og avgift) – grovt anslag
-const BUTIKK = {innkjop:.76, lonn:.12, drift:.09, overskudd:.03};
-const ANSATT_SKATT = .30;      // typisk marginalskatt for en butikkansatt
-const LEV_TIL_STATEN = .30;    // grovt anslag: andel av leverandørenes inntekt som ender hos staten
-
-const kr = (n, d = 2) => n.toLocaleString('nb-NO', {minimumFractionDigits:d, maximumFractionDigits:d}) + ' kr';
-const kr0 = n => Math.round(n).toLocaleString('nb-NO') + ' kr';
-
-function skatt(S){
-  const mf = Math.min(S * MF_SATS, MF_MAX);
-  const alm = Math.max(0, S - mf - PF) * ALM;
-  const trygd = S > TRYGD_MIN ? Math.min(S * TRYGD, (S - TRYGD_MIN) * .25) : 0;
+function skatt(S, r){
+  if (S <= 0) return 0;
+  const mf = Math.min(S * .46, r.mfMax);
+  const alm = Math.max(0, S - mf - r.pf) * .22;
+  const trygd = S > 99650 ? Math.min(S * r.trygd, (S - 99650) * .25) : 0;
   let trinn = 0;
-  TRINN.forEach(([fra, sats], i) => {
-    const til = TRINN[i+1] ? TRINN[i+1][0] : Infinity;
+  r.trinn.forEach(([fra, sats], i) => {
+    const til = r.trinn[i + 1] ? r.trinn[i + 1][0] : Infinity;
     if (S > fra) trinn += (Math.min(S, til) - fra) * sats;
   });
-  return alm + trygd + trinn;
+  const sum = alm + trygd + trinn;
+  return Math.max(0, sum - Math.min(r.jobbfradrag || 0, sum));
 }
-const marginal = S => (skatt(S + 1000) - skatt(S)) / 1000;
 
-// ───────────── Kronereisen ─────────────
+// ── Partiene ──────────────────────────────────────────────────
+// regler: skatteregler for 2027 med partiets endringer (null = for få tall til å regne)
+// matmoms: ny sats og antall måneder den gjelder i 2027 · drivstoff: kr per liter billigere
+const PARTIER = [
+  {id:'forlik', navn:'Budsjettforliket', sub:'Ap, SV, Sp og Rødt', c:'#7a4fd6',
+    regler: med({pf:121155, trygd:.075, trinn:[[235150,.017],[331050,.04],[754050,.137],[1019300,.169],[1525900,.179]]}),
+    ogsa:['Personfradraget øker med 975 kr','Trygdeavgiften øker med 0,1 prosentpoeng','Trinn 4 og 5 i trinnskatten øker med 0,1 prosentpoeng (høye inntekter)','Månedskort for kollektivtrafikk til 499 kr','Alle over 75 år får dekket 75 % av nødvendig tannbehandling fra 1. juli','Billigere barnehage','Formuesskatten er uendret, men bunnfradraget øker']},
+  {id:'ap', navn:'Regjeringen', sub:'Arbeiderpartiet', c:'#e4202c', regler:R2027,
+    ogsa:['Trygdeavgiften senkes fra 7,6 til 7,4 %','Personfradraget øker fra 114 540 til 120 180 kr','Innslagspunktene i trinnskatten justeres opp med 4 %','Nettovirkningen av skatte- og avgiftsendringene er om lag null']},
+  {id:'h', navn:'Høyre', c:'#0065f1', regler: med({jobbfradrag:7700}),
+    ogsa:['Jobbfradrag som gir 7 700 kr lavere skatt for alle i arbeid','Formuesskatten kuttes med 9,6 milliarder kroner, med mål om å fjerne den','Lavere elavgift for næringslivet om vinteren','Ny avgift på billige netthandelskjøp fra utlandet','Kutter statens pengebruk med rundt 42 milliarder kroner sammenlignet med regjeringen']},
+  {id:'frp', navn:'Fremskrittspartiet', c:'#024c93',
+    regler: med({pf:130000, trinn:[[331050,.035],[754050,.137],[1019300,.168],[1525900,.178]]}),
+    matmoms:{sats:.075, mnd:9}, drivstoff:{bensin:6.76, diesel:4.19},
+    ogsa:['Personfradraget økes til 130 000 kr og frikortgrensen til 150 000 kr','Trinn 1 i trinnskatten fjernes, og trinn 2 senkes med 0,5 prosentpoeng','Matmomsen halveres fra 1. april','Veibruksavgiften på drivstoff fjernes','Formuesskatten reduseres og skal fjernes','Kutter rundt 63 milliarder kroner, blant annet i bistand, klimatiltak og NRK']},
+  {id:'sv', navn:'SV', c:'#eb4040',
+    regler: med({trinn:[[415300,.04],[754050,.137],[800000,.182],[1525900,.19]]}),
+    ogsa:['Trinn 1 i trinnskatten fjernes, og trinn 2 starter først ved 415 300 kr','Høyere trinnskatt over 800 000 kr (18,2 %) og over 1,5 mill. (19 %)','Høyere formuesskatt på de største formuene og høyere utbytteskatt','Gratis tannhelse og halvert barnehagepris fra 1. august','Høyere barnetrygd']},
+  {id:'v', navn:'Venstre', c:'#00807b', regler: med({jobbfradrag:5000}),
+    ogsa:['Jobbskattefradrag som gir 5 000 kr lavere skatt for alle i arbeid','Høyere klima- og miljøavgifter','Netto skatte- og avgiftslette på om lag 9 milliarder kroner']},
+  {id:'sp', navn:'Senterpartiet', c:'#00843d', regler:null,
+    ogsa:['Frikortgrensen økes fra 100 000 til 125 000 kr','Større del av skattelettene til lave og vanlige inntekter, og høyere skatt for høye inntekter','Fjerner CO₂-avgift og veibruksavgift på drivstoff fram til 1. juli','Større skattefradrag for pendlere og sjøfolk','Mer penger til kommunene']},
+  {id:'r', navn:'Rødt', c:'#7a0d1c', regler:null,
+    ogsa:['Lavere inntektsskatt for 8 av 10, høyere for de med høye inntekter, store formuer og utbytte','Lavere avgifter på mat og drivstoff','Minsteytelsene for pensjonister, uføre og AAP øker med 15 000 kr i året','Tannhelsereform med 40 % refusjon over 2 500 kr']},
+  {id:'mdg', navn:'MDG', c:'#6a9325', regler:null,
+    ogsa:['Lavere inntektsskatt for alle som tjener under én million','Landsdekkende månedskort til 499 kr (249 kr for barn, unge, studenter og eldre)','Høyere klimaavgifter']},
+  {id:'krf', navn:'KrF', c:'#e0a800', regler:null,
+    ogsa:['Skattelette til barnefamilier, blant annet et skattefradrag per barn','Høyere barnetrygd','Mer til bistand, skole og eldreomsorg']},
+];
+
+// ── Utregning ─────────────────────────────────────────────────
 const $ = id => document.getElementById(id);
-let vare = VARER[0], steps = [], shown = 0, timer = null;
-
-function lonn(){ return Math.max(0, Number($('lonn').value) || 0); }
+const kr = n => Math.round(n).toLocaleString('nb-NO') + ' kr';
+const pm = n => (n > 0.5 ? '+' : n < -0.5 ? '−' : '±') + Math.abs(Math.round(n)).toLocaleString('nb-NO') + ' kr';
+const num = id => Math.max(0, Number($(id).value) || 0);
 
 function beregn(){
-  const S = lonn(), m = marginal(S);
-  const arbeidsgiver = 100 * (1 + AGA), aga = 100 * AGA;
-  const inntektsskatt = 100 * m, netto = 100 - inntektsskatt;
-  const utenMoms = netto / (1 + vare.moms), moms = netto - utenMoms;
-  const avgift = utenMoms * vare.avg / (1 + vare.avg);
-  const butikk = utenMoms - avgift;
-  const innkjop = butikk * BUTIKK.innkjop, lonnK = butikk * BUTIKK.lonn, drift = butikk * BUTIKK.drift, overskudd = butikk * BUTIKK.overskudd;
-  const selskapsskatt = overskudd * .22, eier = overskudd - selskapsskatt;
-  const ansAga = lonnK - lonnK / (1 + AGA), ansBrutto = lonnK / (1 + AGA), ansSkatt = ansBrutto * ANSATT_SKATT, ansNetto = ansBrutto - ansSkatt;
-  const levStat = innkjop * LEV_TIL_STATEN;
-  const statSikker = aga + inntektsskatt + moms + avgift + selskapsskatt + ansAga + ansSkatt;
-  const minutter = 100 / (S / TIMER_I_AARET) * 60;
-  return {S, m, arbeidsgiver, aga, inntektsskatt, netto, moms, avgift, butikk, innkjop, lonnK, drift, overskudd, selskapsskatt, eier, ansAga, ansBrutto, ansSkatt, ansNetto, levStat, statSikker, minutter};
+  const S = num('lonn'), mat = num('mat'), liter = num('liter'), driv = $('driv').value;
+  const base = skatt(S, R2027), iFjor = skatt(S, R2026);
+
+  $('summary').innerHTML = `
+    <div><div class="small">Skatt med regjeringens forslag</div><b>${kr(base)}</b></div>
+    <div><div class="small">Igjen etter skatt</div><b>${kr(S - base)}</b></div>
+    <div><div class="small">Endring fra 2026</div><b class="${iFjor - base > 0 ? 'pos' : 'neg'}">${pm(iFjor - base)}</b></div>`;
+
+  const res = PARTIER.map(p => {
+    if (!p.regler) return {p, total:null};
+    const skattDiff = base - skatt(S, p.regler);
+    const matDiff = p.matmoms ? mat * (1 - (1 + p.matmoms.sats) / 1.15) * p.matmoms.mnd / 12 : 0;
+    const drivDiff = p.drivstoff ? liter * p.drivstoff[driv] : 0;
+    return {p, skattDiff, matDiff, drivDiff, total: skattDiff + matDiff + drivDiff, netto: S - skatt(S, p.regler)};
+  });
+  const maks = Math.max(1, ...res.filter(r => r.total !== null).map(r => Math.abs(r.total)));
+  res.sort((a, b) => (b.total ?? -1e12) - (a.total ?? -1e12) || 0);
+
+  $('list').innerHTML = res.map(r => {
+    const p = r.p, ogsa = `<details><summary>Dette vil partiet også</summary><ul>${p.ogsa.map(x => `<li>${x}</li>`).join('')}</ul></details>`;
+    if (r.total === null) return `
+      <div class="card party" style="--c:${p.c}"><div class="stripe"></div><div class="in">
+        <div class="top"><div class="name">${p.navn}${p.sub ? `<small>${p.sub}</small>` : ''}</div><div class="diff zero" style="font-size:16px">Ikke nok tall</div></div>
+        <div class="na">Partiet har ikke oppgitt konkrete skattesatser vi kan regne på.</div>${ogsa}</div></div>`;
+    const t = r.total, w = Math.abs(t) / maks * 50;
+    const kl = t > 0.5 ? 'pos' : t < -0.5 ? 'neg' : 'zero';
+    const fill = t >= 0 ? `left:50%;width:${w}%;background:var(--pos)` : `left:${50 - w}%;width:${w}%;background:var(--neg)`;
+    const deler = [`Inntektsskatt <b>${pm(r.skattDiff)}</b>`];
+    if (r.matDiff) deler.push(`Matmoms <b>${pm(r.matDiff)}</b>`);
+    if (r.drivDiff) deler.push(`Drivstoff <b>${pm(r.drivDiff)}</b>`);
+    deler.push(`Lønn etter skatt <b>${kr(r.netto)}</b>`);
+    return `
+      <div class="card party" style="--c:${p.c}"><div class="stripe"></div><div class="in">
+        <div class="top"><div class="name">${p.navn}${p.sub ? `<small>${p.sub}</small>` : ''}</div>
+          <div class="diff ${kl}">${p.id === 'ap' ? '±0 kr' : pm(t)}<small>i året</small></div></div>
+        <div class="track"><div class="mid"></div><div class="fill" style="${fill}"></div></div>
+        <div class="rows">${deler.map(d => `<span>${d}</span>`).join('')}</div>${ogsa}</div></div>`;
+  }).join('');
 }
-
-function lagSteg(){
-  const r = beregn(), v = vare;
-  const s = [];
-  s.push({ico:'🏢', t:'Arbeidsgiveren din betaler', p:`For at du skal få 100 kr i lønn, må arbeidsgiveren også betale 14,1 % arbeidsgiveravgift til staten.`, amt:kr(r.arbeidsgiver), sub:`hvorav <span class="neg">${kr(r.aga)}</span> til staten`, bar:{stat:r.aga}});
-  s.push({ico:'💼', t:'Du får 100 kr i lønn', p:`Du jobber ca. ${Math.round(r.minutter)} minutter for dem. Men skattetrekket tar ${(r.m*100).toLocaleString('nb-NO',{maximumFractionDigits:1})} % (marginalskatten din: 22 % skatt, 7,6 % trygdeavgift og trinnskatt).`, amt:'−' + kr(r.inntektsskatt), sub:'til staten', neg:true, bar:{stat:r.inntektsskatt}});
-  s.push({ico:'👛', t:'Igjen i lommeboka', p:`Det er dette du faktisk kan bruke. Du går i butikken og kjøper ${v.navn.toLowerCase()} for hele beløpet.`, amt:kr(r.netto), sub:`${Math.round(r.netto / r.arbeidsgiver * 100)} % av det arbeidsgiveren betalte`, pos:true});
-  s.push({ico:v.e, t:`Moms på ${v.navn.toLowerCase()} (${Math.round(v.moms*100)} %)`, p:`Butikken krever inn momsen og sender den rett videre til staten.`, amt:'−' + kr(r.moms), sub:'til staten', neg:true, bar:{stat:r.moms}});
-  if (r.avgift > 0) s.push({ico:'🧾', t:v.avgNavn, p:`Særavgift på ${v.navn.toLowerCase()}. Den gjemmer seg også i prisen.`, amt:'−' + kr(r.avgift), sub:'til staten', neg:true, bar:{stat:r.avgift}});
-  s.push({ico:'🏪', t:'Butikken sitter igjen med', p:`Av dette går ca. 76 % til innkjøp fra leverandøren, 12 % til lønn til de ansatte og 9 % til husleie og strøm. Rundt 3 % blir overskudd.`, amt:kr(r.butikk), sub:'før kostnader <span class="tag est">anslag</span>', bar:{drift:r.drift}});
-  s.push({ico:'🧑‍💼', t:'Kassamedarbeideren får lønn', p:`Butikken betaler ${kr(r.lonnK)} i lønnskostnader. Der går det arbeidsgiveravgift (${kr(r.ansAga)}) og skatt (ca. ${kr(r.ansSkatt)}) til staten igjen.`, amt:'−' + kr(r.ansAga + r.ansSkatt), sub:`til staten · ${kr(r.ansNetto)} til den ansatte`, neg:true, bar:{stat:r.ansAga + r.ansSkatt, ans:r.ansNetto}});
-  s.push({ico:'🚚', t:'Leverandørene får betalt', p:`${kr(r.innkjop)} går til meieriet, bonden, bryggeriet eller raffineriet og videre til transportøren. De betaler også lønn, avgifter og skatt. Anslagsvis ${kr(r.levStat)} av dette ender hos staten.`, amt:kr(r.innkjop), sub:'<span class="tag est">anslag</span>', bar:{lev:r.innkjop}});
-  s.push({ico:'👔', t:'Butikkeieren sitter igjen med', p:`Overskuddet er ${kr(r.overskudd)}. Selskapsskatten på 22 % (${kr(r.selskapsskatt)}) går til staten.`, amt:kr(r.eier), sub:'etter skatt', pos:true, bar:{stat:r.selskapsskatt, eier:r.eier}});
-  s.push({ico:v.e, t:'Og du?', p:`Du har fått noe for pengene, og det er jo hele poenget! 😄`, amt:`1 ${v.navn.toLowerCase()}`, sub:'nytes med glede', bar:{deg:0}});
-  return {s, r};
-}
-
-const BAR_KEYS = ['stat','ans','lev','drift','eier','deg'];
-const BAR_NAVN = {stat:'Staten', ans:'Ansatte', lev:'Leverandører', drift:'Husleie og drift', eier:'Butikkeier', deg:'Du (1 vare)'};
-function oppdaterBar(n){
-  const {s, r} = steps;
-  const sum = {stat:0, ans:0, lev:0, drift:0, eier:0, deg:0};
-  s.slice(0, n).forEach(x => x.bar && Object.entries(x.bar).forEach(([k, v]) => sum[k] += v));
-  const total = r.arbeidsgiver;
-  const bars = $('bar').children;
-  BAR_KEYS.forEach((k, i) => bars[i].style.width = (sum[k] / total * 100) + '%');
-  $('legend').innerHTML = BAR_KEYS.filter(k => k !== 'deg').map(k =>
-    `<span><i style="background:var(--${k === 'drift' ? 'lev' : k})${k === 'drift' ? ';opacity:.7' : ''}"></i>${BAR_NAVN[k]} <b>${kr(sum[k])}</b></span>`).join('')
-    + `<span>av <b>${kr(total)}</b></span>`;
-}
-
-function render(){
-  steps = lagSteg();
-  $('steps').innerHTML = steps.s.map((x, i) => `
-    <div class="step${i < shown ? ' vis' : ''}">
-      <div class="ico">${x.ico}</div>
-      <div><h3>${x.t}</h3><p>${x.p}</p></div>
-      <div class="amt"><b class="${x.neg ? 'neg' : x.pos ? 'pos' : ''}">${x.amt}</b><small>${x.sub}</small></div>
-    </div>`).join('');
-  oppdaterBar(shown);
-  visResultat(shown >= steps.s.length);
-  $('nextBtn').disabled = shown >= steps.s.length;
-}
-
-function visResultat(on){
-  const r = steps.r, el = $('result');
-  if (!on){ el.classList.remove('vis'); return; }
-  const pct = Math.round(r.statSikker / r.arbeidsgiver * 100);
-  const medLev = Math.round((r.statSikker + r.levStat) / r.arbeidsgiver * 100);
-  el.innerHTML = `
-    <div class="kick">Regnskapet</div>
-    <p class="big">Arbeidsgiveren betalte ${kr(r.arbeidsgiver, 0)}.<br><span class="s">Staten fikk ${kr(r.statSikker)}</span> – ${pct} %.</p>
-    <p style="color:var(--mut);margin:0">Tar vi med leverandørene, havner trolig rundt <b style="color:var(--txt)">${medLev} %</b> hos fellesskapet. Pengene blir ikke borte: de går tilbake til deg og andre som sykehus, skoler, veier, pensjoner og politi. Se hvordan i del 2.</p>
-    <div class="trio">
-      <div><b class="neg">${kr(r.statSikker)}</b><small>til staten (sikre steg)</small></div>
-      <div><b class="pos">${kr(r.eier)}</b><small>til butikkeieren</small></div>
-      <div><b>1 ${vare.e}</b><small>til deg</small></div>
-    </div>
-    <p class="fine">Med feriepenger (12 %) og obligatorisk tjenestepensjon (2 %) koster de 100 kronene arbeidsgiveren din faktisk ca. ${kr(100 * 1.14 * (1 + AGA), 0)}.</p>`;
-  el.classList.add('vis');
-}
-
-function neste(){
-  if (shown >= steps.s.length) return stopp();
-  shown++;
-  const el = $('steps').children[shown - 1];
-  el.classList.add('vis');
-  oppdaterBar(shown);
-  if (shown >= steps.s.length){ visResultat(true); stopp(); $('nextBtn').disabled = true; }
-  if (timer) el.scrollIntoView({behavior:'smooth', block:'center'});
-}
-function stopp(){ clearInterval(timer); timer = null; $('playBtn').textContent = '▶ Spill av'; }
-$('playBtn').onclick = () => {
-  if (timer) return stopp();
-  if (shown >= steps.s.length){ shown = 0; render(); }
-  $('playBtn').textContent = '❚❚ Pause';
-  neste(); timer = setInterval(neste, 1700);
-};
-$('nextBtn').onclick = () => { stopp(); neste(); };
-$('allBtn').onclick = () => { stopp(); shown = steps.s.length; render(); };
-$('resetBtn').onclick = () => { stopp(); shown = 0; render(); };
-
-$('varer').innerHTML = VARER.map(v => `<button class="vare${v === vare ? ' on' : ''}" data-id="${v.id}"><span>${v.e}</span>${v.navn}</button>`).join('');
-$('varer').onclick = e => {
-  const b = e.target.closest('.vare'); if (!b) return;
-  vare = VARER.find(v => v.id === b.dataset.id);
-  [...$('varer').children].forEach(x => x.classList.toggle('on', x === b));
-  $('vareInfo').textContent = vare.tekst;
-  render();
-};
-$('vareInfo').textContent = vare.tekst;
-
-function lonnEndret(fra){
-  if (fra === 'r') $('lonn').value = $('lonnR').value; else $('lonnR').value = $('lonn').value;
-  const S = lonn();
-  $('lonnInfo').innerHTML = S > 0
-    ? `≈ ${kr0(S / TIMER_I_AARET)} i timen · marginalskatt <b style="color:var(--txt)">${(marginal(S)*100).toLocaleString('nb-NO',{maximumFractionDigits:1})} %</b> · snittskatt ${(skatt(S)/S*100).toLocaleString('nb-NO',{maximumFractionDigits:1})} %`
-    : '';
-  render(); budsjett();
-}
-$('lonn').oninput = () => lonnEndret('i');
-$('lonnR').oninput = () => lonnEndret('r');
-
-// ───────────── Budsjettet ─────────────
-const POSTER = [
-  {e:'👵', n:'Folketrygden', d:'Pensjon, sykepenger, uføretrygd, dagpenger og foreldrepenger', a:34, c:'#ff6b5b'},
-  {e:'🏫', n:'Kommuner og fylker', d:'Skole, sykehjem, barnehage og fylkesveier (rammetilskudd)', a:12, c:'#ffd447'},
-  {e:'🏥', n:'Sykehusene', d:'De regionale helseforetakene', a:11, c:'#38d39f'},
-  {e:'🛡️', n:'Forsvaret', d:'Langtidsplanen for forsvaret trappes opp', a:8.4, c:'#5ab0ff'},
-  {e:'🎓', n:'Utdanning og forskning', d:'Universiteter, høyskoler og Lånekassen', a:6, c:'#c792ff'},
-  {e:'🚆', n:'Samferdsel', d:'Riksveier, jernbane, kollektiv og ferjer', a:5.5, c:'#ff9f43'},
-  {e:'🌾', n:'Næring, landbruk, klima og miljø', d:'Jordbruksavtalen, fiskeri, Enova og klimatiltak', a:4, c:'#7bd88f'},
-  {e:'👮', n:'Politi, rettsvesen og beredskap', d:'Politi, domstoler, fengsler og sivilforsvar', a:3, c:'#4dd0e1'},
-  {e:'👶', n:'Barn og familie', d:'Barnetrygd, kontantstøtte og barnevern', a:2.5, c:'#f48fb1'},
-  {e:'🌍', n:'Bistand og utenriks', d:'Utviklingshjelp, Ukraina-støtte og ambassader', a:2.5, c:'#90a4ae'},
-];
-POSTER.push({e:'📦', n:'Alt annet', d:'Statlig forvaltning, kultur, IT, renter og mye mer', a:+(100 - POSTER.reduce((s, p) => s + p.a, 0)).toFixed(1), c:'#5b6488'});
-
-function budsjett(){
-  const S = lonn(), inntekt = skatt(S), aga = $('tAga').checked ? S * AGA : 0;
-  const moms = $('tMoms').checked ? (S - inntekt) * .65 * .17 : 0; // ca. 65 % av nettolønnen handles for, effektiv moms ca. 17 %
-  const tot = inntekt + aga + moms;
-  $('sum').innerHTML = `
-    <div class="panel"><label>Inntektsskatt</label><b>${kr0(inntekt)}</b><span class="hint">per år</span></div>
-    ${aga ? `<div class="panel"><label>Arbeidsgiveravgift på deg</label><b>${kr0(aga)}</b><span class="hint">betalt av arbeidsgiveren</span></div>` : ''}
-    ${moms ? `<div class="panel"><label>Moms (anslag)</label><b>${kr0(moms)}</b><span class="hint">på det du kjøper</span></div>` : ''}
-    <div class="panel" style="border-color:var(--gold)"><label>Ditt bidrag i alt</label><b style="color:var(--gold)">${kr0(tot)}</b><span class="hint">≈ ${kr0(tot / 365)} per dag</span></div>`;
-  const maks = Math.max(...POSTER.map(p => p.a));
-  $('cats').innerHTML = POSTER.map((p, i) => `
-    <div class="cat" data-i="${i}" title="Spør AI-en om ${p.n}">
-      <div class="e">${p.e}</div>
-      <div><div class="n">${p.n} <span class="hint">· ${p.a.toLocaleString('nb-NO')} %</span></div><div class="d">${p.d}</div>
-        <div class="track"><div class="fill" style="width:${p.a / maks * 100}%;background:${p.c}"></div></div></div>
-      <div class="k"><b>${kr0(tot * p.a / 100)}</b><small>${kr0(tot * p.a / 100 / 12)} i måneden</small></div>
-    </div>`).join('');
-}
-$('tAga').onchange = budsjett; $('tMoms').onchange = budsjett;
-$('cats').onclick = e => {
-  const c = e.target.closest('.cat'); if (!c) return;
-  const p = POSTER[c.dataset.i];
-  location.hash = '#ai';
-  spor(`Hva går pengene til «${p.n}» egentlig til, og hvorfor er posten så stor (eller liten)? Jeg bidrar med ca. ${kr0(Number(c.querySelector('.k b').textContent.replace(/\D/g, '')))} i året til den.`);
-};
-
-// ───────────── Skatte-AI ─────────────
-const FORSLAG = [
-  'Hvorfor er det så mye styr rundt statsbudsjettet?',
-  'Hva er handlingsregelen og oljepengebruken?',
-  'Hvorfor har vi arbeidsgiveravgift?',
-  'Hvor mye skatt betaler jeg på en ekstra tusenlapp?',
-  'Hva ville skjedd om vi fjernet matmomsen?',
-];
-$('chips').innerHTML = FORSLAG.map(f => `<button class="chip">${f}</button>`).join('');
-$('chips').onclick = e => { if (e.target.classList.contains('chip')) spor(e.target.textContent); };
-
-const historikk = [];
-let opptatt = false;
-
-function esc(s){ return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-function md(t){
-  const lines = esc(t).split('\n'); let html = '', list = null;
-  const inl = s => s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>');
-  for (const l of lines){
-    const ul = l.match(/^\s*[-*•]\s+(.*)/), ol = l.match(/^\s*\d+[.)]\s+(.*)/);
-    const type = ul ? 'ul' : ol ? 'ol' : null;
-    if (list && type !== list){ html += `</${list}>`; list = null; }
-    if (type){ if (!list){ html += `<${type}>`; list = type; } html += `<li>${inl((ul || ol)[1])}</li>`; }
-    else if (l.trim()) html += `<p>${inl(l.replace(/^#+\s*/, ''))}</p>`;
-  }
-  return html + (list ? `</${list}>` : '');
-}
-function boble(rolle, html){
-  const d = document.createElement('div');
-  d.className = 'msg ' + rolle; d.innerHTML = html;
-  $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight;
-  return d;
-}
-
-async function spor(tekst){
-  tekst = tekst.trim();
-  if (!tekst || opptatt) return;
-  opptatt = true; $('send').disabled = true; $('q').value = '';
-  $('chips').style.display = 'none';
-  boble('u', esc(tekst));
-  historikk.push({role:'user', content:tekst});
-  const svar = boble('a', '<span class="dots"><span></span><span></span><span></span></span>');
-  let full = '';
-  try {
-    const res = await fetch('/api/spor', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({messages: historikk, kontekst: {arslonn: lonn(), vare: vare.navn}}),
-    });
-    if (!res.ok) {
-      const j = await res.json().catch(() => ({}));
-      throw new Error(j.error || 'Skatte-AI-en er ikke koblet til ennå.');
-    }
-    const reader = res.body.getReader(), dec = new TextDecoder();
-    for (;;) {
-      const {done, value} = await reader.read();
-      if (done) break;
-      full += dec.decode(value, {stream:true});
-      svar.innerHTML = md(full);
-      $('log').scrollTop = $('log').scrollHeight;
-    }
-    historikk.push({role:'assistant', content:full});
-  } catch (err) {
-    historikk.pop();
-    svar.innerHTML = `<p>😕 ${esc(err.message && !/fetch/i.test(err.message) ? err.message : 'Fikk ikke kontakt med Skatte-AI-en. Prøv igjen om litt.')}</p>`;
-  } finally {
-    opptatt = false; $('send').disabled = false;
-  }
-}
-$('ask').onsubmit = e => { e.preventDefault(); spor($('q').value); };
-
-lonnEndret('i');
+['lonn','mat','liter','driv'].forEach(id => $(id).addEventListener('input', beregn));
+beregn();
 </script>
 </body>
 </html>
