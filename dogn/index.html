@@ -158,6 +158,17 @@ h3{font-size:24px;line-height:1.1;margin:28px 0 12px}
 .gain{display:inline-block;font-weight:800;color:#3a2a00;background:var(--gold);border-radius:99px;padding:0 7px;margin-left:6px;font-size:.9em}
 .ptsline{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:-4px 0 14px;color:var(--muted);font-weight:600}.ptsline b{font-size:26px;color:var(--ink);font-stretch:72%;font-weight:800}
 #toppbtn{display:inline-flex;align-items:center;gap:6px}#toppbtn svg{width:18px;height:18px}@media(max-width:520px){#toppbtn span{display:none}#toppbtn{padding:0 10px}}
+.party{margin-top:12px;display:grid;gap:12px;background:linear-gradient(135deg,#fff4c7,var(--card) 60%)}@media(min-width:700px){.party{grid-template-columns:1fr auto;align-items:center}}
+.party h3{margin:0;font-size:26px}.party p{margin:4px 0 0;color:var(--muted);font-size:15px}.party .pjoin{display:flex;gap:8px;flex-wrap:wrap}.party input{width:130px;min-height:46px;font:800 18px Archivo,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-align:center;border:1.5px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink)}
+.lobby{max-width:760px}.lobby h1{font-size:clamp(36px,6vw,54px);line-height:1;margin:6px 0 10px}.pcode{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--card);border:1.5px solid var(--edge);border-radius:18px;padding:12px 16px;margin:0 0 16px}
+.pcode b{font-size:40px;letter-spacing:.14em;font-stretch:80%;font-weight:900}.pcode small{color:var(--muted)}
+.plist{display:grid;gap:6px;margin:0 0 16px}.plist div{display:flex;align-items:center;gap:10px;background:var(--card);border:1.5px solid var(--edge);border-radius:12px;padding:8px 12px;font-weight:650}.plist .tag{margin-left:auto;font-size:12px;font-weight:800;color:#3a2a00;background:var(--gold);border-radius:99px;padding:2px 8px}
+.psets{display:grid;gap:10px;background:var(--card);border:1.5px solid var(--edge);border-radius:16px;padding:14px;margin:0 0 16px}.psets label{display:grid;gap:5px;font-weight:650;font-size:14px}.psets select{min-height:46px;font:600 16px Archivo,sans-serif;border:1.5px solid var(--edge);border-radius:12px;background:var(--bg);color:var(--ink);padding:0 12px}
+.pcount{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:rgb(13 38 67/.55);backdrop-filter:blur(3px)}.pcount b{font-size:min(40vw,220px);color:#fff;font-stretch:72%;font-weight:900;animation:pc 1s ease-out infinite}@keyframes pc{0%{transform:scale(1.3);opacity:0}30%{opacity:1}100%{transform:scale(1)}}
+.pcount small{display:block;text-align:center;color:#fff;font-size:20px;font-weight:700;margin-top:-10px}
+.plive{position:absolute;top:10px;left:10px;z-index:3;background:var(--card);border:1.5px solid var(--edge);border-radius:14px;padding:8px 10px;min-width:170px;max-width:46vw;box-shadow:0 8px 24px rgb(13 38 67/.14);font-size:14px}
+.plive b{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}.plive .r{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;padding:2px 0}.plive .r span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}.plive .r.me span:nth-child(2){color:var(--blue)}.plive .r em{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}.plive .r.fin em::after{content:" ✓";color:var(--good,#2f9e5b)}
+.pboard{background:linear-gradient(120deg,#0d2643,#1d4f8f);color:#fff;border-radius:18px;padding:14px 16px;margin:0 0 14px}.pboard .kicker{color:#ffd23f}.pboard .r{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgb(255 255 255/.12)}.pboard .r:last-child{border:0}.pboard .r em{font-style:normal;font-weight:800}.pboard .r.me{color:#ffd23f}.pboard .win{font-size:22px;font-weight:800;margin:4px 0 8px}.pboard small{color:#c9dcf2}
 .tmini{margin-top:12px}.tmini .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.tmini h3{margin:0;font-size:24px}.tmini .row a{font-weight:700;font-size:14px}
 .tmini .rows{display:grid;gap:6px;margin-top:10px}.tmini .rr{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;font-weight:650}.tmini .rr .p{color:var(--muted);text-align:center;font-weight:800}.tmini .rr .who{display:flex;align-items:center;gap:8px;min-width:0;color:var(--ink);text-decoration:none}.tmini .rr .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tmini .rr .v{font-variant-numeric:tabular-nums;font-weight:800}.tmini .rr.me{background:var(--gold-soft);border-radius:10px;padding:2px 6px;margin:0 -6px}
 .tmini p{margin:8px 0 0;color:var(--muted);font-size:14px}
@@ -313,6 +324,8 @@ h3{font-size:24px;line-height:1.1;margin:28px 0 12px}
           <div class="fchips" id="fchips"></div>
         </article>
         <article class="card smart" id="smart"></article>
+        <article class="card party" id="partycard"><div><h3 class="cond">Spill med venner</h3><p>Lag et rom, del koden og konkurrer på samme oppgave samtidig. Live poengtavle og vinner til slutt.</p></div>
+          <div class="pjoin"><a class="btn gold" href="#party">Lag et rom</a><form id="pjoinf" style="display:flex;gap:8px"><input id="pjoinc" maxlength="5" placeholder="KODE" aria-label="Romkode" autocomplete="off" autocapitalize="characters"><button class="btn" type="submit">Bli med</button></form></div></article>
         <h3 class="cond">Ett fylke om gangen</h3>
         <div class="tiles" id="tiles"></div>
         <h3 class="cond">Norge på kartet</h3>
@@ -367,6 +380,7 @@ h3{font-size:24px;line-height:1.1;margin:28px 0 12px}
       <div class="bar"><i id="gbarfill" style="width:0"></i></div>
     </div>
     <div class="stage" id="stage">
+      <div class="plive" id="plive" hidden></div>
       <svg id="map" aria-label="Kart over Norge"><g id="kg"></g><path class="mk" id="mk"/><path class="mf" id="mf"/><g id="pg"></g><g id="fx"></g><g id="lg"></g></svg>
       <div class="toast" id="toast"></div>
       <div class="combo" id="combo"></div>
@@ -635,6 +649,72 @@ function profileView(p,own){
   if($("pshare"))$("pshare").onclick=async()=>{const url=`${location.origin}${location.pathname}#u-${p.username}`;try{if(navigator.share&&matchMedia("(pointer:coarse)").matches){await navigator.share({title:`${p.name} på døgn`,url});return}await navigator.clipboard.writeText(url);$("pnote").className="msg ok";$("pnote").textContent="Lenken er kopiert!"}catch(e){$("pnote").textContent=url}};
   $("pdel").onclick=async()=>{const b=$("pdel");if(!b.classList.contains("armed")){b.classList.add("armed");b.textContent="Trykk igjen for å slette alt";$("pdelmsg").className="msg bad";$("pdelmsg").textContent="Profilen, fremgangen og resultatene dine på topplista slettes for godt.";return}
     try{await Cloud.deleteMe()}catch(e){$("pdelmsg").textContent="Kunne ikke slette kontoen nå. Prøv igjen litt senere."}}}
+
+/* ---------- party: play with friends (Supabase Realtime) ---------- */
+const PKEYS=()=>[["fylke-random","Tilfeldig fylke"],...FY.filter(f=>f.id!=="03").map(f=>["fylke-"+f.id,f.name]),["fylker","Fylkene (15)"],
+  ...Object.entries(CATS).filter(([k])=>catList(k)).map(([k,C])=>[k,`${C.title} (${catList(k).length})`]),["kommuner","Alle 357 kommunene"]];
+const Party={ch:null,code:null,me:null,players:[],hostId:null,cfg:{key:"fylke-random",lim:3,running:false,round:0},prog:{},round:0,starting:false,timer:0,
+  newCode(){const A="ABCDEFGHJKMNPQRSTUVWXYZ23456789";let c="";for(let i=0;i<5;i++)c+=A[Math.floor(Math.random()*A.length)];return c},
+  get host(){return this.me&&this.hostId===this.me.id},
+  myName(){return Cloud.profile?Cloud.profile.name:(S.nick||"")},
+  head(){return `<header class="top"><a class="logo cond" href="#"><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="9" fill="var(--gold)"/><g stroke="var(--gold-hot)" stroke-width="2.4" stroke-linecap="round"><path d="M15 1.5v3M15 25.5v3M1.5 15h3M25.5 15h3M5.5 5.5l2 2M22.5 22.5l2 2M5.5 24.5l2-2M22.5 7.5l2-2"/></g></svg>døgn</a><a class="btn sm" href="#">Forlat rommet</a></header>`},
+  async open(code){
+    show("kpage");scrollTo(0,0);document.title=`Rom ${code} · døgn`;$("kpage").dataset.k="party";
+    if(!Cloud.configured()){$("kpage").innerHTML=this.head()+`<div class="prose"><h1 class="cond">Spill med venner</h1><p>Partymodus finnes på døgn.no.</p></div>`;return}
+    if(this.code===code&&this.ch){this.lobby();return}
+    if(this.code)this.close();
+    this.code=code;$("kpage").innerHTML=this.head()+`<p class="next" style="padding:40px 0;text-align:center">Kobler til rommet …</p>`;
+    await Cloud.init();if(!Cloud.on){$("kpage").innerHTML=this.head()+`<div class="prose"><h1 class="cond">Kunne ikke koble til</h1><p>Prøv å laste siden på nytt.</p></div>`;return}
+    if(!this.myName()){this.askName();return}
+    this.join()},
+  askName(){$("kpage").innerHTML=this.head()+`<div class="lobby"><div class="kicker">Rom ${esc(this.code)}</div><h1 class="cond">Hva heter du?</h1>
+    <form id="pnf" style="display:flex;gap:8px;flex-wrap:wrap"><input id="pnn" maxlength="20" placeholder="Kallenavn" style="flex:1;min-width:200px;min-height:50px;font:600 17px Archivo,sans-serif;border:1.5px solid var(--edge);border-radius:12px;padding:0 14px;background:var(--card);color:var(--ink)" autocomplete="nickname" required><button class="btn gold" type="submit">Bli med</button></form>
+    <p class="next">Navnet vises for de andre i rommet. Med profil får du navnet og profilbildet ditt automatisk. <a href="#" data-acct>Lag profil</a></p></div>`;
+    setTimeout(()=>$("pnn")&&$("pnn").focus(),50);
+    $("pnf").onsubmit=e=>{e.preventDefault();const v=$("pnn").value.trim().replace(/[<>]/g,"").slice(0,20);if(!v)return;S.nick=v;save();this.join()}},
+  join(){
+    const P=Cloud.profile;this.me={id:Cloud.user.id,name:this.myName().slice(0,20),farge:P?P.farge:"gra",joined:Date.now()};
+    this.ch=Cloud.sb.channel("party:"+this.code,{config:{presence:{key:this.me.id},broadcast:{self:true}}});
+    this.ch.on("presence",{event:"sync"},()=>{const st=this.ch.presenceState();this.players=Object.values(st).map(a=>a[0]).filter(Boolean).sort((a,b)=>a.joined-b.joined);
+        const was=this.host;this.hostId=this.players.length?this.players[0].id:null;if(this.host&&!was)this.send("cfg",this.cfg);this.render();this.renderLive();this.renderBoard()})
+      .on("broadcast",{event:"cfg"},({payload})=>{this.cfg=payload;this.render()})
+      .on("broadcast",{event:"hello"},()=>{if(this.host)this.send("cfg",this.cfg)})
+      .on("broadcast",{event:"start"},({payload})=>this.begin(payload))
+      .on("broadcast",{event:"prog"},({payload})=>{if(payload.round!==this.round)return;this.prog[payload.id]=payload;this.renderLive();this.renderBoard()})
+      .subscribe(async st=>{if(st==="SUBSCRIBED"){await this.ch.track(this.me);this.send("hello",{})}else if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"){$("kpage").dataset.k==="party"&&($("kpage").innerHTML=this.head()+`<div class="prose"><h1 class="cond">Fikk ikke kontakt med rommet</h1><p>Sjekk nettet og last siden på nytt.</p></div>`)}});
+    this.lobby()},
+  send(event,payload){if(this.ch)this.ch.send({type:"broadcast",event,payload})},
+  close(){clearTimeout(this.timer);if(this.ch){try{this.ch.untrack();Cloud.sb.removeChannel(this.ch)}catch(e){}}this.ch=null;this.code=null;this.players=[];this.prog={};$("plive").hidden=true;const c=$("pcount");if(c)c.remove()},
+  lobby(){if(!this.code)return;clearInterval(tick);G=null;show("kpage");$("kpage").dataset.k="party";scrollTo(0,0);if(this.host&&this.cfg.running){this.cfg={...this.cfg,running:false};this.send("cfg",this.cfg)}this.render()},
+  render(){if($("kpage").dataset.k!=="party"||!this.me||$("kpage").hidden)return;
+    const url=`${location.origin}${location.pathname}#party-${this.code}`,keys=PKEYS(),label=(keys.find(k=>k[0]===this.cfg.key)||[,"?"])[1];
+    $("kpage").innerHTML=this.head()+`<div class="lobby"><div class="kicker">Spill med venner</div><h1 class="cond">${this.host?"Ditt rom":"Du er med!"}</h1>
+      <div class="pcode"><div><small>Romkode</small><br><b>${esc(this.code)}</b></div><button class="btn gold" id="pshare">Inviter venner</button></div><p class="msg" id="pnote" aria-live="polite" style="margin:-8px 0 12px"></p>
+      <div class="kicker" style="margin-bottom:6px">${this.players.length} ${this.players.length===1?"spiller":"spillere"} i rommet</div>
+      <div class="plist">${this.players.map(p=>`<div>${avatar(p,"sm")}<span>${esc(p.name)}${p.id===this.me.id?" (deg)":""}</span>${p.id===this.hostId?`<span class="tag">Vert</span>`:""}</div>`).join("")}</div>
+      ${this.host?`<div class="psets"><label>Utfordring<select id="pkey">${keys.map(([k,l])=>`<option value="${k}"${k===this.cfg.key?" selected":""}>${esc(l)}</option>`).join("")}</select></label>
+        <label>Tid<select id="plim">${[1,2,3,5,10].map(m=>`<option value="${m}"${m===this.cfg.lim?" selected":""}>${m} min</option>`).join("")}</select></label>
+        <button class="btn gold" id="pstart" style="min-height:54px;font-size:18px">Start runde ${this.cfg.round+1}${this.players.length<2?" (alene)":""}</button></div>
+        <p class="next">Alle får samme oppgave samtidig. Sjeldne kommuner gir mest poeng, og den med flest poeng vinner.</p>`
+      :`<div class="psets"><div><b>${esc(label)}</b> · ${this.cfg.lim} min</div><p class="next" style="margin:0">${this.cfg.running?"En runde pågår. Du blir med fra neste runde.":"Venter på at verten starter runden …"}</p></div>`}</div>`;
+    $("pshare").onclick=async()=>{try{if(navigator.share&&matchMedia("(pointer:coarse)").matches){await navigator.share({title:"Bli med og spill døgn!",text:`Bli med i rommet mitt på døgn: ${this.code}`,url});return}await navigator.clipboard.writeText(url);$("pnote").className="msg ok";$("pnote").textContent="Lenken er kopiert! Send den til vennene dine."}catch(e){$("pnote").textContent=url}};
+    if(this.host){$("pkey").onchange=()=>{this.cfg={...this.cfg,key:$("pkey").value};this.send("cfg",this.cfg)};
+      $("plim").onchange=()=>{this.cfg={...this.cfg,lim:+$("plim").value};this.send("cfg",this.cfg)};
+      $("pstart").onclick=()=>this.startRound()}},
+  startRound(){if(!this.host)return;let key=this.cfg.key;if(key==="fylke-random"){const f=FY.filter(f=>f.id!=="03");key="fylke-"+f[Math.floor(Math.random()*f.length)].id}
+    const round=this.cfg.round+1;this.cfg={...this.cfg,running:true,round};this.send("cfg",this.cfg);this.send("start",{key,lim:this.cfg.lim,round,ids:this.players.map(p=>p.id)})},
+  begin(p){if(!this.code||(p.ids&&!p.ids.includes(this.me.id)))return;this.round=p.round;this.prog={};this.cur=p;clearTimeout(this.timer);
+    let n=3;const el=document.createElement("div");el.className="pcount";el.id="pcount";document.body.appendChild(el);
+    const tickc=()=>{if(!this.code){el.remove();return}if(n>0){el.innerHTML=`<div><b>${n}</b><small>${esc((PKEYS().find(k=>k[0]===p.key)||[,"Klar?"])[1])}</small></div>`;n--;this.timer=setTimeout(tickc,1000)}
+      else{el.remove();PLIM=p.lim;this.starting=true;start(p.key);PLIM=null;this.progress(false)}};tickc()},
+  progress(done){if(!G||!G.party||!this.me)return;this.send("prog",{id:this.me.id,name:this.me.name,farge:this.me.farge,score:G.score,n:G.found.size,total:G.targets.length,done:!!done,round:this.round})},
+  rows(){const ids=new Set((this.cur&&this.cur.ids)||[]),list=this.players.filter(p=>!ids.size||ids.has(p.id)).map(p=>({...p,...(this.prog[p.id]||{score:0,n:0,done:false})}));
+    Object.values(this.prog).forEach(r=>{if(!list.some(x=>x.id===r.id))list.push(r)});return list.sort((a,b)=>b.score-a.score||b.n-a.n)},
+  renderLive(){const el=$("plive");if(!el||!G||!G.party)return;el.innerHTML=`<b>Live · runde ${this.round}</b>`+this.rows().slice(0,6).map((r,i)=>`<div class="r${r.id===this.me.id?" me":""}${r.done?" fin":""}"><span>${i+1}.</span><span>${esc(r.name)}</span><em>${r.score} p</em></div>`).join("")},
+  renderBoard(){const el=$("pboard");if(!el)return;const rows=this.rows(),all=rows.length&&rows.every(r=>r.done),w=rows[0];
+    el.innerHTML=`<div class="kicker">Runde ${this.round} · ${all?"ferdig":"venter på de andre …"}</div>${all&&w?`<div class="win">${w.id===this.me.id?"Du vant! 🏆":`${esc(w.name)} vant! 🏆`}</div>`:""}
+      ${rows.map((r,i)=>`<div class="r${r.id===this.me.id?" me":""}"><span>${i+1}.</span><span>${esc(r.name)}${r.done?"":" <small>spiller …</small>"}</span><em>${r.score} p</em></div>`).join("")}`}};
+document.addEventListener("submit",e=>{if(e.target.id==="pjoinf"){e.preventDefault();const c=$("pjoinc").value.trim().toUpperCase();if(/^[A-Z0-9]{5}$/.test(c))location.hash="party-"+c;else{$("pjoinc").focus()}}});
 
 let TL=null,TLt=0;
 async function loadTop(force){if(!Cloud.on)return null;if(TL&&!force&&Date.now()-TLt<60000)return TL;try{const {data,error}=await Cloud.sb.rpc("toplists");if(error)throw error;TL=data;TLt=Date.now()}catch(e){console.warn(e)}return TL}
@@ -953,8 +1033,9 @@ const pt=(x,i=0,a=[x])=>({id:x.id,label:x.n[0],names:x.n,sub:x.s,shapes:[],c:x.p
 const catList=key=>ST&&CATS[key]&&ST[CATS[key].d]||null;
 const noun=()=>G.type==="fylke"?"fylker":G.type==="punkt"?CATS[G.cat].noun:"kommuner";
 const ft=f=>({id:f.id,label:f.name,names:f.names,sub:"",shapes:f.kids,c:f.c,b:f.b});
+let PLIM=null;
 function makeTargets(key){
-  const lim=S.prefs.time*60000,ts=S.prefs.time?` · ${S.prefs.time} min`:"";
+  const mins=PLIM!=null?PLIM:S.prefs.time,lim=mins*60000,ts=mins?` · ${mins} min`:"";
   if(key==="fylker")return{type:"fylke",title:"Fylkene"+ts,ph:"Skriv et fylke …",targets:FY.map(ft),view:union(K.map(k=>k.b)),limit:lim};
   if(key==="kommuner")return{type:"kommune",title:"Alle kommunene"+ts,ph:"Skriv en kommune …",targets:K.map(kt),view:union(K.map(k=>k.b)),side:true,limit:lim};
   if(key==="dagens"||key.startsWith("fylke-")){const fid=key==="dagens"?dailyFylke():key.slice(6),f=FM[fid];if(!f)return null;const d=key==="dagens";
@@ -967,7 +1048,8 @@ function go(key){if(key!=="ovelse"&&location.hash!=="#"+key){location.hash=key;r
 function show(id){["loading","home","kpage","privacy","game"].forEach(x=>$(x).hidden=x!==id);$("result").hidden=true;$("acct").hidden=true}
 function start(key){
   const m=makeTargets(key);if(!m){home();return}
-  G={key,bkey:key+(m.limit?"@"+m.limit/60000:""),...m,byId:{},found:new Set(),recent:new Set(),hints:0,t0:Date.now(),done:false};
+  G={key,bkey:key+(m.limit?"@"+m.limit/60000:""),...m,byId:{},found:new Set(),recent:new Set(),hints:0,t0:Date.now(),done:false,party:!!Party.starting};Party.starting=false;
+  $("plive").hidden=!G.party;if(G.party){G.daily=false;G.title="Party · "+G.title}
   G.targets.forEach(t=>{G.byId[t.id]=t;t.hinted=false});G.score=0;G.max=G.targets.reduce((s,t)=>s+(t.pts||1),0);
   G.skeys=[];G.smap=new Map();G.lmap=new Map();
   G.targets.forEach(t=>t.names.forEach(n=>{const s=skey(n),l=lkey(n);G.skeys.push([s,t]);(G.smap.get(s)||G.smap.set(s,[]).get(s)).push(t);(G.lmap.get(l)||G.lmap.set(l,[]).get(l)).push(t)}));
@@ -1029,7 +1111,7 @@ function accept(list,typo){
   const cb=$("combo");if(combo>=2){cb.textContent=`${combo+1} på rad`;cb.classList.add("on")}else cb.classList.remove("on");
   const t=list[0];msg(`<span class="pill">${esc(t.label)}</span>${t.sub?esc(t.sub):""}${list.length>1?` + ${list.length-1} til med samme navn`:""}${typo?" (skrivefeil godtatt)":""}<span class="gain">+${gain} p</span>`,"ok");
   const i=$("inp");i.value="";i.classList.add("good");setTimeout(()=>i.classList.remove("good"),400);
-  update();labelsSoon();
+  update();labelsSoon();if(G.party)Party.progress(false);
   if(G.found.size===G.targets.length)setTimeout(()=>finish(true),700)}
 let toastT;function toast(t){const el=$("toast");el.textContent=t;el.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove("on"),2200)}
 $("hint").onclick=()=>{if(!G||G.done)return;const left=G.targets.filter(t=>!G.found.has(t.id));if(!left.length)return;
@@ -1042,7 +1124,7 @@ $("hint").onclick=()=>{if(!G||G.done)return;const left=G.targets.filter(t=>!G.fo
 let armT;function armed(on){const b=$("giveup");b.classList.toggle("armed",on);b.firstElementChild.textContent=on?"Sikker?":(G&&G.limit?"Stopp":"Gi opp");clearTimeout(armT);if(on)armT=setTimeout(()=>armed(false),3000)}
 $("giveup").onclick=()=>{if(!G||G.done)return;if($("giveup").classList.contains("armed")){armed(false);finish(false)}else armed(true)};
 $("back").onclick=()=>{if(G&&!G.done&&G.found.size>0&&!$("back").dataset.armed){$("back").dataset.armed=1;msg("Trykk tilbake én gang til for å avslutte. Fremgangen i dette spillet forsvinner.","bad");setTimeout(()=>delete $("back").dataset.armed,3000);return}delete $("back").dataset.armed;leave()};
-function leave(){clearInterval(tick);G=null;if(location.hash){location.hash=""}else home()}
+function leave(){if(G&&G.party&&Party.code){clearInterval(tick);G=null;Party.lobby();return}clearInterval(tick);G=null;if(location.hash){location.hash=""}else home()}
 
 function finish(complete,timeout){
   if(G.done)return;G.done=true;G.timeout=!!timeout;G.t=Math.min(Date.now()-G.t0,G.limit||1e12);clearInterval(tick);clearTimeout(pend);
@@ -1054,7 +1136,7 @@ function finish(complete,timeout){
   const cur={n,total:T,t:G.t,p:G.score,max:G.max};
   if(!G.practice){const b=S.best[G.bkey];G.record=!b||beats(cur,b);if(G.record)S.best[G.bkey]=cur}
   if(G.daily){const p=S.daily[dkey()];if(!p||beats(cur,p))S.daily[dkey()]={...cur,h:G.hints,f:G.focus}}
-  save();G.newBadges=checkBadges(G,complete);
+  save();G.newBadges=checkBadges(G,complete);if(G.party)Party.progress(true);
   if(complete||n>0)SFX.end();
   labels();showResult(complete)}
 function scoreLine(){const n=G.found.size,T=G.targets.length;return `${n}/${T} · ${G.score} poeng ${G.limit?`på ${G.limit/60000} min`:`på ${fmtUp(G.t)}`}`}
@@ -1069,8 +1151,9 @@ function showResult(complete){
   $("sheet").innerHTML=`<div class="kicker">${esc(G.title)}</div><h2 class="cond" id="rtitle">${h}</h2>
     <div class="big cond">${n}<span>/${T}${G.record&&n?" · ny rekord":""}</span></div>
     <div class="ptsline"><b>${G.score} poeng</b><span>av ${G.max} mulige${G.hints?" · kommuner du fikk hint på gir 1 poeng":""}</span></div>
+    ${G.party?`<div class="pboard" id="pboard"></div>`:""}
     <div class="stats"><div><b class="cond">${G.limit?G.limit/60000+" min":fmtUp(G.t)}</b><small>${G.limit?"Tidsgrense":"Tid"}</small></div><div><b class="cond">${pct}%</b><small>Riktig</small></div><div><b class="cond">${G.type==="kommune"?kn:G.hints}</b><small>${G.type==="kommune"?"Kommuner du kan":"Hint brukt"}</small></div></div>
-    ${Cloud.on&&!Cloud.profile?`<div class="rjoin"><b>${G.daily?"Kom på dagens toppliste med navnet ditt":`Lagre ${n} ${n===1?"riktig":"riktige"} og kom på topplista`}</b><p>Lag profil på 20 sekunder. Da følger ${kn?`de ${kn} kommunene dine, `:""}merkene og døgnrekka med deg, og du kan måle deg mot alle andre.</p><button class="btn gold" data-acct>Lag profil</button></div>`
+    ${Cloud.on&&!Cloud.profile&&!G.party?`<div class="rjoin"><b>${G.daily?"Kom på dagens toppliste med navnet ditt":`Lagre ${n} ${n===1?"riktig":"riktige"} og kom på topplista`}</b><p>Lag profil på 20 sekunder. Da følger ${kn?`de ${kn} kommunene dine, `:""}merkene og døgnrekka med deg, og du kan måle deg mot alle andre.</p><button class="btn gold" data-acct>Lag profil</button></div>`
       :Cloud.on&&Cloud.anon&&kn>=10?`<div class="nudge" style="margin:0 0 14px"><b>Du kan ${kn} kommuner nå</b><p>Sikre profilen med e-post så du ikke mister den.</p><div><button class="btn gold sm" data-acct>Sikre profilen</button></div></div>`:""}
     ${G.newBadges.map(([id,name,desc])=>`<div class="newb">${badgeSvg(true)}<span><b>Nytt merke: ${esc(name)}</b><br>${esc(desc)}</span></div>`).join("")}
     ${G.daily?`<div class="board" id="board"><div class="kicker">Dagens toppliste</div><div class="next" style="margin:4px 0 0">Henter …</div></div>`:""}
@@ -1079,12 +1162,12 @@ function showResult(complete){
       ${G.missedList.length?`<button class="btn gold wide" id="r-ovelse">Øv på ${G.missedList.length>30?"30 av ":""}de ${G.missedList.length} du manglet</button>`:""}
       <button class="btn${G.missedList.length?"":" gold"}" id="r-img">Lag delebilde</button>
       <button class="btn" id="r-share">Kopier resultat</button>
-      <button class="btn" id="r-again">Spill igjen</button>
+      ${G.party?`<button class="btn gold wide" id="r-party">Tilbake til rommet</button>`:`<button class="btn" id="r-again">Spill igjen</button>`}
       <button class="btn ghost" id="r-map">Se kartet</button>
       <button class="btn ghost wide" id="r-home">Til forsiden</button>
     </div><p class="next" id="r-note">${G.type==="kommune"?`Rang: ${rankOf(kn)}`:""}</p>`;
   $("result").hidden=false;
-  const key=G.key;$("r-again").onclick=()=>start(key);
+  const key=G.key;if($("r-again"))$("r-again").onclick=()=>start(key);if($("r-party"))$("r-party").onclick=()=>Party.lobby();if(G.party)Party.renderBoard();
   if($("r-ovelse"))$("r-ovelse").onclick=()=>{const ids=G.missedList.slice(0,30).map(t=>t.id);practice(G.type,ids,"Øv på de du glemte",G.cat)};
   $("r-map").onclick=()=>{$("result").hidden=true;$("reopen").hidden=false};
   $("r-home").onclick=leave;
@@ -1156,6 +1239,9 @@ async function shareImage(){
 /* ---------- routing ---------- */
 function home(){clearInterval(tick);G=null;show("home");renderHome();sndIcons();document.title="døgn";scrollTo(0,0)}
 function route(){const h=decodeURIComponent(location.hash.slice(1));
+  if(h==="party"){clearInterval(tick);G=null;location.replace("#party-"+Party.newCode());return}
+  if(/^party-[A-Z0-9]{5}$/i.test(h)){clearInterval(tick);G=null;Party.open(h.slice(6).toUpperCase());return}
+  if(Party.code)Party.close();
   if(h.startsWith("f-")&&FSLUG[h.slice(2)]&&h!=="f-oslo"){clearInterval(tick);G=null;show("kpage");fylkePage(FSLUG[h.slice(2)]);scrollTo(0,0);return}
   if(h==="f-oslo"){location.replace("#k-oslo");return}
   if(h.startsWith("k-")&&SLUG[h.slice(2)]){clearInterval(tick);G=null;show("kpage");kommunePage(SLUG[h.slice(2)]);scrollTo(0,0);return}
