@@ -123,7 +123,7 @@ h3{font-size:24px;line-height:1.1;margin:28px 0 12px}
 .av{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;font-weight:800;font-size:17px;color:#fff;letter-spacing:.02em;font-family:Archivo,sans-serif}
 .av.gull{background:#ffd23f;color:#3a2a00}.av.bla{background:#1d62b5}.av.rod{background:#d9434a}.av.gronn{background:#2f9e5b}.av.lilla{background:#7c5cd6}.av.oransje{background:#ef8a2b;color:#3a1d00}.av.turkis{background:#129ea3}.av.gra{background:#6b7c93}
 .av.sm{width:26px;height:26px;font-size:11px}.av.xl{width:96px;height:96px;font-size:36px;box-shadow:0 0 0 6px var(--card),0 10px 30px rgb(13 38 67/.18)}
-#acctbtn.prof{display:inline-flex;align-items:center;gap:8px;padding-left:5px}
+#acctbtn{white-space:nowrap}#acctbtn.prof{display:inline-flex;align-items:center;gap:8px;padding-left:5px}
 .pform{display:grid;gap:12px;margin:16px 0 4px}.pform label{display:grid;gap:5px;font-weight:650;font-size:14px}
 .pform input[type=text],.pform select{min-height:48px;font:600 16px Archivo,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--edge);border-radius:12px;padding:0 14px;width:100%}
 .pform input:focus,.pform select:focus{outline:3px solid var(--gold);border-color:var(--gold-hot)}
@@ -509,7 +509,7 @@ function renderAccount(){
   if(!Cloud.on){b.hidden=true;n.hidden=true;return}
   b.hidden=false;const P=Cloud.profile;
   if(P){b.innerHTML=`${avatar(P,"sm")}<span>${esc(P.name.split(" ")[0])}</span>`;b.className="btn sm prof"+(Cloud.anon?" gold":"")}
-  else{b.textContent=Cloud.anon?"Lagre fremgang":"Lag profil";b.className="btn sm gold"}
+  else{b.textContent="Lag profil";b.className="btn sm gold"}
   $("footsave").textContent=Cloud.anon?"Fremgangen din lagres på denne enheten.":"Fremgangen din lagres i kontoen din.";
   const kn=K.length?known():0,show=Cloud.anon&&(kn>=10||Object.keys(S.daily).length>0);n.hidden=!show;
   if(show)n.innerHTML=`<b>Ikke mist ${kn?`de ${kn} kommunene dine`:"fremgangen din"}</b><p>Lagre fremgangen, så følger «Ditt Norge», merkene og rekkene dine med deg på alle enheter.</p><div><button class="btn gold sm" data-acct>Lagre fremgangen</button></div>`}
@@ -1050,11 +1050,11 @@ function showResult(complete){
   $("sheet").innerHTML=`<div class="kicker">${esc(G.title)}</div><h2 class="cond" id="rtitle">${h}</h2>
     <div class="big cond">${n}<span>/${T}${G.record&&n?" · ny rekord":""}</span></div>
     <div class="stats"><div><b class="cond">${G.limit?G.limit/60000+" min":fmtUp(G.t)}</b><small>${G.limit?"Tidsgrense":"Tid"}</small></div><div><b class="cond">${pct}%</b><small>Riktig</small></div><div><b class="cond">${G.type==="kommune"?kn:G.hints}</b><small>${G.type==="kommune"?"Kommuner du kan":"Hint brukt"}</small></div></div>
+    ${Cloud.on&&!Cloud.profile?`<div class="rjoin"><b>${G.daily?"Kom på dagens toppliste med navnet ditt":`Lagre ${n} ${n===1?"riktig":"riktige"} og kom på topplista`}</b><p>Lag profil på 20 sekunder. Da følger ${kn?`de ${kn} kommunene dine, `:""}merkene og døgnrekka med deg, og du kan måle deg mot alle andre.</p><button class="btn gold" data-acct>Lag profil</button></div>`
+      :Cloud.on&&Cloud.anon&&kn>=10?`<div class="nudge" style="margin:0 0 14px"><b>Du kan ${kn} kommuner nå</b><p>Sikre profilen med e-post så du ikke mister den.</p><div><button class="btn gold sm" data-acct>Sikre profilen</button></div></div>`:""}
     ${G.newBadges.map(([id,name,desc])=>`<div class="newb">${badgeSvg(true)}<span><b>Nytt merke: ${esc(name)}</b><br>${esc(desc)}</span></div>`).join("")}
     ${G.daily?`<div class="board" id="board"><div class="kicker">Dagens toppliste</div><div class="next" style="margin:4px 0 0">Henter …</div></div>`:""}
     ${miss?`<div class="kicker">${G.type==="punkt"?"Disse manglet (røde på kartet)":"Disse manglet (røde på kartet). Trykk for å lese om dem."}</div><div class="missed">${miss}</div>`:G.missedList.length?`<p class="next">${G.missedList.length} ${noun()} manglet. De er røde på kartet.</p>`:""}
-    ${Cloud.on&&!Cloud.profile?`<div class="rjoin"><b>${G.daily?"Kom på dagens toppliste med navnet ditt":`Lagre ${n} ${n===1?"riktig":"riktige"} og kom på topplista`}</b><p>Lag profil på 20 sekunder. Da følger ${kn?`de ${kn} kommunene dine, `:""}merkene og døgnrekka med deg, og du kan måle deg mot alle andre.</p><button class="btn gold" data-acct>Lag profil</button></div>`
-      :Cloud.on&&Cloud.anon&&kn>=10?`<div class="nudge" style="margin:0 0 14px"><b>Du kan ${kn} kommuner nå</b><p>Sikre profilen med e-post så du ikke mister den.</p><div><button class="btn gold sm" data-acct>Sikre profilen</button></div></div>`:""}
     <div class="acts">
       ${G.missedList.length?`<button class="btn gold wide" id="r-ovelse">Øv på ${G.missedList.length>30?"30 av ":""}de ${G.missedList.length} du manglet</button>`:""}
       <button class="btn${G.missedList.length?"":" gold"}" id="r-img">Lag delebilde</button>
