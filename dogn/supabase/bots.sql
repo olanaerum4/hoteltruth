@@ -123,6 +123,38 @@ select cron.unschedule(jobid) from cron.job where jobname = 'dogn-bots';
 select cron.schedule('dogn-bots', '*/15 * * * *', $$select public.bots_play()$$);
 
 -- toplists(): bots carry a `bot` flag; players_today / players_week / profiles / fylker count people only.
--- (See the live definition; replace toplists() in schema.sql with this version.)
+-- Replaces the version in schema.sql.
+create or replace function public.toplists() returns jsonb language sql stable security definer set search_path = public as $function$
+  with d as (select (now() at time zone 'Europe/Oslo')::date as today),
+  w as (select date_trunc('week', today)::date as start, today from d),
+  bots as (select user_id from profiles where bot),
+  week as (
+    select coalesce(p.name, max(s.nick)) as name, p.username, p.farge, coalesce(p.bot, false) as bot, sum(s.p)::int as p, sum(s.n)::int as n, sum(s.t)::bigint as t, count(*)::int as days
+    from daily_scores s cross join w left join profiles p on p.user_id = s.user_id and p.public
+    where s.dato between w.start and w.today
+    group by s.user_id, p.name, p.username, p.farge, p.bot
+    order by p desc, t asc limit 25),
+  known as (
+    select name, username, farge, bot, coalesce((stats->>'kn')::int, 0) as kn
+    from profiles where public order by kn desc, created_at limit 25),
+  streak as (
+    select name, username, farge, bot, coalesce((stats->>'st')::int, 0) as st
+    from profiles where public and updated_at > now() - interval '2 days' and coalesce((stats->>'st')::int, 0) > 0
+    order by st desc, updated_at desc limit 25),
+  fylker as (
+    select fylke, count(*)::int as players, round(avg(coalesce((stats->>'kn')::int, 0)))::int as avg_kn, sum(coalesce((stats->>'kn')::int, 0))::int as total
+    from profiles where fylke is not null and not bot group by fylke order by avg_kn desc, players desc)
+  select jsonb_build_object(
+    'today', (select today from d),
+    'players_today', (select count(*) from daily_scores where dato = (select today from d) and user_id not in (select user_id from bots)),
+    'players_week', (select count(distinct user_id) from daily_scores, w where dato between w.start and w.today and user_id not in (select user_id from bots)),
+    'profiles', (select count(*) from profiles where not bot),
+    'bots', (select count(*) from bots),
+    'week', coalesce((select jsonb_agg(to_jsonb(week)) from week), '[]'::jsonb),
+    'known', coalesce((select jsonb_agg(to_jsonb(known)) from known), '[]'::jsonb),
+    'streak', coalesce((select jsonb_agg(to_jsonb(streak)) from streak), '[]'::jsonb),
+    'fylker', coalesce((select jsonb_agg(to_jsonb(fylker)) from fylker), '[]'::jsonb));
+$function$;
+
 -- Turn the bots off:   select cron.unschedule('dogn-bots');
 -- Remove them:         delete from auth.users where id in (select user_id from public.bots);
