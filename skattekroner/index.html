@@ -6,96 +6,141 @@
 <title>Partikalkulatoren – hva sitter du igjen med i 2027?</title>
 <meta name="description" content="Regn ut hva du sitter igjen med etter skatt med budsjettforslaget til hvert parti for 2027.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧮</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f6f7fb;--card:#fff;--txt:#14182b;--mut:#646b85;--line:#e3e6ef;--pos:#0a8f5a;--neg:#d23b3b;--acc:#2450e6}
+:root{
+  --bg:#f5f6fa; --card:#fff; --txt:#111526; --mut:#6b7190; --line:#e6e8f0;
+  --pos:#0b9a61; --posbg:#e5f6ee; --neg:#d9383a; --negbg:#fdecec; --acc:#3b5bfd;
+  --sh:0 1px 2px rgba(17,21,38,.05),0 6px 24px rgba(17,21,38,.06);
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-.wrap{max-width:880px;margin:0 auto;padding:0 18px}
-header{padding:48px 0 24px}
-h1{font-size:clamp(30px,5.5vw,46px);line-height:1.08;letter-spacing:-.03em;margin:0 0 12px}
-header p{color:var(--mut);font-size:18px;margin:0;max-width:640px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 1px 2px rgba(20,24,43,.04)}
-.inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0 14px}
-@media(max-width:720px){.inputs{grid-template-columns:1fr}}
-label{display:block;font-size:14px;color:var(--mut);margin-bottom:6px}
-.field{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:#fff}
-.field:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px rgba(36,80,230,.12)}
-.field input,.field select{flex:1;border:0;outline:none;background:transparent;font:inherit;font-size:20px;font-weight:650;padding:10px 0;min-width:0;color:var(--txt)}
-.field span{color:var(--mut);font-size:14px}
-.small{font-size:13px;color:var(--mut);margin-top:6px}
-.summary{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;margin-bottom:26px}
-.summary b{font-size:22px}
-h2{font-size:22px;letter-spacing:-.01em;margin:32px 0 6px}
-.sub{color:var(--mut);margin:0 0 16px}
-.party{display:grid;grid-template-columns:8px 1fr;gap:0;padding:0;overflow:hidden;margin-bottom:12px}
-.party .stripe{background:var(--c)}
-.party .in{padding:16px 18px}
-.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;align-items:baseline}
-.name{font-weight:750;font-size:18px}
-.name small{font-weight:500;color:var(--mut);font-size:14px;margin-left:6px}
-.diff{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.diff small{font-size:13px;font-weight:500;color:var(--mut);margin-left:4px}
-.pos{color:var(--pos)}.neg{color:var(--neg)}.zero{color:var(--mut)}
-.track{position:relative;height:10px;background:#eef0f6;border-radius:99px;margin:12px 0 10px}
-.track .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:#c5cada}
-.track .fill{position:absolute;top:0;bottom:0;border-radius:99px;transition:all .4s}
-.rows{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--mut)}
-.rows b{color:var(--txt);font-variant-numeric:tabular-nums}
-details{margin-top:8px;font-size:14.5px}
-summary{cursor:pointer;color:var(--acc);font-weight:600}
-details ul{margin:8px 0 0;padding-left:20px}
-details li{margin:3px 0}
-.na{color:var(--mut);font-size:14.5px;margin-top:6px}
-.note{background:#fff8e1;border:1px solid #f3e2a6;border-radius:12px;padding:12px 16px;font-size:14.5px;margin:0 0 16px}
-footer{color:var(--mut);font-size:13.5px;padding:30px 0 60px}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:860px;margin:0 auto;padding:0 18px}
+.num{font-variant-numeric:tabular-nums}
+
+/* Topp */
+.hero{background:radial-gradient(1200px 400px at 80% -10%,#dfe6ff 0,transparent 60%),radial-gradient(900px 400px at 0% 0%,#ffe9e4 0,transparent 55%),#f5f6fa;padding:44px 0 110px}
+.pill{display:inline-flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:99px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--mut);box-shadow:var(--sh)}
+.pill i{width:8px;height:8px;border-radius:50%;background:#f2a900;display:inline-block}
+h1{font-size:clamp(32px,6vw,54px);line-height:1.04;letter-spacing:-.035em;margin:18px 0 12px;font-weight:800}
+h1 span{background:linear-gradient(90deg,#3b5bfd,#a23bfd);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:var(--mut);font-size:18px;margin:0;max-width:600px}
+
+/* Inndata */
+.panel{background:var(--card);border-radius:22px;box-shadow:var(--sh);border:1px solid var(--line);margin-top:-80px;position:relative;padding:24px}
+.lonnlbl{font-size:14px;font-weight:600;color:var(--mut)}
+.lonnrad{display:flex;align-items:baseline;gap:10px;margin:2px 0 4px}
+.lonnrad input{border:0;outline:none;font:inherit;font-size:clamp(40px,8vw,60px);font-weight:800;letter-spacing:-.03em;width:7ch;max-width:100%;min-width:2ch;color:var(--txt);background:transparent;padding:0}
+.lonnrad span{font-size:22px;font-weight:700;color:var(--mut)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--acc) var(--p,30%),#e6e8f0 var(--p,30%));outline:none;margin:10px 0 6px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--acc);box-shadow:0 2px 8px rgba(59,91,253,.35);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--acc);cursor:pointer}
+.skala{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.ekstra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+@media(max-width:620px){.ekstra{grid-template-columns:minmax(0,1fr)}}
+.ekstra label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-bottom:6px}
+.felt{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid transparent;border-radius:12px;padding:0 14px;transition:border-color .15s,background .15s}
+.felt:focus-within{border-color:var(--acc);background:#fff}
+.felt input,.felt select{flex:1;border:0;outline:none;background:transparent;font:inherit;font-size:17px;font-weight:650;padding:11px 0;min-width:0;color:var(--txt)}
+.felt select{flex:0 0 auto;font-size:14px;color:var(--mut);cursor:pointer}
+.felt span{color:var(--mut);font-size:14px}
+
+/* Nøkkeltall */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0 8px}
+@media(max-width:620px){.stats{grid-template-columns:minmax(0,1fr);gap:8px}.stat{display:flex;justify-content:space-between;align-items:center;padding:12px 16px}.stat b{font-size:20px}}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;box-shadow:var(--sh)}
+.stat small{display:block;color:var(--mut);font-size:13px;font-weight:600}
+.stat b{font-size:26px;letter-spacing:-.02em}
+
+/* Partier */
+h2{font-size:26px;letter-spacing:-.02em;margin:44px 0 6px;font-weight:800}
+.sub{color:var(--mut);margin:0 0 18px}
+.note{display:flex;gap:10px;align-items:flex-start;background:#fff7e0;border:1px solid #f4e3a8;border-radius:14px;padding:12px 16px;font-size:14.5px;margin:0 0 18px}
+.party{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px;margin-bottom:12px;box-shadow:var(--sh);transition:transform .15s,box-shadow .15s}
+.anim .party{animation:inn .35s ease both}
+.party:hover{transform:translateY(-1px);box-shadow:0 2px 4px rgba(17,21,38,.05),0 12px 32px rgba(17,21,38,.08)}
+@keyframes inn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.party.best{border:2px solid var(--pos);padding:17px 19px}
+.head{display:flex;align-items:center;gap:14px}
+.rank{width:22px;color:var(--mut);font-weight:700;font-size:14px;text-align:center;flex:0 0 auto}
+.badge{width:46px;height:46px;border-radius:14px;background:var(--c);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;letter-spacing:-.02em;flex:0 0 auto}
+.badge.sm{width:38px;height:38px;border-radius:12px;font-size:13px}
+.nm{flex:1;min-width:0}
+.nm b{display:block;font-size:17px;line-height:1.25}
+.nm small{color:var(--mut);font-size:13.5px}
+.tag{display:inline-block;background:var(--posbg);color:var(--pos);font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;margin-left:6px;vertical-align:2px}
+.diff{text-align:right;flex:0 0 auto}
+.diff b{display:inline-block;font-size:22px;font-weight:800;letter-spacing:-.02em;padding:4px 12px;border-radius:12px}
+.diff small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px}
+.pos b{background:var(--posbg);color:var(--pos)}.neg b{background:var(--negbg);color:var(--neg)}.zero b{background:#eef0f6;color:var(--mut)}
+.track{position:relative;height:8px;background:#eef0f6;border-radius:99px;margin:16px 0 12px}
+.track .mid{position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;border-radius:2px;background:#c9cede}
+.track .fill{position:absolute;top:0;bottom:0;border-radius:99px;transition:left .4s,width .4s}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{background:var(--bg);border-radius:99px;padding:5px 11px;font-size:13.5px;color:var(--mut)}
+.chip b{color:var(--txt);font-weight:650}
+.more{margin-left:auto;background:none;border:0;color:var(--acc);font:inherit;font-size:14px;font-weight:600;cursor:pointer;padding:5px 4px;display:inline-flex;align-items:center;gap:6px}
+.more svg{transition:transform .2s}
+.more[aria-expanded=true] svg{transform:rotate(180deg)}
+.list{display:none;margin:12px 0 0;padding:14px 16px 14px 34px;background:var(--bg);border-radius:14px;font-size:14.5px}
+.list.open{display:block}
+.list li{margin:4px 0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:620px){.grid2{grid-template-columns:minmax(0,1fr)}.rank{display:none}.party{padding:16px}.party.best{padding:15px}.head{flex-wrap:wrap;gap:12px}.badge{width:40px;height:40px;border-radius:12px;font-size:14px}.diff{width:100%;display:flex;align-items:center;gap:8px;text-align:left;padding-left:52px}.diff b{font-size:19px}.diff small{margin:0}.more{margin-left:0}}
+.grid2 .party{margin:0}
+.grid2 .chips{margin-top:12px}
+
+footer{color:var(--mut);font-size:13.5px;padding:36px 0 60px;margin-top:40px;border-top:1px solid var(--line)}
 footer ul{padding-left:18px}
 footer a{color:var(--acc)}
 </style>
 </head>
-<body>
-<div class="wrap">
-<header>
-  <h1>Hva sitter du igjen med i 2027?</h1>
-  <p>Skriv inn lønnen din og se hvor mye mer eller mindre du får i lomma med statsbudsjettet til hvert parti, sammenlignet med regjeringens forslag.</p>
-</header>
+<body class="anim">
+<header class="hero"><div class="wrap">
+  <span class="pill"><i></i>Statsbudsjettet 2027</span>
+  <h1>Hva sitter <span>du</span> igjen med?</h1>
+  <p>Se hvor mye mer eller mindre du får i lomma med budsjettforslaget til hvert parti, sammenlignet med regjeringens.</p>
+</div></header>
 
-<div class="inputs">
-  <div class="card">
-    <label for="lonn">Årslønn før skatt</label>
-    <div class="field"><input id="lonn" type="number" inputmode="numeric" min="0" step="10000" value="600000"><span>kr</span></div>
+<main class="wrap">
+  <div class="panel">
+    <label class="lonnlbl" for="lonn">Årslønn før skatt</label>
+    <div class="lonnrad"><span id="maal" aria-hidden="true" style="position:absolute;visibility:hidden;white-space:pre;font-size:clamp(40px,8vw,60px);font-weight:800;letter-spacing:-.03em"></span><input id="lonn" inputmode="numeric" autocomplete="off" value="600 000"><span>kr</span></div>
+    <input id="lonnR" type="range" min="0" max="2000000" step="10000" value="600000" aria-label="Årslønn">
+    <div class="skala"><span>0</span><span>500 000</span><span>1 mill.</span><span>1,5 mill.</span><span>2 mill.</span></div>
+    <div class="ekstra">
+      <div><label for="mat">Matbudsjett i året (husstanden)</label><div class="felt"><input id="mat" inputmode="numeric" value="90 000"><span>kr</span></div></div>
+      <div><label for="liter">Drivstoff i året (0 hvis elbil)</label><div class="felt"><input id="liter" inputmode="numeric" value="800"><span>liter</span>
+        <select id="driv" aria-label="Type drivstoff"><option value="bensin">bensin</option><option value="diesel">diesel</option></select></div></div>
+    </div>
   </div>
-  <div class="card">
-    <label for="mat">Matbudsjett i året (husstanden)</label>
-    <div class="field"><input id="mat" type="number" inputmode="numeric" min="0" step="5000" value="90000"><span>kr</span></div>
-    <div class="small">Brukes for forslag om matmoms</div>
-  </div>
-  <div class="card">
-    <label for="liter">Drivstoff i året</label>
-    <div class="field"><input id="liter" type="number" inputmode="numeric" min="0" step="100" value="800"><span>liter</span>
-      <select id="driv" aria-label="Type drivstoff" style="flex:0 0 auto;font-size:15px;margin-left:8px"><option value="bensin">bensin</option><option value="diesel">diesel</option></select></div>
-    <div class="small">Sett 0 hvis du har elbil eller ikke bil</div>
-  </div>
-</div>
 
-<div class="card summary" id="summary"></div>
+  <div class="stats" id="stats"></div>
 
-<h2>Partiene</h2>
-<p class="sub">Grønt betyr mer i lomma enn med regjeringens forslag, rødt betyr mindre. Trykk på «Dette vil partiet også» for å se resten av forslaget, også det som koster deg eller andre noe.</p>
-<div class="note">Budsjettet vedtas i desember. Ap, SV, Sp og Rødt har blitt enige om et budsjettforlik, og det er det som mest sannsynlig blir vedtatt.</div>
-<div id="list"></div>
+  <h2>Partiene</h2>
+  <p class="sub">Sammenlignet med regjeringens forslag. Trykk på «Mer» for å se hva partiet ellers vil, også det som koster noe.</p>
+  <div class="note"><span>🤝</span><span>Ap, SV, Sp og Rødt har blitt enige om et budsjettforlik. Det er det som mest sannsynlig blir vedtatt i desember.</span></div>
+  <div id="list"></div>
 
-<footer>
-  <b>Slik er det regnet</b>
-  <ul>
-    <li>Kun lønnsinntekt for én person: 22 % skatt på alminnelig inntekt, trygdeavgift, trinnskatt, personfradrag og minstefradrag. Ikke formue, renter, fagforening eller andre fradrag.</li>
-    <li>Regjeringens forslag for 2027: personfradrag 120 180 kr, minstefradrag 46 % (maks 99 550 kr), trygdeavgift 7,4 %, trinnskatt fra 235 150 / 331 050 / 754 050 / 1 019 300 / 1 525 900 kr med satsene 1,7 / 4,0 / 13,7 / 16,8 / 17,8 %.</li>
-    <li>Partienes forslag er hentet fra deres alternative budsjetter og omtale i media (november 2026). Der et parti ikke har oppgitt et tall, regner vi med regjeringens tall. Partier uten nok konkrete tall vises uten kronebeløp.</li>
-    <li>Matmoms og drivstoff gjelder husstanden. Forslag som starter midt i året er regnet bare for de månedene de gjelder.</li>
-    <li>Tallene er anslag og kan inneholde feil. Sjekk partienes egne dokumenter for detaljer.</li>
-    <li>Kilder: <a href="https://www.regjeringen.no/no/statsbudsjett/2027/statsbudsjettet-2027-skatter-og-avgifter/id3173278/">Regjeringen</a> · <a href="https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-002s/?m=2">Finanskomiteens innstilling</a> · <a href="https://hoyre.no/hoyres-alternative-budsjett-2027/">Høyre</a> · <a href="https://www.frp.no/files/Statsbudsjett/alternativt-statsbudsjett-2027-web.pdf">FrP</a> · <a href="https://www.sv.no/wp-content/uploads/2026/11/alt-statsbudsjett-2027-interaktiv.pdf">SV</a> · <a href="https://www.senterpartiet.no/aktuelt/sp-varsler-hard-kamp-mot-sentralisering">Sp</a> · <a href="https://roedt.no/budsjett2027">Rødt</a> · <a href="https://mdg.no/politikk/aktuelt/nyhet/altbud27-nyhet">MDG</a> · <a href="https://krf.no/">KrF</a> · <a href="https://www.venstre.no/tema/statsbudsjett/venstres-alternative-statsbudsjett-for-2027/">Venstre</a> · <a href="https://www.arbeiderpartiet.no/aktuelt/enighet-om-budsjett/">Budsjettforliket</a></li>
-  </ul>
-</footer>
-</div>
+  <h2 style="font-size:20px;margin-top:36px">Uten nok tall til å regne</h2>
+  <p class="sub">Disse partiene har ikke oppgitt konkrete skattesatser vi kan regne på. Her er hovedforslagene deres.</p>
+  <div class="grid2" id="uten"></div>
+
+  <footer>
+    <b>Slik er det regnet</b>
+    <ul>
+      <li>Kun lønnsinntekt for én person: 22 % skatt på alminnelig inntekt, trygdeavgift, trinnskatt, personfradrag og minstefradrag. Ikke formue, renter, fagforening eller andre fradrag.</li>
+      <li>Regjeringens forslag for 2027: personfradrag 120 180 kr, minstefradrag 46 % (maks 99 550 kr), trygdeavgift 7,4 %, trinnskatt fra 235 150 / 331 050 / 754 050 / 1 019 300 / 1 525 900 kr med satsene 1,7 / 4,0 / 13,7 / 16,8 / 17,8 %.</li>
+      <li>Partienes forslag er hentet fra deres alternative budsjetter og omtale i media (november 2026). Der et parti ikke har oppgitt et tall, regner vi med regjeringens tall.</li>
+      <li>Matmoms og drivstoff gjelder husstanden. Forslag som starter midt i året er regnet bare for de månedene de gjelder.</li>
+      <li>Tallene er anslag og kan inneholde feil. Sjekk partienes egne dokumenter for detaljer.</li>
+      <li>Kilder: <a href="https://www.regjeringen.no/no/statsbudsjett/2027/statsbudsjettet-2027-skatter-og-avgifter/id3173278/">Regjeringen</a> · <a href="https://www.stortinget.no/no/Saker-og-publikasjoner/Publikasjoner/Innstillinger/Stortinget/2026-2027/inns-202627-002s/?m=2">Finanskomiteens innstilling</a> · <a href="https://hoyre.no/hoyres-alternative-budsjett-2027/">Høyre</a> · <a href="https://www.frp.no/files/Statsbudsjett/alternativt-statsbudsjett-2027-web.pdf">FrP</a> · <a href="https://www.sv.no/wp-content/uploads/2026/11/alt-statsbudsjett-2027-interaktiv.pdf">SV</a> · <a href="https://www.senterpartiet.no/aktuelt/sp-varsler-hard-kamp-mot-sentralisering">Sp</a> · <a href="https://roedt.no/budsjett2027">Rødt</a> · <a href="https://mdg.no/politikk/aktuelt/nyhet/altbud27-nyhet">MDG</a> · <a href="https://krf.no/">KrF</a> · <a href="https://www.venstre.no/tema/statsbudsjett/venstres-alternative-statsbudsjett-for-2027/">Venstre</a> · <a href="https://www.arbeiderpartiet.no/aktuelt/enighet-om-budsjett/">Budsjettforliket</a></li>
+    </ul>
+  </footer>
+</main>
 
 <script>
 // ── Skatteregler ──────────────────────────────────────────────
@@ -147,54 +192,96 @@ const PARTIER = [
     ogsa:['Skattelette til barnefamilier, blant annet et skattefradrag per barn','Høyere barnetrygd','Mer til bistand, skole og eldreomsorg']},
 ];
 
-// ── Utregning ─────────────────────────────────────────────────
+// ── Visning ───────────────────────────────────────────────────
+const KORT = {forlik:'🤝', ap:'Ap', h:'H', frp:'FrP', sv:'SV', v:'V', sp:'Sp', r:'R', mdg:'MDG', krf:'KrF'};
 const $ = id => document.getElementById(id);
-const kr = n => Math.round(n).toLocaleString('nb-NO') + ' kr';
-const pm = n => (n > 0.5 ? '+' : n < -0.5 ? '−' : '±') + Math.abs(Math.round(n)).toLocaleString('nb-NO') + ' kr';
-const num = id => Math.max(0, Number($(id).value) || 0);
+const fmt = n => Math.round(n).toLocaleString('nb-NO');
+const kr = n => fmt(n) + ' kr';
+const pm = n => (n > 0.5 ? '+' : n < -0.5 ? '−' : '±') + fmt(Math.abs(n)) + ' kr';
+const tall = el => Math.max(0, Number(String(el.value).replace(/\D/g, '')) || 0);
+const PIL = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+const apne = new Set();
+
+function formater(el){
+  const pos = el.value.length - el.selectionStart;
+  const v = tall(el);
+  el.value = String(el.value).replace(/\D/g, '') === '' ? '' : v.toLocaleString('nb-NO');
+  const p = Math.max(0, el.value.length - pos);
+  if (document.activeElement === el) el.setSelectionRange(p, p);
+}
+
+function mer(p){
+  const open = apne.has(p.id);
+  return {
+    knapp:`<button class="more" data-id="${p.id}" aria-expanded="${open}">Mer ${PIL}</button>`,
+    liste:`<ul class="list${open ? ' open' : ''}">${p.ogsa.map(x => `<li>${x}</li>`).join('')}</ul>`,
+  };
+}
 
 function beregn(){
-  const S = num('lonn'), mat = num('mat'), liter = num('liter'), driv = $('driv').value;
-  const base = skatt(S, R2027), iFjor = skatt(S, R2026);
+  const S = tall($('lonn')), mat = tall($('mat')), liter = tall($('liter')), driv = $('driv').value;
+  $('maal').textContent = $('lonn').value || '0';
+  $('lonn').style.width = ($('maal').offsetWidth + 4) + 'px';
+  const r = $('lonnR');
+  r.value = Math.min(S, 2000000);
+  r.style.setProperty('--p', (r.value / 2000000 * 100) + '%');
 
-  $('summary').innerHTML = `
-    <div><div class="small">Skatt med regjeringens forslag</div><b>${kr(base)}</b></div>
-    <div><div class="small">Igjen etter skatt</div><b>${kr(S - base)}</b></div>
-    <div><div class="small">Endring fra 2026</div><b class="${iFjor - base > 0 ? 'pos' : 'neg'}">${pm(iFjor - base)}</b></div>`;
+  const base = skatt(S, R2027), iFjor = skatt(S, R2026), endring = iFjor - base;
+  $('stats').innerHTML = `
+    <div class="stat"><small>Skatt i 2027 (regjeringen)</small><b class="num">${kr(base)}</b></div>
+    <div class="stat"><small>Igjen etter skatt</small><b class="num">${kr(S - base)}</b></div>
+    <div class="stat"><small>Endring fra 2026</small><b class="num" style="color:var(--${endring >= 0 ? 'pos' : 'neg'})">${pm(endring)}</b></div>`;
 
-  const res = PARTIER.map(p => {
-    if (!p.regler) return {p, total:null};
+  const res = PARTIER.filter(p => p.regler).map(p => {
     const skattDiff = base - skatt(S, p.regler);
     const matDiff = p.matmoms ? mat * (1 - (1 + p.matmoms.sats) / 1.15) * p.matmoms.mnd / 12 : 0;
     const drivDiff = p.drivstoff ? liter * p.drivstoff[driv] : 0;
     return {p, skattDiff, matDiff, drivDiff, total: skattDiff + matDiff + drivDiff, netto: S - skatt(S, p.regler)};
-  });
-  const maks = Math.max(1, ...res.filter(r => r.total !== null).map(r => Math.abs(r.total)));
-  res.sort((a, b) => (b.total ?? -1e12) - (a.total ?? -1e12) || 0);
+  }).sort((a, b) => b.total - a.total);
+  const maks = Math.max(1, ...res.map(x => Math.abs(x.total)));
 
-  $('list').innerHTML = res.map(r => {
-    const p = r.p, ogsa = `<details><summary>Dette vil partiet også</summary><ul>${p.ogsa.map(x => `<li>${x}</li>`).join('')}</ul></details>`;
-    if (r.total === null) return `
-      <div class="card party" style="--c:${p.c}"><div class="stripe"></div><div class="in">
-        <div class="top"><div class="name">${p.navn}${p.sub ? `<small>${p.sub}</small>` : ''}</div><div class="diff zero" style="font-size:16px">Ikke nok tall</div></div>
-        <div class="na">Partiet har ikke oppgitt konkrete skattesatser vi kan regne på.</div>${ogsa}</div></div>`;
-    const t = r.total, w = Math.abs(t) / maks * 50;
+  $('list').innerHTML = res.map((x, i) => {
+    const p = x.p, t = p.id === 'ap' ? 0 : x.total, w = Math.abs(t) / maks * 50, m = mer(p);
     const kl = t > 0.5 ? 'pos' : t < -0.5 ? 'neg' : 'zero';
+    const best = i === 0 && t > 0.5;
     const fill = t >= 0 ? `left:50%;width:${w}%;background:var(--pos)` : `left:${50 - w}%;width:${w}%;background:var(--neg)`;
-    const deler = [`Inntektsskatt <b>${pm(r.skattDiff)}</b>`];
-    if (r.matDiff) deler.push(`Matmoms <b>${pm(r.matDiff)}</b>`);
-    if (r.drivDiff) deler.push(`Drivstoff <b>${pm(r.drivDiff)}</b>`);
-    deler.push(`Lønn etter skatt <b>${kr(r.netto)}</b>`);
+    const chips = [`<span class="chip">Inntektsskatt <b>${pm(x.skattDiff)}</b></span>`];
+    if (x.matDiff) chips.push(`<span class="chip">Matmoms <b>${pm(x.matDiff)}</b></span>`);
+    if (x.drivDiff) chips.push(`<span class="chip">Drivstoff <b>${pm(x.drivDiff)}</b></span>`);
+    chips.push(`<span class="chip">Etter skatt <b>${kr(x.netto)}</b></span>`);
     return `
-      <div class="card party" style="--c:${p.c}"><div class="stripe"></div><div class="in">
-        <div class="top"><div class="name">${p.navn}${p.sub ? `<small>${p.sub}</small>` : ''}</div>
-          <div class="diff ${kl}">${p.id === 'ap' ? '±0 kr' : pm(t)}<small>i året</small></div></div>
+      <div class="party${best ? ' best' : ''}" style="--c:${p.c};animation-delay:${i * 30}ms">
+        <div class="head">
+          <div class="rank">${i + 1}</div>
+          <div class="badge">${KORT[p.id]}</div>
+          <div class="nm"><b>${p.navn}${best ? '<span class="tag">Mest i lomma</span>' : ''}</b>${p.sub ? `<small>${p.sub}</small>` : ''}</div>
+          <div class="diff ${kl}"><b class="num">${p.id === 'ap' ? '±0 kr' : pm(t)}</b><small>i året</small></div>
+        </div>
         <div class="track"><div class="mid"></div><div class="fill" style="${fill}"></div></div>
-        <div class="rows">${deler.map(d => `<span>${d}</span>`).join('')}</div>${ogsa}</div></div>`;
+        <div class="chips num">${chips.join('')}${m.knapp}</div>${m.liste}
+      </div>`;
+  }).join('');
+
+  $('uten').innerHTML = PARTIER.filter(p => !p.regler).map(p => {
+    const m = mer(p);
+    return `<div class="party" style="--c:${p.c}">
+      <div class="head"><div class="badge sm">${KORT[p.id]}</div><div class="nm"><b>${p.navn}</b><small>${p.ogsa[0]}</small></div></div>
+      <div class="chips">${m.knapp}</div>${m.liste}</div>`;
   }).join('');
 }
-['lonn','mat','liter','driv'].forEach(id => $(id).addEventListener('input', beregn));
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('.more'); if (!b) return;
+  const id = b.dataset.id, open = !apne.has(id);
+  open ? apne.add(id) : apne.delete(id);
+  b.setAttribute('aria-expanded', open);
+  b.parentElement.nextElementSibling.classList.toggle('open', open);
+});
+['lonn','mat','liter'].forEach(id => $(id).addEventListener('input', e => { formater(e.target); beregn(); }));
+$('driv').addEventListener('change', beregn);
+$('lonnR').addEventListener('input', e => { $('lonn').value = Number(e.target.value).toLocaleString('nb-NO'); beregn(); });
 beregn();
+setTimeout(() => document.body.classList.remove("anim"), 900);
 </script>
 </body>
 </html>
