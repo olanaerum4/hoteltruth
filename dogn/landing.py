@@ -71,7 +71,7 @@ def simple_path(d, tol=14, min_area=9000, q=4):
 CSS = '''<style>
 :root{color-scheme:light dark;--bg:light-dark(#e4f1fd,#0a1828);--sea:light-dark(#cfe6fb,#0c1d31);--card:light-dark(#fff,#13263f);--ink:light-dark(#0d2643,#eaf2fb);--muted:light-dark(#4d6683,#9fb5cd);--edge:light-dark(#cfe0f1,#24405f);--gold:light-dark(#ffd23f,#f2c437);--gold-hot:light-dark(#ffab00,#ffd866);--gold-soft:light-dark(#fff4c7,#3a3418);--silk:light-dark(#bdd9f3,#2e4a6d);--blue:light-dark(#1d62b5,#79b2f2);--deep:light-dark(#0d2643,#071322)}
 *{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Archivo,system-ui,sans-serif;overflow-x:hidden}
-a{color:var(--blue)}.wrap{max-width:1140px;margin:0 auto;padding:0 max(5vw,16px)}.cond{font-stretch:72%;font-weight:800}
+a{color:var(--blue)}.wrap{max-width:1140px;margin:0 auto;padding-inline:max(5vw,16px)}.cond{font-stretch:72%;font-weight:800}
 .top{display:flex;justify-content:space-between;align-items:center;padding-block:18px}.logo{display:flex;align-items:center;gap:8px;font-size:34px;font-stretch:80%;font-weight:900;color:var(--ink);text-decoration:none}
 .nav{display:flex;align-items:center;gap:18px}.nav a:not(.btn){font-weight:650;color:var(--ink);text-decoration:none;font-size:15px}.nav a:not(.btn):hover{color:var(--blue)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 22px;border-radius:14px;font-weight:700;text-decoration:none;border:1.5px solid var(--edge);background:var(--card);color:var(--ink);font-size:17px;transition:transform .12s,box-shadow .2s}
@@ -161,7 +161,7 @@ def build_landing(*, K, KM, FK, by_f, FYLKER, fpath, SITE, HEAD, SUN, nb):
     faq = [
         ("Hvor mange kommuner er det i Norge?", f"Norge har 357 kommuner og 15 fylker etter regionreformen i 2024. I døgn kan du prøve å skrive inn alle sammen, eller ta ett fylke om gangen."),
         ("Er døgn gratis?", "Ja. døgn er gratis å spille, og du trenger ikke lage konto."),
-        ("Trenger jeg en konto?", "Nei. Du kan spille med en gang. Vil du ha fremgangen din på flere enheter, kan du lagre den med e-post."),
+        ("Trenger jeg en konto?", "Nei. Du kan spille med en gang uten konto. Lager du en gratis profil, kommer du med navnet ditt på topplistene, og fremgangen følger deg på mobil og PC."),
         ("Hva er døgnets utfordring?", "Hver dag får alle det samme fylket. Skriv inn så mange kommuner du kan, og se hvor du havner på dagens toppliste. Utfordringen byttes ved midnatt."),
         ("Hvordan lærer jeg meg alle kommunene?", "Start med ett fylke om gangen. døgn husker hvilke kommuner du glemmer, og «Øv smart» gir deg akkurat de du trenger å repetere."),
         ("Hvor kommer kartet og faktaene fra?", f"Kartet er fra Kartverket. Folketall og areal er fra SSB per 1. januar {year}, og øvrige fakta fra Wikidata og Wikipedia."),
@@ -189,7 +189,7 @@ def build_landing(*, K, KM, FK, by_f, FYLKER, fpath, SITE, HEAD, SUN, nb):
     modes_html = ''.join(f'<a class="mode" href="/spill{h}"><span class="n cond">{n}</span><b>{e(t)}</b><small>{e(s)}</small></a>' for h, n, t, s in modes)
     feats = [
         ('brain', 'Øv smart', 'døgn husker hvilke kommuner du glemmer, og gir deg dem igjen til de sitter.'),
-        ('top', 'Daglig toppliste', '«Du slo 72 % av dagens spillere.» Bare et kallenavn, ingen konto.'),
+        ('top', 'Topplister og poeng', 'Sjeldne kommuner gir mest poeng. Klatre på dagens, ukens og fylkets topplister.'),
         ('badge', 'Merker og ranger', 'Fra «Turist» til «Hele Norge». Hold døgnstreaken i live.'),
         ('share', 'Del resultatet', 'Ferdig 9:16-bilde til TikTok, Instagram og Snap.'),
         ('map', 'Fakta om alle kommunene', 'Kart, folketall og funfacts om hver kommune og hvert fylke.'),
@@ -264,5 +264,5 @@ setInterval(()=>{{i=(i+1)%names.length;n=n>=356?47:n+1;let s=names[i],k=0;w.text
 }})();
 </script>'''
     og = (f'<link rel="canonical" href="{SITE}/"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}">'
-          f'<meta property="og:type" content="website"><meta property="og:url" content="{SITE}/"><meta property="og:locale" content="nb_NO"><meta name="theme-color" content="#e4f1fd">')
+          f'<meta property="og:type" content="website"><meta property="og:url" content="{SITE}/"><meta property="og:locale" content="nb_NO"><meta property="og:image" content="{SITE}/og.png"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#e4f1fd">')
     return f'{HEAD}<title>{e(title)}</title><meta name="description" content="{e(desc)}">{og}{lds}{CSS}</head><body>{body}</body></html>'

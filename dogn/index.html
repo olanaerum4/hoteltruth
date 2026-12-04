@@ -130,7 +130,7 @@ h3{font-size:24px;line-height:1.1;margin:28px 0 12px}
 .uname{position:relative}.uname input{padding-left:30px!important}.uname::before{content:"@";position:absolute;left:14px;bottom:13px;color:var(--muted);font-weight:700}
 .hintl{font-weight:500;font-size:13px;color:var(--muted)}.hintl.ok{color:var(--good,#2f9e5b)}.hintl.bad{color:var(--bad)}
 .colors{display:flex;flex-wrap:wrap;gap:8px}.colors button{width:38px;height:38px;border-radius:50%;border:3px solid transparent;padding:0;cursor:pointer}.colors button[aria-pressed=true]{border-color:var(--ink)}
-.toggle{display:flex!important;grid-template-columns:none!important;align-items:center;gap:10px;font-weight:600!important}.toggle input{width:22px;height:22px;accent-color:var(--blue)}
+.toggle{display:grid!important;grid-template-columns:22px 1fr!important;align-items:center;column-gap:10px;row-gap:2px;font-weight:600!important}.toggle .hintl{grid-column:2}.toggle input{width:22px;height:22px;margin:0;accent-color:var(--blue)}
 .phero{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin:8px 0 18px}.phero h1{font-size:clamp(36px,6vw,58px);line-height:1;margin:0}.phero .meta{display:flex;flex-wrap:wrap;gap:6px 12px;color:var(--muted);font-weight:600;margin-top:6px}
 .pill2{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;border-radius:99px;padding:3px 10px;background:var(--gold-soft);color:var(--ink)}.pill2.priv{background:var(--bg);border:1.5px solid var(--edge)}
 .pstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 16px}.pstats div{background:var(--card);border:1.5px solid var(--edge);border-radius:16px;padding:12px 14px}.pstats b{display:block;font-size:30px;line-height:1.1}.pstats small{color:var(--muted);font-size:14px}
@@ -765,8 +765,10 @@ async function profilePage(own,username){
   await Cloud.init();
   if(own){if(!Cloud.on){location.hash="";return}if(!Cloud.profile){location.hash="";setTimeout(()=>profileForm(null),50);return}
     Cloud.profile.stats=profStats();profileView(Cloud.profile,true);return}
-  const {data}=await Cloud.sb.from("profiles").select("username,name,fylke,farge,public,stats,created_at,user_id").eq("username",username).maybeSingle();
+  let data=null,fail=!Cloud.sb;
+  if(!fail)try{const r=await Cloud.sb.from("profiles").select("username,name,fylke,farge,public,stats,created_at,user_id").eq("username",username).maybeSingle();if(r.error)throw r.error;data=r.data}catch(e){fail=true}
   if(location.hash!=="#u-"+username)return;
+  if(fail){$("kpage").innerHTML=`<header class="top"><a class="logo cond" href="#">døgn</a><a class="btn sm" href="#">Til forsiden</a></header><div class="prose"><h1 class="cond">Kunne ikke hente profilen</h1><p>Sjekk nettet, eller prøv igjen om litt.</p><p><a class="btn gold" href="#">Spill døgn</a></p></div>`;return}
   if(!data){$("kpage").innerHTML=`<header class="top"><a class="logo cond" href="#">døgn</a><a class="btn sm" href="#">Til forsiden</a></header><div class="prose"><h1 class="cond">Fant ikke @${esc(username)}</h1><p>Profilen finnes ikke, eller den er privat.</p><p><a class="btn gold" href="#">Spill døgn</a></p></div>`;return}
   profileView(data,Cloud.user&&data.user_id===Cloud.user.id)}
 

@@ -201,3 +201,15 @@ create index if not exists daily_scores_dato_p on public.daily_scores (dato, p d
 -- submit_daily(p_dato, p_nick, p_n, p_total, p_t, p_p) keeps the best result by points, then time,
 -- and rejects points outside n..5n. The 5-argument version stays for cached pages (1 point each).
 -- toplists() ranks the week by summed points. See the "dogn_points" migration in Supabase for the full bodies.
+
+-- ---------- Hardening (advisor fixes) ----------
+alter function public.profiles_newsletter_stamp() set search_path = public;
+revoke execute on function public.profiles_sync_nick() from public, anon, authenticated;
+revoke execute on function public.profiles_newsletter_stamp() from public, anon, authenticated;
+-- (select auth.uid()) is evaluated once per query instead of once per row
+alter policy "lag egen profil" on public.profiles with check ((select auth.uid()) = user_id);
+alter policy "offentlige profiler og egen" on public.profiles using (public or (select auth.uid()) = user_id);
+alter policy "oppdater egen profil" on public.profiles using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+alter policy "lag egen fremgang" on public.progress with check ((select auth.uid()) = user_id);
+alter policy "les egen fremgang" on public.progress using ((select auth.uid()) = user_id);
+alter policy "oppdater egen fremgang" on public.progress using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
