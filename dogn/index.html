@@ -673,17 +673,19 @@ const Party={ch:null,code:null,me:null,players:[],hostId:null,cfg:{key:"fylke-ra
     setTimeout(()=>$("pnn")&&$("pnn").focus(),50);
     $("pnf").onsubmit=e=>{e.preventDefault();const v=$("pnn").value.trim().replace(/[<>]/g,"").slice(0,20);if(!v)return;S.nick=v;save();this.join()}},
   join(){
-    const P=Cloud.profile;this.me={id:Cloud.user.id,name:this.myName().slice(0,20),farge:P?P.farge:"gra",joined:Date.now()};
+    const P=Cloud.profile;let mine=false;try{mine=sessionStorage.getItem("dogn.host."+this.code)==="1"}catch(e){}
+    this.me={id:Cloud.user.id,name:this.myName().slice(0,20),farge:P?P.farge:"gra",joined:Date.now(),creator:mine};
     this.ch=Cloud.sb.channel("party:"+this.code,{config:{presence:{key:this.me.id},broadcast:{self:true}}});
-    this.ch.on("presence",{event:"sync"},()=>{const st=this.ch.presenceState();this.players=Object.values(st).map(a=>a[0]).filter(Boolean).sort((a,b)=>a.joined-b.joined);
-        const was=this.host;this.hostId=this.players.length?this.players[0].id:null;if(this.host&&!was)this.send("cfg",this.cfg);this.render();this.renderLive();this.renderBoard()})
-      .on("broadcast",{event:"cfg"},({payload})=>{this.cfg=payload;this.render()})
-      .on("broadcast",{event:"hello"},()=>{if(this.host)this.send("cfg",this.cfg)})
+    this.ch.on("presence",{event:"sync"},()=>{const st=this.ch.presenceState();this.players=Object.values(st).map(a=>a[0]).filter(Boolean).sort((a,b)=>(b.creator?1:0)-(a.creator?1:0)||a.joined-b.joined||(a.id<b.id?-1:1));
+        const was=this.host;this.hostId=this.players.length?this.players[0].id:null;if(this.host&&!was)this.sendCfg();this.render();this.renderLive();this.renderBoard()})
+      .on("broadcast",{event:"cfg"},({payload})=>{this.cfg=payload;const c=payload.cur;if(c&&payload.running&&c.round>this.round&&c.left>15000&&(!c.ids||c.ids.includes(this.me.id))&&!(G&&G.party))this.begin({...c,lim:c.left/60000});else this.render()})
+      .on("broadcast",{event:"hello"},()=>{if(this.host)this.sendCfg()})
       .on("broadcast",{event:"start"},({payload})=>this.begin(payload))
       .on("broadcast",{event:"prog"},({payload})=>{if(payload.round!==this.round)return;this.prog[payload.id]=payload;this.renderLive();this.renderBoard()})
       .subscribe(async st=>{if(st==="SUBSCRIBED"){await this.ch.track(this.me);this.send("hello",{})}else if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"){$("kpage").dataset.k==="party"&&($("kpage").innerHTML=this.head()+`<div class="prose"><h1 class="cond">Fikk ikke kontakt med rommet</h1><p>Sjekk nettet og last siden på nytt.</p></div>`)}});
-    this.lobby()},
+    if(!(G&&G.party))this.lobby()},
   send(event,payload){if(this.ch)this.ch.send({type:"broadcast",event,payload})},
+  sendCfg(){const c=this.cfg.running&&this.cur?{...this.cur,left:this.cur.lim*60000-(Date.now()-this.cur.at)}:null;this.send("cfg",{...this.cfg,cur:c})},
   close(){clearTimeout(this.timer);if(this.ch){try{this.ch.untrack();Cloud.sb.removeChannel(this.ch)}catch(e){}}this.ch=null;this.code=null;this.players=[];this.prog={};$("plive").hidden=true;const c=$("pcount");if(c)c.remove()},
   lobby(){if(!this.code)return;clearInterval(tick);G=null;show("kpage");$("kpage").dataset.k="party";scrollTo(0,0);if(this.host&&this.cfg.running){this.cfg={...this.cfg,running:false};this.send("cfg",this.cfg)}this.render()},
   render(){if($("kpage").dataset.k!=="party"||!this.me||$("kpage").hidden)return;
@@ -702,8 +704,8 @@ const Party={ch:null,code:null,me:null,players:[],hostId:null,cfg:{key:"fylke-ra
       $("plim").onchange=()=>{this.cfg={...this.cfg,lim:+$("plim").value};this.send("cfg",this.cfg)};
       $("pstart").onclick=()=>this.startRound()}},
   startRound(){if(!this.host)return;let key=this.cfg.key;if(key==="fylke-random"){const f=FY.filter(f=>f.id!=="03");key="fylke-"+f[Math.floor(Math.random()*f.length)].id}
-    const round=this.cfg.round+1;this.cfg={...this.cfg,running:true,round};this.send("cfg",this.cfg);this.send("start",{key,lim:this.cfg.lim,round,ids:this.players.map(p=>p.id)})},
-  begin(p){if(!this.code||(p.ids&&!p.ids.includes(this.me.id)))return;this.round=p.round;this.prog={};this.cur=p;clearTimeout(this.timer);
+    const round=this.cfg.round+1;this.cfg={...this.cfg,running:true,round};const st={key,lim:this.cfg.lim,round,ids:this.players.map(p=>p.id),at:Date.now()+3000};this.cur=st;this.send("cfg",this.cfg);this.send("start",st)},
+  begin(p){if(!this.code||(p.ids&&!p.ids.includes(this.me.id))||p.round<=this.round&&G&&G.party)return;this.round=p.round;this.prog={};this.cur=p;clearTimeout(this.timer);
     let n=3;const el=document.createElement("div");el.className="pcount";el.id="pcount";document.body.appendChild(el);
     const tickc=()=>{if(!this.code){el.remove();return}if(n>0){el.innerHTML=`<div><b>${n}</b><small>${esc((PKEYS().find(k=>k[0]===p.key)||[,"Klar?"])[1])}</small></div>`;n--;this.timer=setTimeout(tickc,1000)}
       else{el.remove();PLIM=p.lim;this.starting=true;start(p.key);PLIM=null;this.progress(false)}};tickc()},
@@ -714,6 +716,7 @@ const Party={ch:null,code:null,me:null,players:[],hostId:null,cfg:{key:"fylke-ra
   renderBoard(){const el=$("pboard");if(!el)return;const rows=this.rows(),all=rows.length&&rows.every(r=>r.done),w=rows[0];
     el.innerHTML=`<div class="kicker">Runde ${this.round} · ${all?"ferdig":"venter på de andre …"}</div>${all&&w?`<div class="win">${w.id===this.me.id?"Du vant! 🏆":`${esc(w.name)} vant! 🏆`}</div>`:""}
       ${rows.map((r,i)=>`<div class="r${r.id===this.me.id?" me":""}"><span>${i+1}.</span><span>${esc(r.name)}${r.done?"":" <small>spiller …</small>"}</span><em>${r.score} p</em></div>`).join("")}`}};
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||!Party.code||!Party.ch)return;const st=Party.ch.state;if(st==="closed"||st==="errored"){const c=Party.code,pl=Party.cur,r=Party.round;try{Cloud.sb.removeChannel(Party.ch)}catch(e){}Party.ch=null;Party.code=c;Party.join();Party.cur=pl;Party.round=r}else if(Party.ch.state==="joined"){Party.ch.track(Party.me)}});
 document.addEventListener("submit",e=>{if(e.target.id==="pjoinf"){e.preventDefault();const c=$("pjoinc").value.trim().toUpperCase();if(/^[A-Z0-9]{5}$/.test(c))location.hash="party-"+c;else{$("pjoinc").focus()}}});
 
 let TL=null,TLt=0;
@@ -1037,7 +1040,7 @@ const noun=()=>G.type==="fylke"?"fylker":G.type==="punkt"?CATS[G.cat].noun:"komm
 const ft=f=>({id:f.id,label:f.name,names:f.names,sub:"",shapes:f.kids,c:f.c,b:f.b});
 let PLIM=null;
 function makeTargets(key){
-  const mins=PLIM!=null?PLIM:S.prefs.time,lim=mins*60000,ts=mins?` · ${mins} min`:"";
+  const mins=PLIM!=null?PLIM:S.prefs.time,lim=Math.round(mins*60000),ts=mins?` · ${Math.ceil(mins)} min`:"";
   if(key==="fylker")return{type:"fylke",title:"Fylkene"+ts,ph:"Skriv et fylke …",targets:FY.map(ft),view:union(K.map(k=>k.b)),limit:lim};
   if(key==="kommuner")return{type:"kommune",title:"Alle kommunene"+ts,ph:"Skriv en kommune …",targets:K.map(kt),view:union(K.map(k=>k.b)),side:true,limit:lim};
   if(key==="dagens"||key.startsWith("fylke-")){const fid=key==="dagens"?dailyFylke():key.slice(6),f=FM[fid];if(!f)return null;const d=key==="dagens";
@@ -1241,7 +1244,7 @@ async function shareImage(){
 /* ---------- routing ---------- */
 function home(){clearInterval(tick);G=null;show("home");renderHome();sndIcons();document.title="døgn";scrollTo(0,0)}
 function route(){const h=decodeURIComponent(location.hash.slice(1));
-  if(h==="party"){clearInterval(tick);G=null;location.replace("#party-"+Party.newCode());return}
+  if(h==="party"){clearInterval(tick);G=null;const c=Party.newCode();try{sessionStorage.setItem("dogn.host."+c,"1")}catch(e){}location.replace("#party-"+c);return}
   if(/^party-[A-Z0-9]{5}$/i.test(h)){clearInterval(tick);G=null;Party.open(h.slice(6).toUpperCase());return}
   if(Party.code)Party.close();
   if(h.startsWith("f-")&&FSLUG[h.slice(2)]&&h!=="f-oslo"){clearInterval(tick);G=null;show("kpage");fylkePage(FSLUG[h.slice(2)]);scrollTo(0,0);return}
