@@ -51,7 +51,8 @@ def sq_view(b, pad=.05):
 HEAD = '''<!doctype html><html lang="nb"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">'''
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">'''
 
 PAGE_CSS = '''<style>
 :root{color-scheme:light dark;--bg:light-dark(#e4f1fd,#0a1828);--sea:light-dark(#cfe6fb,#0c1d31);--card:light-dark(#fff,#13263f);--ink:light-dark(#0d2643,#eaf2fb);--muted:light-dark(#4d6683,#9fb5cd);--edge:light-dark(#cfe0f1,#24405f);--gold:light-dark(#ffd23f,#f2c437);--gold-hot:light-dark(#ffab00,#ffd866);--gold-soft:light-dark(#fff4c7,#3a3418);--silk:light-dark(#bdd9f3,#2e4a6d);--fline:light-dark(#2d6cb6,#86b8ef);--blue:light-dark(#1d62b5,#79b2f2)}
@@ -124,6 +125,8 @@ def main():
     os.makedirs(DIST)
     shutil.copy(os.path.join(ROOT, 'kart.json'), DIST)
     shutil.copy(os.path.join(ROOT, 'steder.json'), DIST)
+    for f in ('favicon.ico', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'site.webmanifest'):
+        shutil.copy(os.path.join(ROOT, 'icons', f), DIST)
     if os.path.exists(os.path.join(ROOT, 'fakta.json')):
         shutil.copy(os.path.join(ROOT, 'fakta.json'), DIST)
     url, key = os.environ.get('SUPABASE_URL', ''), os.environ.get('SUPABASE_ANON_KEY', '')
