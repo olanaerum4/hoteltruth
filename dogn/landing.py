@@ -184,6 +184,7 @@ def build_landing(*, K, KM, FK, by_f, FYLKER, fpath, SITE, HEAD, SUN, nb):
         ('#fjell', '50', 'Fjellene', 'Fra Galdhøpiggen til Stetind'),
         ('#innsjoer', '50', 'Innsjøene', 'Fra Mjøsa og nedover'),
         ('#oyer', '50', 'Øyene', 'Fra Hinnøya og nedover'),
+        ('#party', '2+', 'Spill med venner', 'Lag et rom og konkurrer live'),
     ]
     modes_html = ''.join(f'<a class="mode" href="/spill{h}"><span class="n cond">{n}</span><b>{e(t)}</b><small>{e(s)}</small></a>' for h, n, t, s in modes)
     feats = [
@@ -249,8 +250,8 @@ def build_landing(*, K, KM, FK, by_f, FYLKER, fpath, SITE, HEAD, SUN, nb):
 <footer><div class="wrap"><span>døgn · Kart: Kartverket (CC BY 4.0) · Fakta: SSB, Wikidata, Wikipedia</span><span><a href="/kommuner">Alle kommuner</a> · <a href="/spill#personvern">Personvern</a></span></div></footer>
 <script>
 (()=>{{
-const R=["dagens","fylker","kommuner","personvern","ovelse","tettsteder","fjell","innsjoer","oyer","profil","topp"];
-const toGame=()=>{{const h=decodeURIComponent(location.hash.slice(1));if(h&&(R.includes(h)||/^(k|f|fylke|u|topp)-/.test(h))){{location.replace("/spill#"+encodeURIComponent(h));return true}}return false}};
+const R=["dagens","fylker","kommuner","personvern","ovelse","tettsteder","fjell","innsjoer","oyer","profil","topp","party"];
+const toGame=()=>{{const h=decodeURIComponent(location.hash.slice(1));if(h&&(R.includes(h)||/^(k|f|fylke|u|topp|party)-/.test(h))){{location.replace("/spill#"+encodeURIComponent(h));return true}}return false}};
 addEventListener("hashchange",toGame);if(toGame())return;
 const F={json.dumps(fyl, ensure_ascii=False)};
 const EPOCH=new Date(2026,11,1),dayNo=()=>Math.floor((new Date(new Date().toDateString())-EPOCH)/864e5)+1;
