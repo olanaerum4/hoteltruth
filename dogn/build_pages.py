@@ -48,6 +48,8 @@ def sq_view(b, pad=.05):
     return f"{b[0] - m - (s - w - 2 * m) / 2:.0f} {b[1] - m - (s - h - 2 * m) / 2:.0f} {s:.0f} {s:.0f}"
 
 
+OG_IMG = SITE + '/og.png'
+
 HEAD = '''<!doctype html><html lang="nb"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -125,7 +127,7 @@ def main():
     os.makedirs(DIST)
     shutil.copy(os.path.join(ROOT, 'kart.json'), DIST)
     shutil.copy(os.path.join(ROOT, 'steder.json'), DIST)
-    for f in ('favicon.ico', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'site.webmanifest'):
+    for f in ('favicon.ico', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'site.webmanifest', 'og.png'):
         shutil.copy(os.path.join(ROOT, 'icons', f), DIST)
     if os.path.exists(os.path.join(ROOT, 'fakta.json')):
         shutil.copy(os.path.join(ROOT, 'fakta.json'), DIST)
@@ -137,6 +139,11 @@ def main():
     else:
         shutil.copy(os.path.join(ROOT, 'config.js'), DIST)
     game = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
+    # Head tags meant for the standalone artifact; the page shell below supplies its own
+    for tag in ('<title>Døgn</title>\n', '<link rel="artifact-thumbnail" href="thumb.png">\n'):
+        assert tag in game, tag
+        game = game.replace(tag, '', 1)
+    game = re.sub(r'<meta name="description"[^>]*>\n', '', game, count=1)
     # The game lives at /spill, so its data files are loaded from the site root
     for a, b in (('fetch("kart.json")', 'fetch("/kart.json")'), ('fetch("fakta.json")', 'fetch("/fakta.json")'),
                  ('<script src="config.js">', '<script src="/config.js">'), ('fetch("steder.json")', 'fetch("/steder.json")')):
@@ -144,7 +151,8 @@ def main():
         game = game.replace(a, b)
     og = (f'<title>Spill døgn – kan du alle kommunene i Norge?</title><link rel="canonical" href="{SITE}/spill">'
           '<meta name="description" content="Skriv inn alle fylker og kommuner i Norge og se kartet fylles. Ny utfordring hvert døgn.">'
-          '<meta property="og:title" content="døgn – kan du alle kommunene i Norge?"><meta property="og:description" content="Skriv inn alle fylker og kommuner og se kartet fylles. Ny utfordring hvert døgn."><meta property="og:type" content="website">')
+          '<meta property="og:title" content="døgn – kan du alle kommunene i Norge?"><meta property="og:description" content="Skriv inn alle fylker og kommuner og se kartet fylles. Ny utfordring hvert døgn."><meta property="og:type" content="website">'
+          f'<meta property="og:url" content="{SITE}/spill"><meta property="og:locale" content="nb_NO"><meta property="og:image" content="{OG_IMG}"><meta name="twitter:card" content="summary_large_image">')
     os.makedirs(os.path.join(DIST, 'spill'))
     with open(os.path.join(DIST, 'spill', 'index.html'), 'w', encoding='utf-8') as f:
         f.write(HEAD + og + '<style>body{margin:0}</style></head><body>' + game + '</body></html>')
@@ -160,6 +168,7 @@ def main():
         return FK.get(k['nr'], {}).get('p', 0)
 
     def page_shell(title, desc, url, body, og_img=None, ld=None):
+        og_img = og_img or OG_IMG
         lds = ''.join('<script type="application/ld+json">' + json.dumps(x, ensure_ascii=False).replace('<', '\\u003c') + '</script>' for x in (ld or []))
         img = f'<meta property="og:image" content="{e(og_img)}"><meta name="twitter:card" content="summary_large_image">' if og_img else ''
         return f'''{HEAD}<title>{e(title)}</title><meta name="description" content="{e(desc)}">

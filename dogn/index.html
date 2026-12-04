@@ -130,7 +130,7 @@ h3{font-size:24px;line-height:1.1;margin:28px 0 12px}
 .uname{position:relative}.uname input{padding-left:30px!important}.uname::before{content:"@";position:absolute;left:14px;bottom:13px;color:var(--muted);font-weight:700}
 .hintl{font-weight:500;font-size:13px;color:var(--muted)}.hintl.ok{color:var(--good,#2f9e5b)}.hintl.bad{color:var(--bad)}
 .colors{display:flex;flex-wrap:wrap;gap:8px}.colors button{width:38px;height:38px;border-radius:50%;border:3px solid transparent;padding:0;cursor:pointer}.colors button[aria-pressed=true]{border-color:var(--ink)}
-.toggle{display:flex!important;grid-template-columns:none!important;align-items:center;gap:10px;font-weight:600!important}.toggle input{width:22px;height:22px;accent-color:var(--blue)}
+.toggle{display:grid!important;grid-template-columns:22px 1fr!important;align-items:center;column-gap:10px;row-gap:2px;font-weight:600!important}.toggle .hintl{grid-column:2}.toggle input{width:22px;height:22px;margin:0;accent-color:var(--blue)}
 .phero{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin:8px 0 18px}.phero h1{font-size:clamp(36px,6vw,58px);line-height:1;margin:0}.phero .meta{display:flex;flex-wrap:wrap;gap:6px 12px;color:var(--muted);font-weight:600;margin-top:6px}
 .pill2{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;border-radius:99px;padding:3px 10px;background:var(--gold-soft);color:var(--ink)}.pill2.priv{background:var(--bg);border:1.5px solid var(--edge)}
 .pstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 16px}.pstats div{background:var(--card);border:1.5px solid var(--edge);border-radius:16px;padding:12px 14px}.pstats b{display:block;font-size:30px;line-height:1.1}.pstats small{color:var(--muted);font-size:14px}
@@ -170,7 +170,7 @@ h3{font-size:24px;line-height:1.1;margin:28px 0 12px}
 .plive b{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}.plive .r{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;padding:2px 0}.plive .r span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}.plive .r.me span:nth-child(2){color:var(--blue)}.plive .r em{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}.plive .r.fin em::after{content:" ✓";color:var(--good,#2f9e5b)}
 .pboard{background:linear-gradient(120deg,#0d2643,#1d4f8f);color:#fff;border-radius:18px;padding:14px 16px;margin:0 0 14px}.pboard .kicker{color:#ffd23f}.pboard .r{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgb(255 255 255/.12)}.pboard .r:last-child{border:0}.pboard .r em{font-style:normal;font-weight:800}.pboard .r.me{color:#ffd23f}.pboard .win{font-size:22px;font-weight:800;margin:4px 0 8px}.pboard small{color:#c9dcf2}
 .tmini{margin-top:12px}.tmini .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.tmini h3{margin:0;font-size:24px}.tmini .row a{font-weight:700;font-size:14px}
-.tmini .rows{display:grid;gap:6px;margin-top:10px}.tmini .rr{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;font-weight:650}.tmini .rr .p{color:var(--muted);text-align:center;font-weight:800}.tmini .rr .who{display:flex;align-items:center;gap:8px;min-width:0;color:var(--ink);text-decoration:none}.tmini .rr .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tmini .rr .v{font-variant-numeric:tabular-nums;font-weight:800}.tmini .rr.me{background:var(--gold-soft);border-radius:10px;padding:2px 6px;margin:0 -6px}
+.tmini .rows{display:grid;gap:6px;margin-top:10px}.tmini .rr{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;font-weight:650}.tmini .rr .p{color:var(--muted);text-align:center;font-weight:800}.tmini .rr .who{display:flex;align-items:center;gap:8px;min-width:0;color:var(--ink);text-decoration:none}.botb{font-style:normal;font-size:.85em;flex:none}.tmini .rr .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tmini .rr .v{font-variant-numeric:tabular-nums;font-weight:800}.tmini .rr.me{background:var(--gold-soft);border-radius:10px;padding:2px 6px;margin:0 -6px}
 .tmini p{margin:8px 0 0;color:var(--muted);font-size:14px}
 .count span{color:var(--muted);font-size:.55em}
 .clock{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:650;font-size:15px;white-space:nowrap}
@@ -630,7 +630,7 @@ function profileView(p,own){
   $("kpage").innerHTML=`<header class="top"><a class="logo cond" href="#"><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="9" fill="var(--gold)"/><g stroke="var(--gold-hot)" stroke-width="2.4" stroke-linecap="round"><path d="M15 1.5v3M15 25.5v3M1.5 15h3M25.5 15h3M5.5 5.5l2 2M22.5 22.5l2 2M5.5 24.5l2-2M22.5 7.5l2-2"/></g></svg>døgn</a><a class="btn sm" href="#">Til forsiden</a></header>
   <div class="kgrid"><div class="kmain">
     ${own&&Cloud.anon?`<div class="pwarn"><b>Profilen er ikke sikret ennå</b>Koble til Google eller e-post, så mister du den ikke hvis nettleseren tømmes.<div style="margin-top:10px"><button class="btn gold sm" id="psecure">Sikre profilen</button></div></div>`:""}
-    <div class="phero">${avatar(p,"xl")}<div><h1 class="cond">${esc(p.name)}</h1><div class="meta"><span>@${esc(p.username)}</span>${fy?`<span>${esc(fy.name)}</span>`:""}<span>Medlem siden ${since.toLocaleDateString("nb-NO",{month:"long",year:"numeric"})}</span>${own?`<span class="pill2${p.public?"":" priv"}">${p.public?"Offentlig":"Privat"}</span>`:""}</div></div></div>
+    <div class="phero">${avatar(p,"xl")}<div><h1 class="cond">${esc(p.name)}${p.bot?" 🤖":""}</h1><div class="meta"><span>@${esc(p.username)}</span>${p.bot?`<span>Robotspiller</span>`:""}${fy?`<span>${esc(fy.name)}</span>`:""}<span>Medlem siden ${since.toLocaleDateString("nb-NO",{month:"long",year:"numeric"})}</span>${own?`<span class="pill2${p.public?"":" priv"}">${p.public?"Offentlig":"Privat"}</span>`:""}</div></div></div>
     <div class="pstats"><div><b class="cond">${kn}<small style="font-size:16px"> / 357</small></b><small>kommuner · ${esc(rankOf(kn))}</small></div><div><b class="cond">${+st.st||0}</b><small>døgn på rad</small></div><div><b class="cond">${+st.dp||0}</b><small>døgnutfordringer spilt</small></div><div><b class="cond">${b.size}<small style="font-size:16px"> / ${BADGES.length}</small></b><small>merker</small></div><div><b class="cond">${+st.fd||0}<small style="font-size:16px"> / 14</small></b><small>fylker fullført</small></div></div>
     ${own?`<div class="kcta" style="margin:0 0 16px"><button class="btn" id="pedit">Rediger profil</button>${p.public?`<button class="btn" id="pshare">Del profilen</button>`:""}<button class="btn gold" data-go="dagens">Spill døgnets</button></div><p class="msg" id="pnote" aria-live="polite"></p>`:`<div class="kcta" style="margin:0 0 16px"><a class="btn gold" href="#dagens">Kan du slå ${esc(p.name.split(" ")[0])}? Spill døgnets</a></div>`}
     <section class="kcard"><h2 class="cond">Rekorder</h2><div class="precs">${recs}</div></section>
@@ -673,17 +673,19 @@ const Party={ch:null,code:null,me:null,players:[],hostId:null,cfg:{key:"fylke-ra
     setTimeout(()=>$("pnn")&&$("pnn").focus(),50);
     $("pnf").onsubmit=e=>{e.preventDefault();const v=$("pnn").value.trim().replace(/[<>]/g,"").slice(0,20);if(!v)return;S.nick=v;save();this.join()}},
   join(){
-    const P=Cloud.profile;this.me={id:Cloud.user.id,name:this.myName().slice(0,20),farge:P?P.farge:"gra",joined:Date.now()};
+    const P=Cloud.profile;let mine=false;try{mine=sessionStorage.getItem("dogn.host."+this.code)==="1"}catch(e){}
+    this.me={id:Cloud.user.id,name:this.myName().slice(0,20),farge:P?P.farge:"gra",joined:Date.now(),creator:mine};
     this.ch=Cloud.sb.channel("party:"+this.code,{config:{presence:{key:this.me.id},broadcast:{self:true}}});
-    this.ch.on("presence",{event:"sync"},()=>{const st=this.ch.presenceState();this.players=Object.values(st).map(a=>a[0]).filter(Boolean).sort((a,b)=>a.joined-b.joined);
-        const was=this.host;this.hostId=this.players.length?this.players[0].id:null;if(this.host&&!was)this.send("cfg",this.cfg);this.render();this.renderLive();this.renderBoard()})
-      .on("broadcast",{event:"cfg"},({payload})=>{this.cfg=payload;this.render()})
-      .on("broadcast",{event:"hello"},()=>{if(this.host)this.send("cfg",this.cfg)})
+    this.ch.on("presence",{event:"sync"},()=>{const st=this.ch.presenceState();this.players=Object.values(st).map(a=>a[0]).filter(Boolean).sort((a,b)=>(b.creator?1:0)-(a.creator?1:0)||a.joined-b.joined||(a.id<b.id?-1:1));
+        const was=this.host;this.hostId=this.players.length?this.players[0].id:null;if(this.host&&!was)this.sendCfg();this.render();this.renderLive();this.renderBoard()})
+      .on("broadcast",{event:"cfg"},({payload})=>{this.cfg=payload;const c=payload.cur;if(c&&payload.running&&c.round>this.round&&c.left>15000&&(!c.ids||c.ids.includes(this.me.id))&&!(G&&G.party))this.begin({...c,lim:c.left/60000});else this.render()})
+      .on("broadcast",{event:"hello"},()=>{if(this.host)this.sendCfg()})
       .on("broadcast",{event:"start"},({payload})=>this.begin(payload))
       .on("broadcast",{event:"prog"},({payload})=>{if(payload.round!==this.round)return;this.prog[payload.id]=payload;this.renderLive();this.renderBoard()})
       .subscribe(async st=>{if(st==="SUBSCRIBED"){await this.ch.track(this.me);this.send("hello",{})}else if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"){$("kpage").dataset.k==="party"&&($("kpage").innerHTML=this.head()+`<div class="prose"><h1 class="cond">Fikk ikke kontakt med rommet</h1><p>Sjekk nettet og last siden på nytt.</p></div>`)}});
-    this.lobby()},
+    if(!(G&&G.party))this.lobby()},
   send(event,payload){if(this.ch)this.ch.send({type:"broadcast",event,payload})},
+  sendCfg(){const c=this.cfg.running&&this.cur?{...this.cur,left:this.cur.lim*60000-(Date.now()-this.cur.at)}:null;this.send("cfg",{...this.cfg,cur:c})},
   close(){clearTimeout(this.timer);if(this.ch){try{this.ch.untrack();Cloud.sb.removeChannel(this.ch)}catch(e){}}this.ch=null;this.code=null;this.players=[];this.prog={};$("plive").hidden=true;const c=$("pcount");if(c)c.remove()},
   lobby(){if(!this.code)return;clearInterval(tick);G=null;show("kpage");$("kpage").dataset.k="party";scrollTo(0,0);if(this.host&&this.cfg.running){this.cfg={...this.cfg,running:false};this.send("cfg",this.cfg)}this.render()},
   render(){if($("kpage").dataset.k!=="party"||!this.me||$("kpage").hidden)return;
@@ -702,8 +704,8 @@ const Party={ch:null,code:null,me:null,players:[],hostId:null,cfg:{key:"fylke-ra
       $("plim").onchange=()=>{this.cfg={...this.cfg,lim:+$("plim").value};this.send("cfg",this.cfg)};
       $("pstart").onclick=()=>this.startRound()}},
   startRound(){if(!this.host)return;let key=this.cfg.key;if(key==="fylke-random"){const f=FY.filter(f=>f.id!=="03");key="fylke-"+f[Math.floor(Math.random()*f.length)].id}
-    const round=this.cfg.round+1;this.cfg={...this.cfg,running:true,round};this.send("cfg",this.cfg);this.send("start",{key,lim:this.cfg.lim,round,ids:this.players.map(p=>p.id)})},
-  begin(p){if(!this.code||(p.ids&&!p.ids.includes(this.me.id)))return;this.round=p.round;this.prog={};this.cur=p;clearTimeout(this.timer);
+    const round=this.cfg.round+1;this.cfg={...this.cfg,running:true,round};const st={key,lim:this.cfg.lim,round,ids:this.players.map(p=>p.id),at:Date.now()+3000};this.cur=st;this.send("cfg",this.cfg);this.send("start",st)},
+  begin(p){if(!this.code||(p.ids&&!p.ids.includes(this.me.id))||p.round<=this.round&&G&&G.party)return;this.round=p.round;this.prog={};this.cur=p;clearTimeout(this.timer);
     let n=3;const el=document.createElement("div");el.className="pcount";el.id="pcount";document.body.appendChild(el);
     const tickc=()=>{if(!this.code){el.remove();return}if(n>0){el.innerHTML=`<div><b>${n}</b><small>${esc((PKEYS().find(k=>k[0]===p.key)||[,"Klar?"])[1])}</small></div>`;n--;this.timer=setTimeout(tickc,1000)}
       else{el.remove();PLIM=p.lim;this.starting=true;start(p.key);PLIM=null;this.progress(false)}};tickc()},
@@ -714,6 +716,7 @@ const Party={ch:null,code:null,me:null,players:[],hostId:null,cfg:{key:"fylke-ra
   renderBoard(){const el=$("pboard");if(!el)return;const rows=this.rows(),all=rows.length&&rows.every(r=>r.done),w=rows[0];
     el.innerHTML=`<div class="kicker">Runde ${this.round} · ${all?"ferdig":"venter på de andre …"}</div>${all&&w?`<div class="win">${w.id===this.me.id?"Du vant! 🏆":`${esc(w.name)} vant! 🏆`}</div>`:""}
       ${rows.map((r,i)=>`<div class="r${r.id===this.me.id?" me":""}"><span>${i+1}.</span><span>${esc(r.name)}${r.done?"":" <small>spiller …</small>"}</span><em>${r.score} p</em></div>`).join("")}`}};
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible"||!Party.code||!Party.ch)return;const st=Party.ch.state;if(st==="closed"||st==="errored"){const c=Party.code,pl=Party.cur,r=Party.round;try{Cloud.sb.removeChannel(Party.ch)}catch(e){}Party.ch=null;Party.code=c;Party.join();Party.cur=pl;Party.round=r}else if(Party.ch.state==="joined"){Party.ch.track(Party.me)}});
 document.addEventListener("submit",e=>{if(e.target.id==="pjoinf"){e.preventDefault();const c=$("pjoinc").value.trim().toUpperCase();if(/^[A-Z0-9]{5}$/.test(c))location.hash="party-"+c;else{$("pjoinc").focus()}}});
 
 let TL=null,TLt=0;
@@ -721,7 +724,7 @@ async function loadTop(force){if(!Cloud.on)return null;if(TL&&!force&&Date.now()
 const joinHidden=()=>{try{return +localStorage.getItem("dogn.joinHide")>Date.now()}catch(e){return false}};
 async function renderJoin(){const el=$("join");if(!el)return;
   if(!Cloud.on||Cloud.profile||joinHidden()){el.innerHTML="";return}
-  const st=streak(),t=await loadTop(),pl=t?+t.players_today:0,faces=t?[...(t.week||[])].filter(r=>r.name).slice(0,5):[];
+  const st=streak(),t=await loadTop(),pl=t?+t.players_today:0,faces=t?[...(t.week||[])].filter(r=>r.name&&!r.bot).slice(0,5):[];
   if(Cloud.profile||!$("join"))return;
   const head=st>=2?`Du har ${st} døgn på rad!`:pl>1?`${pl} spillere er med i dag`:"Bli med på topplista";
   const sub=st>=2?"Lag profil så du ikke mister døgnrekka, og kom på topplista med navnet ditt.":"Lag profil på 20 sekunder, og se hvordan du ligger an mot resten av Norge.";
@@ -736,12 +739,12 @@ async function topPage(tab){
   await Cloud.init();const t=await loadTop(true);if($("kpage").dataset.k!=="topp")return;
   if(!t){$("kpage").innerHTML=head+`<div class="prose"><h1 class="cond">Topplister</h1><p>Kunne ikke hente topplistene nå. Prøv igjen litt senere.</p></div>`;return}
   const me=Cloud.profile,TABS=[["dag","I dag"],["uke","Denne uken"],["kjent","Flest kommuner"],["rekke","Døgn på rad"],["fylke","Fylkeskampen"]];tab=TABS.some(x=>x[0]===tab)?tab:"dag";
-  const who=r=>{const p={name:r.name||"Anonym",farge:r.farge||"gra"};return r.username?`<a class="who" href="#u-${esc(r.username)}">${avatar(p,"sm")}<span>${esc(p.name)}</span></a>`:`<span class="who">${avatar(p,"sm")}<span>${esc(p.name)}</span></span>`};
+  const who=r=>{const p={name:r.name||"Anonym",farge:r.farge||"gra"};return r.username?`<a class="who" href="#u-${esc(r.username)}">${avatar(p,"sm")}<span>${esc(p.name)}</span>${BOT(r)}</a>`:`<span class="who">${avatar(p,"sm")}<span>${esc(p.name)}</span></span>`};
   const row=(i,r,val,sub,mine)=>`<div class="r${mine?" me":""}"><span class="p">${i+1}</span>${who(r)}<span class="v">${val}${sub?`<small>${sub}</small>`:""}</span></div>`;
   const isMe=r=>me&&r.username&&r.username===me.username;
   let list="",note="";
   if(tab==="dag"){const l=await Board.list(dkey());const s=l&&l.length?[...l].sort(better):[];
-    list=s.slice(0,25).map((r,i)=>row(i,{name:r.p?r.p.name:r.nick,username:r.p&&r.p.username,farge:r.p&&r.p.farge},r.pts!=null?`${r.pts} poeng`:`${r.n}/${r.total}`,`${r.n}/${r.total} · ${fmtUp(r.t)}`,r.me)).join("");
+    list=s.slice(0,25).map((r,i)=>row(i,{name:r.p?r.p.name:r.nick,username:r.p&&r.p.username,farge:r.p&&r.p.farge,bot:r.p&&r.p.bot},r.pts!=null?`${r.pts} poeng`:`${r.n}/${r.total}`,`${r.n}/${r.total} · ${fmtUp(r.t)}`,r.me)).join("");
     note=`Døgnets utfordring i dag: ${esc(FM[dailyFylke()].name)}. Rangert etter poeng: sjeldne kommuner gir 1–5. ${S.daily[dkey()]?"":`<a href="#dagens">Spill nå</a> og kom på lista.`}`}
   if(tab==="uke"){list=t.week.map((r,i)=>row(i,r,`${r.p} poeng`,`${r.n} riktige · ${r.days} døgn`,isMe(r))).join("");note="Summen av poengene i døgnets utfordring fra mandag til i dag. Sjeldne kommuner gir mest."}
   if(tab==="kjent"){list=t.known.map((r,i)=>row(i,r,`${r.kn}`,"av 357 kommuner",isMe(r))).join("");note="Kommunene du har funnet minst én gang. Bare offentlige profiler vises."}
@@ -765,8 +768,10 @@ async function profilePage(own,username){
   await Cloud.init();
   if(own){if(!Cloud.on){location.hash="";return}if(!Cloud.profile){location.hash="";setTimeout(()=>profileForm(null),50);return}
     Cloud.profile.stats=profStats();profileView(Cloud.profile,true);return}
-  const {data}=await Cloud.sb.from("profiles").select("username,name,fylke,farge,public,stats,created_at,user_id").eq("username",username).maybeSingle();
+  let data=null,fail=!Cloud.sb;
+  if(!fail)try{const r=await Cloud.sb.from("profiles").select("username,name,fylke,farge,public,stats,created_at,user_id,bot").eq("username",username).maybeSingle();if(r.error)throw r.error;data=r.data}catch(e){fail=true}
   if(location.hash!=="#u-"+username)return;
+  if(fail){$("kpage").innerHTML=`<header class="top"><a class="logo cond" href="#">døgn</a><a class="btn sm" href="#">Til forsiden</a></header><div class="prose"><h1 class="cond">Kunne ikke hente profilen</h1><p>Sjekk nettet, eller prøv igjen om litt.</p><p><a class="btn gold" href="#">Spill døgn</a></p></div>`;return}
   if(!data){$("kpage").innerHTML=`<header class="top"><a class="logo cond" href="#">døgn</a><a class="btn sm" href="#">Til forsiden</a></header><div class="prose"><h1 class="cond">Fant ikke @${esc(username)}</h1><p>Profilen finnes ikke, eller den er privat.</p><p><a class="btn gold" href="#">Spill døgn</a></p></div>`;return}
   profileView(data,Cloud.user&&data.user_id===Cloud.user.id)}
 
@@ -783,11 +788,12 @@ const Board={mode:"none",db:null,uid:null,ready:null,
   async list(date){await this.init();
     try{if(this.mode==="claude"){const s=await this.db.collection("scores").limit(1000).get();return s.docs.map(d=>{const v=d.data()||{},r=v.d&&v.d[date];return r?{nick:String(v.nick||"Anonym"),n:+r.n,t:+r.t,total:+r.total,pts:r.p!=null?+r.p:undefined,me:d.id===this.uid}:null}).filter(Boolean)}
       if(this.mode==="supa"){const {data,error}=await Cloud.sb.from("daily_scores").select("user_id,nick,n,total,t,p").eq("dato",date).order("p",{ascending:false}).order("t",{ascending:true}).limit(1000);if(error)return null;
-        const ids=data.slice(0,60).map(r=>r.user_id),pm={};if(ids.length){const pr=await Cloud.sb.from("profiles").select("user_id,username,name,farge").in("user_id",ids);(pr.data||[]).forEach(p=>pm[p.user_id]=p)}
+        const ids=data.slice(0,60).map(r=>r.user_id),pm={};if(ids.length){const pr=await Cloud.sb.from("profiles").select("user_id,username,name,farge,bot").in("user_id",ids);(pr.data||[]).forEach(p=>pm[p.user_id]=p)}
         return data.map(r=>({nick:String(r.nick||"Anonym"),n:+r.n,total:+r.total,t:+r.t,pts:+r.p,me:Cloud.user&&r.user_id===Cloud.user.id,p:pm[r.user_id]||(Cloud.user&&r.user_id===Cloud.user.id?Cloud.profile:null)}))}
       if(this.mode==="api"){const x=await fetch("/api/toppliste?dato="+date);if(!x.ok)return null;return (await x.json()).map(r=>({...r,me:r.id===S.cid}))}}catch(e){}return null}};
+const BOT=x=>x&&x.bot?`<i class="botb" title="Robotspiller: spiller døgnets utfordring automatisk, for å ha noen å måle seg mot">🤖</i>`:"";
 const better=(a,b)=>{const pa=a.pts!=null?a.pts:a.n,pb=b.pts!=null?b.pts:b.n;return pa!==pb?pb-pa:a.t-b.t};
-function standing(list){list.sort(better);const me=list.find(r=>r.me);if(!me)return null;const others=list.length-1,beat=list.filter(r=>!r.me&&better(me,r)<0).length;return{me,pos:list.indexOf(me)+1,others,pct:others?Math.round(beat/others*100):100,list}}
+function standing(list){list.sort(better);const me=list.find(r=>r.me);if(!me)return null;const hum=list.filter(r=>!r.me&&!(r.p&&r.p.bot)),others=hum.length,beat=hum.filter(r=>better(me,r)<0).length;return{me,pos:list.indexOf(me)+1,others,pct:others?Math.round(beat/others*100):100,list}}
 
 /* ---------- badges ---------- */
 const allIn=(ids)=>ids.every(f=>FM[f].kids.every(k=>S.seen[k.id]));
@@ -831,10 +837,10 @@ const until=()=>{const t=new Date();t.setHours(24,0,0,0);const m=Math.round((t-n
 async function renderTmini(){const el=$("tmini");if(!el)return;
   if(!Cloud.configured()){el.hidden=true;return}await Board.init();if(Board.mode!=="supa"){el.hidden=true;return}
   const l=await Board.list(dkey());if(!$("tmini"))return;const s=l?[...l].sort(better):[];const me=s.findIndex(r=>r.me);
-  const rr=(r,i)=>{const p=r.p,name=p?p.name:r.nick;const who=p&&p.username?`<a class="who" href="#u-${esc(p.username)}">${avatar(p,"sm")}<span>${esc(name)}</span></a>`:`<span class="who">${avatar({name,farge:p&&p.farge||"gra"},"sm")}<span>${esc(name)}</span></span>`;
+  const rr=(r,i)=>{const p=r.p,name=p?p.name:r.nick;const who=p&&p.username?`<a class="who" href="#u-${esc(p.username)}">${avatar(p,"sm")}<span>${esc(name)}</span>${BOT(p)}</a>`:`<span class="who">${avatar({name,farge:p&&p.farge||"gra"},"sm")}<span>${esc(name)}</span></span>`;
     return `<div class="rr${r.me?" me":""}"><span class="p">${i+1}</span>${who}<span class="v">${r.pts!=null?r.pts+" p":r.n+"/"+r.total}</span></div>`};
   el.hidden=false;el.innerHTML=`<div class="row"><h3 class="cond">Dagens toppliste</h3><a href="#topp">Alle topplister →</a></div>
-    ${s.length?`<div class="rows">${s.slice(0,3).map(rr).join("")}${me>2?rr(s[me],me):""}</div><p>${s.length} ${s.length===1?"spiller":"spillere"} i dag. Sjeldne kommuner gir mest poeng.</p>`
+    ${s.length?`<div class="rows">${s.slice(0,3).map(rr).join("")}${me>2?rr(s[me],me):""}</div><p>${(h=>h?`${h} ${h===1?"spiller":"spillere"} i dag`:"Slå robotene")(s.filter(r=>!(r.p&&r.p.bot)).length)}. Sjeldne kommuner gir mest poeng.</p>`
       :`<p>Ingen har spilt døgnets utfordring ennå i dag. Bli den første på topplista!</p>`}`}
 function renderHome(){
   checkBadges(null,false);renderAccount();renderJoin();renderTmini();
@@ -1035,7 +1041,7 @@ const noun=()=>G.type==="fylke"?"fylker":G.type==="punkt"?CATS[G.cat].noun:"komm
 const ft=f=>({id:f.id,label:f.name,names:f.names,sub:"",shapes:f.kids,c:f.c,b:f.b});
 let PLIM=null;
 function makeTargets(key){
-  const mins=PLIM!=null?PLIM:S.prefs.time,lim=mins*60000,ts=mins?` · ${mins} min`:"";
+  const mins=PLIM!=null?PLIM:S.prefs.time,lim=Math.round(mins*60000),ts=mins?` · ${Math.ceil(mins)} min`:"";
   if(key==="fylker")return{type:"fylke",title:"Fylkene"+ts,ph:"Skriv et fylke …",targets:FY.map(ft),view:union(K.map(k=>k.b)),limit:lim};
   if(key==="kommuner")return{type:"kommune",title:"Alle kommunene"+ts,ph:"Skriv en kommune …",targets:K.map(kt),view:union(K.map(k=>k.b)),side:true,limit:lim};
   if(key==="dagens"||key.startsWith("fylke-")){const fid=key==="dagens"?dailyFylke():key.slice(6),f=FM[fid];if(!f)return null;const d=key==="dagens";
@@ -1186,7 +1192,7 @@ async function dailyBoard(){const g=G,date=dkey(),res=S.daily[date];if(!res)retu
     ${Board.mode==="supa"?(Cloud.profile?"":`<div class="nudge" style="margin:10px 0 0"><b>Vil du vises med navn?</b><p>Lag en profil, så står navnet ditt på topplista i stedet for «${esc(s.me.nick)}».</p><div><button class="btn gold sm" data-acct>Lag profil</button></div></div>`)
       :`<form class="nick" id="nickf"><input id="nick" maxlength="20" placeholder="Ditt kallenavn" value="${esc(S.nick)}" aria-label="Kallenavn på topplista"><button class="btn sm" type="submit">${S.nick?"Endre":"Lagre"}</button></form>`}`;
   if($("nickf"))$("nickf").onsubmit=async e=>{e.preventDefault();S.nick=$("nick").value.trim().slice(0,20);save();await dailyBoard()}}
-function brow(r,pos){const p=r.p,name=p?p.name:r.nick,who=`<span class="who">${p?avatar(p,"sm"):""}<span>${esc(name)}</span></span>`;
+function brow(r,pos){const p=r.p,name=p?p.name:r.nick,who=`<span class="who">${p?avatar(p,"sm"):""}<span>${esc(name)}</span>${BOT(p)}</span>`;
   return `<div class="brow${r.me?" me":""}"><span>${pos}.</span>${p&&p.username?`<a href="#u-${esc(p.username)}" class="who">${avatar(p,"sm")}<span>${esc(name)}</span></a>`:who}<span>${r.pts!=null?`${r.pts} p`:`${r.n}/${r.total}`}</span><span>${fmtUp(r.t)}</span></div>`}
 $("reopen").onclick=()=>{$("result").hidden=false;$("reopen").hidden=true};
 
@@ -1239,7 +1245,7 @@ async function shareImage(){
 /* ---------- routing ---------- */
 function home(){clearInterval(tick);G=null;show("home");renderHome();sndIcons();document.title="døgn";scrollTo(0,0)}
 function route(){const h=decodeURIComponent(location.hash.slice(1));
-  if(h==="party"){clearInterval(tick);G=null;location.replace("#party-"+Party.newCode());return}
+  if(h==="party"){clearInterval(tick);G=null;const c=Party.newCode();try{sessionStorage.setItem("dogn.host."+c,"1")}catch(e){}location.replace("#party-"+c);return}
   if(/^party-[A-Z0-9]{5}$/i.test(h)){clearInterval(tick);G=null;Party.open(h.slice(6).toUpperCase());return}
   if(Party.code)Party.close();
   if(h.startsWith("f-")&&FSLUG[h.slice(2)]&&h!=="f-oslo"){clearInterval(tick);G=null;show("kpage");fylkePage(FSLUG[h.slice(2)]);scrollTo(0,0);return}
