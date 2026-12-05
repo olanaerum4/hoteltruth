@@ -6,7 +6,7 @@ export const mastodon: PlatformDefinition = {
   id: "mastodon",
   name: "Mastodon",
   color: "bg-violet-600 text-white",
-  integration: "live",
+  auth: "credentials",
   maxCaptionLength: 500,
   supports: { text: true, image: true, video: true },
   credentialFields: [

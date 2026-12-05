@@ -13,5 +13,7 @@ async function handle(req: Request) {
   return NextResponse.json(await processDuePosts());
 }
 
+export const maxDuration = 300;
+
 export const GET = handle;
 export const POST = handle;

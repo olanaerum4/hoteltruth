@@ -18,7 +18,7 @@ export const bluesky: PlatformDefinition = {
   id: "bluesky",
   name: "Bluesky",
   color: "bg-blue-500 text-white",
-  integration: "live",
+  auth: "credentials",
   maxCaptionLength: 300,
   supports: { text: true, image: true, video: false },
   credentialFields: [

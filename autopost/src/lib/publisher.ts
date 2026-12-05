@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { getPlatform, PublishError, type PublishMedia } from "@/lib/platforms";
 import { simulatePublish } from "@/lib/platforms/simulated";
 import { mediaUrl, readMedia } from "@/lib/storage";
+import { decryptJson, encryptJson } from "@/lib/crypto";
+import { refreshIfNeeded } from "@/lib/oauth";
 
 const MAX_ATTEMPTS = 3;
 const STUCK_AFTER_MS = 10 * 60 * 1000;
@@ -33,7 +35,7 @@ export async function publishPost(postId: string, opts: { force?: boolean } = {}
       ? {
           type: post.mediaType as "image" | "video",
           mime: post.mediaMime,
-          filename: path.basename(post.mediaPath),
+          filename: path.basename(new URL(post.mediaPath, "file:///").pathname),
           getBuffer: () => readMedia(post.mediaPath!),
           publicUrl: mediaUrl(post.mediaPath, true),
         }
@@ -48,18 +50,18 @@ export async function publishPost(postId: string, opts: { force?: boolean } = {}
       const attempts = target.attempts + 1;
       try {
         if (!def) throw new PublishError(`Ukjent plattform: ${target.platform}`);
-        const input = {
-          caption: post.caption,
-          media,
-          credentials: account ? (JSON.parse(account.credentials) as Record<string, string>) : {},
-        };
-        // Live integration only when an account is connected — otherwise demo-mode simulation.
-        const simulated = def.integration !== "live" || !account;
-        const res = simulated
-          ? def.integration === "live"
-            ? await simulatePublish(def, input, (id) => `https://example.com/${def.id}/${id}`)
-            : await def.publish(input)
-          : await def.publish(input);
+        let res;
+        const simulated = !account;
+        if (account) {
+          // Real publish: decrypt, refresh OAuth token if needed, persist refreshed token
+          const { creds, changed } = await refreshIfNeeded(def, decryptJson(account.credentials));
+          if (changed) await db.platformAccount.update({ where: { id: account.id }, data: { credentials: encryptJson(creds) } });
+          res = await def.publish({ caption: post.caption, media, credentials: creds });
+        } else if (process.env.DEMO_MODE !== "off") {
+          res = await simulatePublish(def, { caption: post.caption, media, credentials: {} });
+        } else {
+          throw new PublishError(`Ingen ${def.name}-konto er koblet til`);
+        }
 
         await db.postTarget.update({
           where: { id: target.id },

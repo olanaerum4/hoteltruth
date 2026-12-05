@@ -25,7 +25,7 @@ export function ConnectForm({ platform }: { platform: PlatformInfo }) {
         <Label htmlFor={`${platform.id}-label`}>Navn på kontoen</Label>
         <Input id={`${platform.id}-label`} name="label" placeholder={`Min ${platform.name}`} />
       </div>
-      {platform.credentialFields.map((f) => (
+      {(platform.credentialFields ?? []).map((f) => (
         <div key={f.key} className="grid gap-1.5">
           <Label htmlFor={`${platform.id}-${f.key}`}>
             {f.label} {f.optional && <span className="text-muted-foreground font-normal">(valgfritt)</span>}

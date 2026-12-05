@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Upload, X, Send, CalendarClock, FileText, FlaskConical, Zap } from "lucide-react";
+import { upload } from "@vercel/blob/client";
 import type { PlatformInfo } from "@/lib/platforms";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,7 +20,27 @@ function toLocalInput(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function NewPostForm({ platforms, connected }: { platforms: PlatformInfo[]; connected: string[] }) {
+type Props = { platforms: PlatformInfo[]; connected: string[]; storage: "blob" | "local"; demo: boolean };
+
+/** Local mode: multipart POST with progress via XHR. */
+function uploadLocal(file: File, onProgress: (p: number) => void): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/upload");
+    xhr.upload.onprogress = (ev) => ev.lengthComputable && onProgress(Math.round((ev.loaded / ev.total) * 100));
+    xhr.onload = () => {
+      const body = JSON.parse(xhr.responseText || "{}");
+      if (xhr.status >= 400) reject(new Error(body.error ?? "Opplasting feilet"));
+      else resolve(body.url);
+    };
+    xhr.onerror = () => reject(new Error("Nettverksfeil under opplasting"));
+    xhr.send(fd);
+  });
+}
+
+export function NewPostForm({ platforms, connected, storage, demo }: Props) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -82,30 +103,47 @@ export function NewPostForm({ platforms, connected }: { platforms: PlatformInfo[
     if (blocked.length) return setError(`${blocked.map((p) => p.name).join(", ")}: ${incompatible(blocked[0])}`);
     if (tooLong.length) return setError(`Teksten er for lang for ${tooLong.map((p) => p.name).join(", ")}`);
 
-    const fd = new FormData();
-    fd.append("caption", caption);
-    selected.forEach((p) => fd.append("platforms", p));
-    fd.append("mode", mode);
-    if (mode === "schedule") fd.append("scheduledAt", new Date(when).toISOString());
-    if (file) fd.append("media", file);
-
-    // XHR instead of fetch → upload progress for large videos
     setProgress(0);
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/posts");
-    xhr.upload.onprogress = (ev) => ev.lengthComputable && setProgress(Math.round((ev.loaded / ev.total) * 100));
-    xhr.onload = () => {
-      setProgress(null);
-      const body = JSON.parse(xhr.responseText || "{}");
-      if (xhr.status >= 400) return setError(body.error ?? "Noe gikk galt");
+    try {
+      // 1) Upload media (straight to Vercel Blob in production)
+      let media: { url: string; mime: string; size: number } | undefined;
+      if (file) {
+        const url =
+          storage === "blob"
+            ? (
+                await upload(`media/${file.name}`, file, {
+                  access: "public",
+                  handleUploadUrl: "/api/upload",
+                  contentType: file.type,
+                  multipart: file.size > 20 * 1024 * 1024,
+                  onUploadProgress: (p) => setProgress(Math.round(p.percentage)),
+                })
+              ).url
+            : await uploadLocal(file, setProgress);
+        media = { url, mime: file.type, size: file.size };
+      }
+      setProgress(100);
+
+      // 2) Create (and maybe publish) the post
+      const res = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          caption,
+          platforms: selected,
+          mode,
+          scheduledAt: mode === "schedule" ? new Date(when).toISOString() : undefined,
+          media,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? "Noe gikk galt");
       router.push(mode === "now" ? `/posts/${body.id}` : `/dashboard?tab=${mode === "draft" ? "drafts" : "upcoming"}`);
       router.refresh();
-    };
-    xhr.onerror = () => {
+    } catch (err) {
+      setError((err as Error).message);
       setProgress(null);
-      setError("Nettverksfeil – prøv igjen");
-    };
-    xhr.send(fd);
+    }
   }
 
   const busy = progress !== null;
@@ -183,8 +221,8 @@ export function NewPostForm({ platforms, connected }: { platforms: PlatformInfo[
           <CardHeader>
             <CardTitle>Plattformer</CardTitle>
             <CardDescription>
-              <Zap className="inline size-3" /> Live = ekte posting via koblet konto ·{" "}
-              <FlaskConical className="inline size-3" /> Simulert = mock til API-et er klart.{" "}
+              <Zap className="inline size-3" /> Live = ekte posting via koblet konto
+              {demo && <> · <FlaskConical className="inline size-3" /> Demo = simulert (ingen konto koblet)</>}.{" "}
               <Link href="/accounts" className="underline">Koble kontoer</Link>
             </CardDescription>
           </CardHeader>
@@ -192,7 +230,7 @@ export function NewPostForm({ platforms, connected }: { platforms: PlatformInfo[
             {platforms.map((p) => {
               const on = selected.includes(p.id);
               const reason = incompatible(p);
-              const live = p.integration === "live" && connected.includes(p.id);
+              const live = connected.includes(p.id);
               return (
                 <button
                   type="button"
@@ -206,7 +244,7 @@ export function NewPostForm({ platforms, connected }: { platforms: PlatformInfo[
                 >
                   <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", p.color)}>{p.name}</span>
                   <span className="text-muted-foreground flex items-center gap-1 text-xs">
-                    {live ? <><Zap className="size-3 text-emerald-600" /> Live</> : <><FlaskConical className="size-3" /> Simulert</>}
+                    {live ? <><Zap className="size-3 text-emerald-600" /> Live</> : demo ? <><FlaskConical className="size-3" /> Demo</> : "Ikke koblet"}
                   </span>
                   {reason && <span className="text-destructive text-xs">{reason}</span>}
                 </button>

@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { getPlatform } from "@/lib/platforms";
+import { encryptJson } from "@/lib/crypto";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -16,6 +17,7 @@ const registerSchema = z.object({
 });
 
 export async function registerUser(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if (process.env.ALLOW_SIGNUP === "off") return { error: "Registrering er stengt" };
   const parsed = registerSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const { email, password, name } = parsed.data;
@@ -27,10 +29,10 @@ export async function registerUser(_prev: ActionState, form: FormData): Promise<
 export async function connectAccount(_prev: ActionState, form: FormData): Promise<ActionState> {
   const user = await requireUser();
   const def = getPlatform(String(form.get("platform")));
-  if (!def) return { error: "Ukjent plattform" };
+  if (!def || def.auth !== "credentials") return { error: "Ukjent plattform" };
 
   const credentials: Record<string, string> = {};
-  for (const f of def.credentialFields) {
+  for (const f of def.credentialFields ?? []) {
     const v = String(form.get(f.key) ?? "").trim();
     if (!v && !f.optional) return { error: `${f.label} mangler` };
     if (v) credentials[f.key] = v;
@@ -46,8 +48,8 @@ export async function connectAccount(_prev: ActionState, form: FormData): Promis
   const label = String(form.get("label") || def.name);
   await db.platformAccount.upsert({
     where: { userId_platform: { userId: user.id, platform: def.id } },
-    create: { userId: user.id, platform: def.id, label, credentials: JSON.stringify(credentials) },
-    update: { label, credentials: JSON.stringify(credentials) },
+    create: { userId: user.id, platform: def.id, label, credentials: encryptJson(credentials) },
+    update: { label, credentials: encryptJson(credentials) },
   });
   revalidatePath("/accounts");
   return { ok: message };

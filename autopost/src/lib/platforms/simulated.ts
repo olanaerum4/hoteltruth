@@ -3,13 +3,13 @@ import type { PlatformDefinition, PublishInput, PublishResult } from "./types";
 import { PublishError } from "./types";
 
 /**
- * Mock publisher: validates input like the real API would, waits a bit,
- * and returns a fake post id/url. Set SIMULATE_FAILURE_RATE=0.2 to test error handling.
+ * Demo-mode publisher, used when a platform has no connected account (DEMO_MODE=on).
+ * Validates like the real API would, waits a bit, returns a fake id.
+ * SIMULATE_FAILURE_RATE=0.2 lets you test error handling.
  */
 export async function simulatePublish(
-  def: Pick<PlatformDefinition, "name" | "supports" | "requiresMedia" | "maxCaptionLength">,
-  input: PublishInput,
-  urlFor: (id: string) => string
+  def: Pick<PlatformDefinition, "id" | "name" | "supports" | "requiresMedia" | "maxCaptionLength">,
+  input: PublishInput
 ): Promise<PublishResult> {
   if (def.requiresMedia && !input.media) throw new PublishError(`${def.name} krever bilde eller video`);
   if (input.media && !def.supports[input.media.type])
@@ -17,10 +17,7 @@ export async function simulatePublish(
   if (input.caption.length > def.maxCaptionLength)
     throw new PublishError(`Teksten er for lang for ${def.name} (maks ${def.maxCaptionLength})`);
 
-  await new Promise((r) => setTimeout(r, 400 + Math.random() * 800));
-  const failRate = Number(process.env.SIMULATE_FAILURE_RATE ?? 0);
-  if (Math.random() < failRate) throw new PublishError(`Simulert feil fra ${def.name}`, true);
-
-  const id = randomUUID().slice(0, 12);
-  return { externalId: `sim_${id}`, externalUrl: urlFor(id) };
+  await new Promise((r) => setTimeout(r, 300 + Math.random() * 600));
+  if (Math.random() < Number(process.env.SIMULATE_FAILURE_RATE ?? 0)) throw new PublishError(`Simulert feil fra ${def.name}`, true);
+  return { externalId: `demo_${randomUUID().slice(0, 12)}` };
 }

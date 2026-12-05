@@ -8,7 +8,7 @@ export const telegram: PlatformDefinition = {
   id: "telegram",
   name: "Telegram",
   color: "bg-sky-500 text-white",
-  integration: "live",
+  auth: "credentials",
   maxCaptionLength: 1024, // caption limit with media (4096 for text-only)
   supports: { text: true, image: true, video: true },
   credentialFields: [

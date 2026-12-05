@@ -6,7 +6,7 @@ export const discord: PlatformDefinition = {
   id: "discord",
   name: "Discord",
   color: "bg-indigo-500 text-white",
-  integration: "live",
+  auth: "credentials",
   maxCaptionLength: 2000,
   supports: { text: true, image: true, video: true },
   credentialFields: [

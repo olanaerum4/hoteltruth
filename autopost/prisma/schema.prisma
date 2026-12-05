@@ -3,8 +3,10 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Direct (non-pooled) connection used by migrations. Locally the same as DATABASE_URL.
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
@@ -17,8 +19,8 @@ model User {
   accounts     PlatformAccount[]
 }
 
-/// A connected social account. `credentials` is a JSON blob whose shape is
-/// defined by the platform module (see src/lib/platforms/*).
+/// A connected social account. `credentials` is an AES-256-GCM encrypted JSON blob
+/// whose shape is defined by the platform module (see src/lib/platforms/*).
 model PlatformAccount {
   id          String       @id @default(cuid())
   userId      String
@@ -38,9 +40,11 @@ model Post {
   userId      String
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   caption     String
+  /// Local storage key or absolute (Vercel Blob) URL
   mediaPath   String?
   mediaType   String?
   mediaMime   String?
+  mediaSize   Int?
   scheduledAt DateTime?
   publishedAt DateTime?
   status      String       @default("DRAFT")

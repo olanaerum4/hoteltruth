@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { getUserId } from "@/lib/auth";
 import { publishPost } from "@/lib/publisher";
 
+export const maxDuration = 300;
+
 /** "Publiser nå" / "Prøv igjen" — publishes every target that isn't published yet. */
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const userId = await getUserId();

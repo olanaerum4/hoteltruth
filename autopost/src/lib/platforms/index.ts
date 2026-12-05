@@ -35,12 +35,20 @@ export function isPlatformId(id: string): id is PlatformId {
 }
 
 /** Serializable subset for client components. */
-export type PlatformInfo = Omit<PlatformDefinition, "publish" | "verify">;
+export type PlatformInfo = Omit<PlatformDefinition, "publish" | "verify" | "oauth"> & {
+  /** OAuth platforms: whether the app keys are configured on the server. */
+  oauthReady: boolean;
+  oauthEnv?: [string, string];
+};
 
 export function platformInfo(p: PlatformDefinition): PlatformInfo {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { publish, verify, ...rest } = p;
-  return rest;
+  const { publish, verify, oauth, ...rest } = p;
+  return {
+    ...rest,
+    oauthReady: !!oauth && !!process.env[oauth.clientIdEnv] && !!process.env[oauth.clientSecretEnv],
+    oauthEnv: oauth ? [oauth.clientIdEnv, oauth.clientSecretEnv] : undefined,
+  };
 }
 
 export * from "./types";

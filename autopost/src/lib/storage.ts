@@ -1,14 +1,21 @@
 import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { del } from "@vercel/blob";
 
 /**
- * Local-disk media storage. Swap this module for S3/R2/Vercel Blob in
- * production — the rest of the app only uses these functions.
+ * Media storage. Two backends:
+ *  - "blob":  Vercel Blob (browser uploads directly → no serverless body-size limit, public URLs)
+ *  - "local": files on disk under UPLOAD_DIR (dev / single server)
+ * Stored value in Post.mediaPath is either a blob URL or a local key.
  */
+export type StorageMode = "blob" | "local";
+export const storageMode = (): StorageMode => (process.env.BLOB_READ_WRITE_TOKEN ? "blob" : "local");
+
 const UPLOAD_DIR = path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.UPLOAD_DIR ?? "./storage/uploads");
 
-export const MAX_UPLOAD_BYTES = 200 * 1024 * 1024; // 200 MB
+export const MAX_UPLOAD_BYTES = 500 * 1024 * 1024; // 500 MB
+export const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/quicktime", "video/webm"];
 
 export type MediaType = "image" | "video";
 
@@ -18,28 +25,50 @@ export function mediaTypeFromMime(mime: string): MediaType | null {
   return null;
 }
 
-export async function saveUpload(file: File): Promise<{ key: string; mime: string; type: MediaType }> {
-  const type = mediaTypeFromMime(file.type);
-  if (!type) throw new Error("Kun bilde- og videofiler støttes");
-  if (file.size > MAX_UPLOAD_BYTES) throw new Error("Filen er for stor (maks 200 MB)");
-  const ext = path.extname(file.name).toLowerCase().replace(/[^.a-z0-9]/g, "") || "";
+const isUrl = (v: string) => /^https?:\/\//.test(v);
+
+/** Only accept media references that point at our own storage. */
+export function isOwnMediaRef(ref: string) {
+  if (isUrl(ref)) {
+    try {
+      return new URL(ref).hostname.endsWith(".blob.vercel-storage.com");
+    } catch {
+      return false;
+    }
+  }
+  return /^[0-9a-f-]{36}\.[a-z0-9]{1,5}$/.test(ref);
+}
+
+/** Local-mode upload (blob mode uploads straight from the browser). */
+export async function saveLocalUpload(file: File): Promise<string> {
+  if (!ALLOWED_TYPES.includes(file.type)) throw new Error("Filtypen støttes ikke (JPG, PNG, WebP, GIF, MP4, MOV, WebM)");
+  if (file.size > MAX_UPLOAD_BYTES) throw new Error("Filen er for stor (maks 500 MB)");
+  const ext = path.extname(file.name).toLowerCase().replace(/[^.a-z0-9]/g, "").slice(0, 6) || ".bin";
   const key = `${randomUUID()}${ext}`;
   await mkdir(UPLOAD_DIR, { recursive: true });
   await writeFile(path.join(UPLOAD_DIR, key), Buffer.from(await file.arrayBuffer()));
-  return { key, mime: file.type, type };
+  return key;
 }
 
 /** basename() strips any "../" so keys can never escape the upload dir. */
-function safePath(key: string) {
+function localPath(key: string) {
   return path.join(UPLOAD_DIR, path.basename(key));
 }
 
-export async function readMedia(key: string): Promise<Buffer> {
-  return readFile(safePath(key));
+export async function readMedia(ref: string): Promise<Buffer> {
+  if (isUrl(ref)) {
+    const res = await fetch(ref);
+    if (!res.ok) throw new Error(`Kunne ikke hente media (${res.status})`);
+    return Buffer.from(await res.arrayBuffer());
+  }
+  return readFile(localPath(ref));
 }
 
-export async function deleteMedia(key: string) {
-  await unlink(safePath(key)).catch(() => {});
+export async function deleteMedia(ref: string) {
+  try {
+    if (isUrl(ref)) await del(ref);
+    else await unlink(localPath(ref));
+  } catch {}
 }
 
 export { mediaUrl } from "@/lib/media-url";
