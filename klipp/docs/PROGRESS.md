@@ -56,3 +56,11 @@
   - `klipp.cleanup_expired` (Celery beat, hver time) sletter filer etter `RETENTION_HOURS`, markerer jobber som `expired` og fjerner foreldreløse mapper.
 - Tokenforbruket akkumuleres per jobb (også på tvers av forsøk) og vises i databasen.
 - Integrasjonstester: hele pipelinen på en 60 s video med espeak-ng-tale, idempotent ny kjøring (ingen nye LLM-/whisper-kall), retry-stien, opprydding og Celery i eager-modus.
+
+## M8 – Frontend ✅
+- Statisk HTML/CSS/JS (`web/`) servert av FastAPI. Ingen byggesteg.
+- Landingsside: ett felt for lenke eller fil (dra-og-slipp eller «Velg fil»), valg av undertekststil, avkrysning for rettigheter, validering på klientsiden og opplastingsfremdrift (XHR).
+- Jobbside: polling (2–3 s, eksponentiell backoff ved nettverksfeil, roligere i bakgrunnsfane), fremdriftslinje, stegindikator med `aria-current`, tydelig feiltilstand, «ikke funnet»-tilstand og advarsel ved delvis rendering.
+- Resultat: rutenett med forhåndsvisning (video med miniatyrbilde som poster), tittel, score, krok, varighet, nedlastingsknapp og bytte av undertekststil med ny rendering. Videokilden byttes bare når klippet faktisk endres, så avspillingen ikke avbrytes.
+- Tilgjengelighet: skip-lenke, synlig fokusmarkering, `aria-live` på status, etiketter på alle kontroller, god kontrast i lyst og mørkt tema og `prefers-reduced-motion`.
+- Verifisert manuelt med Playwright mot en ekte stack (uvicorn + Celery-worker + Redis): opplasting → fremdrift → 3 klipp → ny rendering. Ingen feil i konsollen, og visningen er sjekket på mobil.

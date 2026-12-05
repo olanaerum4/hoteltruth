@@ -226,6 +226,20 @@ def _load_job(db: Session, job_id: str) -> Job:
     return job
 
 
+@router.get("/config")
+def public_config(settings: SettingsDep) -> dict[str, object]:
+    """Ikke-sensitive grenser som frontend viser til brukeren."""
+    return {
+        "max_upload_mb": settings.max_upload_mb,
+        "max_video_minutes": int(settings.max_video_seconds // 60),
+        "clip_count": settings.clip_count,
+        "clip_min_seconds": settings.clip_min_seconds,
+        "clip_max_seconds": settings.clip_max_seconds,
+        "subtitle_styles": ["bold", "clean", "karaoke"],
+        "default_subtitle_style": settings.default_subtitle_style,
+    }
+
+
 @router.get("/jobs/{job_id}", response_model=JobOut)
 def get_job(job_id: str, settings: SettingsDep, db: DbDep) -> JobOut:
     return serialize_job(_load_job(db, job_id), settings)

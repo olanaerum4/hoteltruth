@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jobb – Klipp</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Hopp til innhold</a>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Klipp, til forsiden"><svg class="brand-mark" aria-hidden="true" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#4b2ee0"/><rect x="9" y="6" width="5" height="20" rx="1.5" fill="#fff"/><rect x="18" y="6" width="5" height="20" rx="1.5" fill="#FFE600"/></svg> Klipp</a>
+    <a class="btn secondary small" href="/">Ny video</a>
+  </header>
+
+  <main id="main" class="container">
+    <section id="loading" class="state" aria-busy="true">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Henter jobben …</p>
+    </section>
+
+    <section id="not-found" class="state" hidden>
+      <h1>Fant ikke jobben</h1>
+      <p>Lenken kan være feil, eller jobben kan være slettet etter oppbevaringstiden.</p>
+      <a class="btn primary" href="/">Start en ny jobb</a>
+    </section>
+
+    <section id="job" hidden>
+      <div class="job-head">
+        <div>
+          <h1 id="job-title">Behandler video</h1>
+          <p id="job-source" class="muted"></p>
+        </div>
+        <span id="job-badge" class="badge"></span>
+      </div>
+
+      <div id="progress-card" class="card">
+        <div class="progress-row">
+          <div class="progress" role="progressbar" aria-labelledby="status-text" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressbar">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+          <span id="progress-pct" class="muted">0 %</span>
+        </div>
+        <p id="status-text" class="status-text" aria-live="polite">Venter i kø …</p>
+        <ol id="steps" class="steps" aria-label="Steg"></ol>
+      </div>
+
+      <div id="job-error" class="alert error" role="alert" hidden>
+        <h2>Det gikk ikke</h2>
+        <p id="job-error-text"></p>
+        <a class="btn secondary" href="/">Prøv en annen video</a>
+      </div>
+
+      <div id="job-warning" class="alert warning" role="status" hidden></div>
+
+      <section id="results" aria-labelledby="results-title" hidden>
+        <h2 id="results-title">Klippene dine</h2>
+        <p id="results-empty" class="muted" hidden>Ingen klipp ble laget.</p>
+        <ul id="clips" class="clips"></ul>
+      </section>
+    </section>
+  </main>
+
+  <template id="clip-template">
+    <li class="clip card">
+      <div class="clip-media">
+        <video class="clip-video" controls preload="none" playsinline></video>
+        <div class="clip-placeholder" hidden><div class="spinner" aria-hidden="true"></div><span>Rendres …</span></div>
+        <span class="clip-duration"></span>
+      </div>
+      <div class="clip-body">
+        <div class="clip-head">
+          <h3 class="clip-title"></h3>
+          <span class="score" title="Anslått potensial (0–100)"></span>
+        </div>
+        <p class="clip-hook"></p>
+        <p class="clip-error alert error small" hidden></p>
+        <div class="clip-actions">
+          <a class="btn primary small clip-download" download>Last ned</a>
+          <form class="restyle">
+            <select class="restyle-select" aria-label="Undertekststil">
+              <option value="bold">Fet</option>
+              <option value="clean">Ren</option>
+              <option value="karaoke">Karaoke</option>
+            </select>
+            <button type="submit" class="btn secondary small">Render på nytt</button>
+          </form>
+        </div>
+      </div>
+    </li>
+  </template>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
