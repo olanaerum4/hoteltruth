@@ -1,19 +1,16 @@
-import Link from "next/link";
-import { Rocket } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { AppNav } from "@/components/app-nav";
+import { Logo } from "@/components/logo";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="bg-card flex items-center gap-4 border-b p-3 md:w-56 md:flex-col md:items-stretch md:border-r md:border-b-0 md:p-4">
-        <Link href="/dashboard" className="flex items-center gap-2 px-3 py-2 font-semibold">
-          <Rocket className="size-5" /> <span className="hidden sm:inline">AutoPost</span>
-        </Link>
-        <AppNav email={user.email} />
+    <div className="flex min-h-screen flex-col bg-slate-50/50 md:flex-row">
+      <aside className="sticky top-0 z-20 flex items-center gap-4 border-b bg-white px-4 py-3 md:h-screen md:w-64 md:flex-col md:items-stretch md:gap-8 md:border-r md:border-b-0 md:p-5">
+        <Logo href="/dashboard" className="md:px-1" />
+        <AppNav email={user.email} name={user.name} />
       </aside>
-      <main className="flex-1 p-4 md:p-8">
+      <main className="flex-1 px-4 py-6 md:px-10 md:py-10">
         <div className="mx-auto max-w-5xl">{children}</div>
       </main>
     </div>

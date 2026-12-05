@@ -12,10 +12,10 @@ export const telegram: PlatformDefinition = {
   maxCaptionLength: 1024, // caption limit with media (4096 for text-only)
   supports: { text: true, image: true, video: true },
   credentialFields: [
-    { key: "botToken", label: "Bot-token", type: "password", placeholder: "123456:ABC-DEF...", help: "Fra @BotFather" },
-    { key: "chatId", label: "Chat-ID / kanal", placeholder: "@minkanal eller -100123456789", help: "Boten må være admin i kanalen" },
+    { key: "botToken", label: "Bot token", type: "password", placeholder: "123456:ABC-DEF...", help: "From @BotFather" },
+    { key: "chatId", label: "Chat ID / channel", placeholder: "@mychannel or -100123456789", help: "The bot must be an admin of the channel" },
   ],
-  setupHint: "Lag en bot med @BotFather, legg den til som admin i kanalen din.",
+  setupHint: "Create a bot with @BotFather and add it as an admin of your channel.",
   async publish({ caption, media, credentials }) {
     const base = `https://api.telegram.org/bot${credentials.botToken}`;
     let res: TgResponse;

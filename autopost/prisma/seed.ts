@@ -16,7 +16,7 @@ async function main() {
     await db.post.create({
       data: {
         userId: user.id,
-        caption: "Første planlagte post 🚀 publiseres automatisk om 2 minutter!",
+        caption: "First scheduled post 🚀 goes out automatically in 2 minutes!",
         status: "SCHEDULED",
         scheduledAt: inMinutes(2),
         targets: { create: [{ platform: "x" }, { platform: "linkedin" }, { platform: "discord" }] },
@@ -25,7 +25,7 @@ async function main() {
     await db.post.create({
       data: {
         userId: user.id,
-        caption: "Ukesoppsummering – kommer i morgen tidlig ☀️",
+        caption: "Weekly recap – coming tomorrow morning ☀️",
         status: "SCHEDULED",
         scheduledAt: inMinutes(60 * 18),
         targets: { create: [{ platform: "facebook" }, { platform: "mastodon" }] },
@@ -34,13 +34,13 @@ async function main() {
     await db.post.create({
       data: {
         userId: user.id,
-        caption: "Idé til neste kampanje (utkast)",
+        caption: "Idea for the next campaign (draft)",
         status: "DRAFT",
         targets: { create: [{ platform: "x" }] },
       },
     });
   }
-  console.log(`Seed ferdig. Logg inn med ${email} / demo1234`);
+  console.log(`Seed done. Sign in with ${email} / demo1234`);
 }
 
 main().finally(() => db.$disconnect());

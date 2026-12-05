@@ -12,7 +12,7 @@ export const youtube: PlatformDefinition = {
   maxCaptionLength: 5000,
   supports: { text: false, image: false, video: true },
   requiresMedia: true,
-  setupHint: "Logg inn med Google-kontoen som eier kanalen.",
+  setupHint: "Sign in with the Google account that owns the channel.",
   oauth: {
     authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
     tokenUrl: "https://oauth2.googleapis.com/token",
@@ -27,12 +27,12 @@ export const youtube: PlatformDefinition = {
         { headers: { authorization: `Bearer ${t.access_token}` }, label: "YouTube" }
       );
       const ch = r.items?.[0];
-      if (!ch) throw new PublishError("Google-kontoen har ingen YouTube-kanal");
+      if (!ch) throw new PublishError("This Google account has no YouTube channel");
       return { label: ch.snippet.title, credentials: { ...tokenCredentials(t), channelId: ch.id } };
     },
   },
   async publish({ caption, media, credentials: c }) {
-    if (!media || media.type !== "video") throw new PublishError("YouTube krever video");
+    if (!media || media.type !== "video") throw new PublishError("YouTube requires a video");
     const buf = await media.getBuffer();
     const firstLine = caption.split("\n")[0].trim();
     const title = (firstLine || media.filename).slice(0, 100);
@@ -51,7 +51,7 @@ export const youtube: PlatformDefinition = {
       }),
     });
     const location = init.headers.get("location");
-    if (!init.ok || !location) throw new PublishError(`YouTube init feilet (${init.status}): ${(await init.text()).slice(0, 300)}`, init.status >= 500);
+    if (!init.ok || !location) throw new PublishError(`YouTube init failed (${init.status}): ${(await init.text()).slice(0, 300)}`, init.status >= 500);
 
     const video = await fetchJson<{ id: string }>(location, {
       method: "PUT",

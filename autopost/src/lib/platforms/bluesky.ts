@@ -22,11 +22,11 @@ export const bluesky: PlatformDefinition = {
   maxCaptionLength: 300,
   supports: { text: true, image: true, video: false },
   credentialFields: [
-    { key: "handle", label: "Handle", placeholder: "deg.bsky.social" },
-    { key: "appPassword", label: "App-passord", type: "password", help: "Innstillinger → Personvern og sikkerhet → App-passord" },
-    { key: "service", label: "PDS-server", type: "url", placeholder: "https://bsky.social", optional: true },
+    { key: "handle", label: "Handle", placeholder: "you.bsky.social" },
+    { key: "appPassword", label: "App password", type: "password", help: "Settings → Privacy and security → App passwords" },
+    { key: "service", label: "PDS server", type: "url", placeholder: "https://bsky.social", optional: true },
   ],
-  setupHint: "Bruk et app-passord, ikke ditt vanlige passord.",
+  setupHint: "Use an app password, not your regular password.",
   async publish({ caption, media, credentials }) {
     const service = credentials.service || "https://bsky.social";
     const s = await login(service, credentials.handle, credentials.appPassword);
@@ -34,9 +34,9 @@ export const bluesky: PlatformDefinition = {
 
     let embed: Record<string, unknown> | undefined;
     if (media) {
-      if (media.type !== "image") throw new PublishError("Video til Bluesky er ikke støttet ennå i MVP-en");
+      if (media.type !== "image") throw new PublishError("Video uploads to Bluesky are not supported yet");
       const buf = await media.getBuffer();
-      if (buf.length > 1_000_000) throw new PublishError("Bluesky tillater maks ~1 MB per bilde");
+      if (buf.length > 1_000_000) throw new PublishError("Bluesky allows max ~1 MB per image");
       const up = await fetchJson<{ blob: unknown }>(`${service}/xrpc/com.atproto.repo.uploadBlob`, {
         method: "POST",
         headers: { ...auth, "content-type": media.mime },
@@ -62,7 +62,7 @@ export const bluesky: PlatformDefinition = {
   async verify(c) {
     try {
       const s = await login(c.service || "https://bsky.social", c.handle, c.appPassword);
-      return { ok: true, message: `Logget inn som @${s.handle}` };
+      return { ok: true, message: `Signed in as @${s.handle}` };
     } catch (e) {
       return { ok: false, message: (e as Error).message };
     }

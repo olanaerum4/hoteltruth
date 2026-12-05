@@ -41,8 +41,8 @@ export function isOwnMediaRef(ref: string) {
 
 /** Local-mode upload (blob mode uploads straight from the browser). */
 export async function saveLocalUpload(file: File): Promise<string> {
-  if (!ALLOWED_TYPES.includes(file.type)) throw new Error("Filtypen støttes ikke (JPG, PNG, WebP, GIF, MP4, MOV, WebM)");
-  if (file.size > MAX_UPLOAD_BYTES) throw new Error("Filen er for stor (maks 500 MB)");
+  if (!ALLOWED_TYPES.includes(file.type)) throw new Error("Unsupported file type (JPG, PNG, WebP, GIF, MP4, MOV, WebM)");
+  if (file.size > MAX_UPLOAD_BYTES) throw new Error("File is too large (max 500 MB)");
   const ext = path.extname(file.name).toLowerCase().replace(/[^.a-z0-9]/g, "").slice(0, 6) || ".bin";
   const key = `${randomUUID()}${ext}`;
   await mkdir(UPLOAD_DIR, { recursive: true });
@@ -58,7 +58,7 @@ function localPath(key: string) {
 export async function readMedia(ref: string): Promise<Buffer> {
   if (isUrl(ref)) {
     const res = await fetch(ref);
-    if (!res.ok) throw new Error(`Kunne ikke hente media (${res.status})`);
+    if (!res.ok) throw new Error(`Could not fetch media (${res.status})`);
     return Buffer.from(await res.arrayBuffer());
   }
   return readFile(localPath(ref));

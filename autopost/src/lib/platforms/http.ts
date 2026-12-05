@@ -11,7 +11,7 @@ export async function fetchJson<T = unknown>(url: string, init: RequestInit & { 
   if (!res.ok) {
     const detail = typeof body === "string" ? body : JSON.stringify(body);
     throw new PublishError(
-      `${init.label ?? "API"} svarte ${res.status}: ${detail.slice(0, 300)}`,
+      `${init.label ?? "API"} responded ${res.status}: ${detail.slice(0, 300)}`,
       res.status >= 500 || res.status === 429
     );
   }

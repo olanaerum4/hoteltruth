@@ -3,24 +3,22 @@
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Upload, X, Send, CalendarClock, FileText, FlaskConical, Zap } from "lucide-react";
 import { upload } from "@vercel/blob/client";
+import { Upload, X, Send, CalendarClock, FileText, FlaskConical, Zap, Check, Loader2, Film, ImageIcon } from "lucide-react";
 import type { PlatformInfo } from "@/lib/platforms";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 type Mode = "now" | "schedule" | "draft";
+type Props = { platforms: PlatformInfo[]; connected: string[]; storage: "blob" | "local"; demo: boolean };
 
 function toLocalInput(d: Date) {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-
-type Props = { platforms: PlatformInfo[]; connected: string[]; storage: "blob" | "local"; demo: boolean };
 
 /** Local mode: multipart POST with progress via XHR. */
 function uploadLocal(file: File, onProgress: (p: number) => void): Promise<string> {
@@ -32,12 +30,24 @@ function uploadLocal(file: File, onProgress: (p: number) => void): Promise<strin
     xhr.upload.onprogress = (ev) => ev.lengthComputable && onProgress(Math.round((ev.loaded / ev.total) * 100));
     xhr.onload = () => {
       const body = JSON.parse(xhr.responseText || "{}");
-      if (xhr.status >= 400) reject(new Error(body.error ?? "Opplasting feilet"));
+      if (xhr.status >= 400) reject(new Error(body.error ?? "Upload failed"));
       else resolve(body.url);
     };
-    xhr.onerror = () => reject(new Error("Nettverksfeil under opplasting"));
+    xhr.onerror = () => reject(new Error("Network error during upload"));
     xhr.send(fd);
   });
+}
+
+function Section({ title, hint, children }: { title: string; hint?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="shadow-soft rounded-2xl border bg-white p-6">
+      <div className="mb-4">
+        <h2 className="text-base font-semibold">{title}</h2>
+        {hint && <p className="text-muted-foreground mt-0.5 text-sm">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
 }
 
 export function NewPostForm({ platforms, connected, storage, demo }: Props) {
@@ -57,7 +67,7 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
 
   function pickFile(f: File | null | undefined) {
     if (!f) return;
-    if (!f.type.startsWith("image/") && !f.type.startsWith("video/")) return setError("Kun bilde eller video");
+    if (!f.type.startsWith("image/") && !f.type.startsWith("video/")) return setError("Please choose an image or a video");
     if (preview) URL.revokeObjectURL(preview);
     setFile(f);
     setPreview(URL.createObjectURL(f));
@@ -73,8 +83,8 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
 
   /** Why a platform can't take this post (null = compatible). */
   const incompatible = (p: PlatformInfo): string | null => {
-    if (mediaKind && !p.supports[mediaKind]) return `Støtter ikke ${mediaKind === "video" ? "video" : "bilder"}`;
-    if (!mediaKind && p.requiresMedia) return "Krever bilde/video";
+    if (mediaKind && !p.supports[mediaKind]) return `No ${mediaKind === "video" ? "video" : "image"} support`;
+    if (!mediaKind && p.requiresMedia) return "Needs image or video";
     return null;
   };
 
@@ -82,7 +92,6 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
   const limit = chosen.length ? Math.min(...chosen.map((p) => p.maxCaptionLength)) : null;
   const tooLong = chosen.filter((p) => caption.length > p.maxCaptionLength);
   const blocked = chosen.filter((p) => incompatible(p));
-
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   function quick(hoursFromNow?: number, tomorrowAt?: number) {
@@ -99,13 +108,12 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (selected.length === 0) return setError("Velg minst én plattform");
+    if (selected.length === 0) return setError("Select at least one platform");
     if (blocked.length) return setError(`${blocked.map((p) => p.name).join(", ")}: ${incompatible(blocked[0])}`);
-    if (tooLong.length) return setError(`Teksten er for lang for ${tooLong.map((p) => p.name).join(", ")}`);
+    if (tooLong.length) return setError(`Caption is too long for ${tooLong.map((p) => p.name).join(", ")}`);
 
     setProgress(0);
     try {
-      // 1) Upload media (straight to Vercel Blob in production)
       let media: { url: string; mime: string; size: number } | undefined;
       if (file) {
         const url =
@@ -124,7 +132,6 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
       }
       setProgress(100);
 
-      // 2) Create (and maybe publish) the post
       const res = await fetch("/api/posts", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -137,7 +144,7 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
         }),
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error ?? "Noe gikk galt");
+      if (!res.ok) throw new Error(body.error ?? "Something went wrong");
       router.push(mode === "now" ? `/posts/${body.id}` : `/dashboard?tab=${mode === "draft" ? "drafts" : "upcoming"}`);
       router.refresh();
     } catch (err) {
@@ -147,86 +154,79 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
   }
 
   const busy = progress !== null;
+  const whenLabel = new Date(when).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
   return (
-    <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_320px]">
+    <form onSubmit={submit} className="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
       <div className="flex flex-col gap-6">
-        {/* Media */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Media</CardTitle>
-            <CardDescription>Bilde eller video (valgfritt for tekstplattformer)</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {file && preview ? (
-              <div className="relative overflow-hidden rounded-lg border bg-black/5">
-                {mediaKind === "video" ? (
-                  <video src={preview} controls className="max-h-96 w-full object-contain" />
-                ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={preview} alt="" className="max-h-96 w-full object-contain" />
-                )}
-                <div className="flex items-center justify-between gap-2 border-t bg-white/80 px-3 py-2 text-xs dark:bg-black/60">
-                  <span className="truncate">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</span>
-                  <Button type="button" size="sm" variant="ghost" onClick={clearFile}><X /> Fjern</Button>
-                </div>
+        <Section title="Media" hint="Image or video – optional for text-friendly platforms.">
+          {file && preview ? (
+            <div className="overflow-hidden rounded-xl border bg-slate-50">
+              {mediaKind === "video" ? (
+                <video src={preview} controls className="max-h-[420px] w-full bg-black object-contain" />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={preview} alt="" className="max-h-[420px] w-full object-contain" />
+              )}
+              <div className="flex items-center justify-between gap-2 border-t bg-white px-4 py-2.5 text-sm">
+                <span className="flex min-w-0 items-center gap-2">
+                  {mediaKind === "video" ? <Film className="size-4 text-pink-600" /> : <ImageIcon className="size-4 text-pink-600" />}
+                  <span className="truncate font-medium">{file.name}</span>
+                  <span className="text-muted-foreground shrink-0">{(file.size / 1024 / 1024).toFixed(1)} MB</span>
+                </span>
+                <Button type="button" size="sm" variant="ghost" onClick={clearFile}><X /> Remove</Button>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files[0]); }}
-                className={cn(
-                  "text-muted-foreground flex w-full cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed p-10 transition-colors",
-                  dragging ? "border-foreground bg-accent" : "hover:bg-accent/50"
-                )}
-              >
-                <Upload className="size-8" />
-                <span className="text-sm">Dra og slipp, eller klikk for å velge fil</span>
-              </button>
-            )}
-            <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={(e) => pickFile(e.target.files?.[0])} />
-          </CardContent>
-        </Card>
-
-        {/* Caption */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Tekst</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            <Textarea
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              placeholder="Skriv caption, hashtags, lenker…"
-              className="min-h-36"
-            />
-            <div className="text-muted-foreground flex flex-wrap justify-between gap-2 text-xs">
-              <span>
-                {tooLong.length > 0 && (
-                  <span className="text-destructive">For lang for: {tooLong.map((p) => `${p.name} (${p.maxCaptionLength})`).join(", ")}</span>
-                )}
-              </span>
-              <span className={cn(limit !== null && caption.length > limit && "text-destructive font-medium")}>
-                {caption.length}{limit !== null && ` / ${limit}`}
-              </span>
             </div>
-          </CardContent>
-        </Card>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files[0]); }}
+              className={cn(
+                "flex w-full cursor-pointer flex-col items-center gap-3 rounded-xl border-2 border-dashed px-6 py-12 transition-colors",
+                dragging ? "border-pink-400 bg-pink-50" : "border-slate-200 hover:border-pink-300 hover:bg-pink-50/40"
+              )}
+            >
+              <span className="bg-brand flex size-12 items-center justify-center rounded-2xl text-white shadow-md shadow-pink-500/20">
+                <Upload className="size-5" />
+              </span>
+              <span className="text-sm font-medium">Drag & drop, or click to browse</span>
+              <span className="text-muted-foreground text-xs">MP4, MOV, WebM, JPG, PNG, WebP · up to 500 MB</span>
+            </button>
+          )}
+          <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={(e) => pickFile(e.target.files?.[0])} />
+        </Section>
 
-        {/* Platforms */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Plattformer</CardTitle>
-            <CardDescription>
-              <Zap className="inline size-3" /> Live = ekte posting via koblet konto
-              {demo && <> · <FlaskConical className="inline size-3" /> Demo = simulert (ingen konto koblet)</>}.{" "}
-              <Link href="/accounts" className="underline">Koble kontoer</Link>
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Section title="Caption">
+          <Textarea
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            placeholder="Write your caption, hashtags and links…"
+            className="min-h-40 resize-y rounded-xl text-[15px] leading-relaxed"
+          />
+          <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs">
+            <span className="text-rose-600">
+              {tooLong.length > 0 && `Too long for ${tooLong.map((p) => `${p.name} (${p.maxCaptionLength})`).join(", ")}`}
+            </span>
+            <span className={cn("text-muted-foreground tabular-nums", limit !== null && caption.length > limit && "font-semibold text-rose-600")}>
+              {caption.length}{limit !== null && ` / ${limit}`}
+            </span>
+          </div>
+        </Section>
+
+        <Section
+          title="Platforms"
+          hint={
+            <>
+              <Zap className="inline size-3 text-emerald-600" /> Live = connected account
+              {demo && <> · <FlaskConical className="inline size-3" /> Demo = simulated</>} ·{" "}
+              <Link href="/accounts" className="font-medium text-pink-700 hover:underline">Manage accounts</Link>
+            </>
+          }
+        >
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {platforms.map((p) => {
               const on = selected.includes(p.id);
               const reason = incompatible(p);
@@ -237,85 +237,133 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
                   key={p.id}
                   onClick={() => toggle(p.id)}
                   className={cn(
-                    "flex cursor-pointer flex-col items-start gap-1 rounded-lg border p-3 text-left transition-all",
-                    on ? "border-foreground ring-foreground/20 ring-2" : "hover:bg-accent/50",
-                    reason && !on && "opacity-50"
+                    "relative flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition-all",
+                    on ? "border-pink-400 bg-pink-50/60 ring-2 ring-pink-200" : "hover:border-slate-300 hover:bg-slate-50",
+                    reason && !on && "opacity-45"
                   )}
                 >
-                  <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", p.color)}>{p.name}</span>
-                  <span className="text-muted-foreground flex items-center gap-1 text-xs">
-                    {live ? <><Zap className="size-3 text-emerald-600" /> Live</> : demo ? <><FlaskConical className="size-3" /> Demo</> : "Ikke koblet"}
+                  <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold shadow-sm", p.color)}>
+                    {p.id === "x" ? "𝕏" : p.name[0]}
                   </span>
-                  {reason && <span className="text-destructive text-xs">{reason}</span>}
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">{p.name}</span>
+                    <span className="text-muted-foreground flex items-center gap-1 text-xs">
+                      {reason ? (
+                        <span className="text-rose-600">{reason}</span>
+                      ) : live ? (
+                        <><Zap className="size-3 text-emerald-600" /> Live</>
+                      ) : demo ? (
+                        <><FlaskConical className="size-3" /> Demo</>
+                      ) : (
+                        "Not connected"
+                      )}
+                    </span>
+                  </span>
+                  {on && (
+                    <span className="bg-brand absolute top-2 right-2 flex size-5 items-center justify-center rounded-full text-white">
+                      <Check className="size-3" />
+                    </span>
+                  )}
                 </button>
               );
             })}
-          </CardContent>
-        </Card>
+          </div>
+        </Section>
       </div>
 
-      {/* When */}
-      <div className="flex flex-col gap-6">
-        <Card className="lg:sticky lg:top-8">
-          <CardHeader>
-            <CardTitle>Når?</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="grid grid-cols-3 gap-1 rounded-lg border p-1">
-              {([
-                ["now", "Nå", Send],
-                ["schedule", "Planlegg", CalendarClock],
-                ["draft", "Utkast", FileText],
-              ] as const).map(([m, label, Icon]) => (
-                <button
-                  type="button"
-                  key={m}
-                  onClick={() => setMode(m)}
-                  className={cn(
-                    "flex cursor-pointer flex-col items-center gap-1 rounded-md py-2 text-xs font-medium",
-                    mode === m ? "bg-primary text-primary-foreground" : "hover:bg-accent"
-                  )}
-                >
-                  <Icon className="size-4" /> {label}
-                </button>
-              ))}
-            </div>
+      <div className="flex flex-col gap-6 lg:sticky lg:top-8">
+        <section className="shadow-soft rounded-2xl border bg-white p-5">
+          <h2 className="mb-4 text-base font-semibold">When?</h2>
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+            {([
+              ["now", "Now", Send],
+              ["schedule", "Schedule", CalendarClock],
+              ["draft", "Draft", FileText],
+            ] as const).map(([m, label, Icon]) => (
+              <button
+                type="button"
+                key={m}
+                onClick={() => setMode(m)}
+                className={cn(
+                  "flex cursor-pointer flex-col items-center gap-1 rounded-lg py-2 text-xs font-semibold transition-all",
+                  mode === m ? "bg-white text-pink-700 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                )}
+              >
+                <Icon className="size-4" /> {label}
+              </button>
+            ))}
+          </div>
 
-            {mode === "schedule" && (
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="when">Dato og tid</Label>
-                <Input id="when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required />
-                <div className="flex flex-wrap gap-1">
-                  <Button type="button" size="sm" variant="outline" onClick={() => quick(1)}>+1 t</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => quick(3)}>+3 t</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => quick(undefined, 9)}>I morgen 09</Button>
-                  <Button type="button" size="sm" variant="outline" onClick={() => quick(undefined, 18)}>I morgen 18</Button>
-                </div>
-                <p className="text-muted-foreground text-xs">
-                  Tidssone: {Intl.DateTimeFormat().resolvedOptions().timeZone}
-                </p>
+          {mode === "schedule" && (
+            <div className="mt-4 flex flex-col gap-2">
+              <Label htmlFor="when">Date & time</Label>
+              <Input id="when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} required className="h-10 rounded-lg" />
+              <div className="flex flex-wrap gap-1.5">
+                {([["+1h", () => quick(1)], ["+3h", () => quick(3)], ["Tomorrow 09:00", () => quick(undefined, 9)], ["Tomorrow 18:00", () => quick(undefined, 18)]] as const).map(
+                  ([label, fn]) => (
+                    <button key={label} type="button" onClick={fn} className="cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium hover:border-pink-300 hover:bg-pink-50">
+                      {label}
+                    </button>
+                  )
+                )}
               </div>
-            )}
-
-            <div className="text-muted-foreground text-xs">
-              {selected.length} plattform{selected.length === 1 ? "" : "er"} valgt
+              <p className="text-muted-foreground text-xs">Timezone: {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
             </div>
+          )}
 
-            {error && <p className="text-destructive text-sm">{error}</p>}
+          {error && <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
-            {busy && (
-              <div className="bg-muted h-2 overflow-hidden rounded-full">
-                <div className="bg-primary h-full transition-all" style={{ width: `${progress}%` }} />
-              </div>
+          {busy && (
+            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div className="bg-brand h-full transition-all" style={{ width: `${progress}%` }} />
+            </div>
+          )}
+
+          <Button type="submit" size="lg" disabled={busy} className="bg-brand mt-4 h-11 w-full rounded-xl shadow-md shadow-pink-500/20 hover:opacity-95">
+            {busy ? (
+              <><Loader2 className="animate-spin" /> {progress! < 100 ? `Uploading… ${progress}%` : mode === "now" ? "Publishing…" : "Saving…"}</>
+            ) : mode === "now" ? (
+              <><Send /> Publish now</>
+            ) : mode === "schedule" ? (
+              <><CalendarClock /> Schedule post</>
+            ) : (
+              <><FileText /> Save draft</>
             )}
+          </Button>
+        </section>
 
-            <Button type="submit" size="lg" disabled={busy}>
-              {busy
-                ? progress! < 100 ? `Laster opp… ${progress}%` : mode === "now" ? "Publiserer…" : "Lagrer…"
-                : mode === "now" ? <><Send /> Publiser nå</> : mode === "schedule" ? <><CalendarClock /> Planlegg post</> : <><FileText /> Lagre utkast</>}
-            </Button>
-          </CardContent>
-        </Card>
+        {/* Live preview */}
+        <section className="shadow-soft rounded-2xl border bg-white p-5">
+          <h2 className="mb-4 text-base font-semibold">Preview</h2>
+          <div className="mx-auto w-full max-w-[260px] rounded-[28px] border-[6px] border-slate-900 bg-slate-900 shadow-xl">
+            <div className="overflow-hidden rounded-[22px] bg-white">
+              <div className="flex items-center gap-2 px-3 py-2.5">
+                <span className="bg-brand size-6 rounded-full" />
+                <span className="text-xs font-semibold">yourbrand</span>
+              </div>
+              <div className="flex aspect-[4/5] items-center justify-center bg-slate-100">
+                {preview ? (
+                  mediaKind === "video" ? (
+                    <video src={preview} muted autoPlay loop playsInline className="size-full object-cover" />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={preview} alt="" className="size-full object-cover" />
+                  )
+                ) : (
+                  <ImageIcon className="size-8 text-slate-300" />
+                )}
+              </div>
+              <p className="line-clamp-4 px-3 py-2.5 text-[11px] leading-relaxed whitespace-pre-wrap text-slate-700">
+                <span className="font-semibold">yourbrand </span>
+                {caption || <span className="text-slate-400">Your caption will appear here…</span>}
+              </p>
+            </div>
+          </div>
+          <div className="text-muted-foreground mt-4 flex items-center justify-between text-xs">
+            <span>{selected.length} platform{selected.length === 1 ? "" : "s"}</span>
+            <span>{mode === "now" ? "Right away" : mode === "schedule" ? whenLabel : "Saved as draft"}</span>
+          </div>
+        </section>
       </div>
     </form>
   );

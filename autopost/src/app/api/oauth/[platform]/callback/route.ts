@@ -13,7 +13,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
   const { platform } = await params;
   const back = (q: string) => NextResponse.redirect(`${appUrl()}/accounts?${q}`);
   const def = getPlatform(platform);
-  if (!def?.oauth) return back("error=Ukjent+plattform");
+  if (!def?.oauth) return back("error=Unknown+platform");
 
   const url = new URL(req.url);
   const jar = await cookies();
@@ -29,10 +29,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ platform
     saved = raw ? decryptJson(raw) : null;
   } catch {}
   if (!userId || !saved || saved.userId !== userId || saved.state !== url.searchParams.get("state"))
-    return back("error=Ugyldig+eller+utl%C3%B8pt+innlogging+%E2%80%93+pr%C3%B8v+igjen");
+    return back("error=Invalid+or+expired+login+%E2%80%93+please+try+again");
 
   const code = url.searchParams.get("code");
-  if (!code) return back("error=Mangler+kode");
+  if (!code) return back("error=Missing+code");
 
   try {
     const tokens = await exchangeCode(def, code, saved.verifier);

@@ -51,7 +51,7 @@ async function tokenRequest(def: PlatformDefinition, params: Record<string, stri
   const res = await fetch(o.tokenUrl, { method: "POST", headers, body });
   const json = (await res.json().catch(() => ({}))) as TokenSet & { error?: unknown; error_description?: string };
   if (!res.ok || !json.access_token) {
-    throw new PublishError(`${def.name} token-feil: ${json.error_description ?? JSON.stringify(json.error ?? json).slice(0, 300)}`);
+    throw new PublishError(`${def.name} token error: ${json.error_description ?? JSON.stringify(json.error ?? json).slice(0, 300)}`);
   }
   return json;
 }
@@ -89,7 +89,7 @@ export async function refreshIfNeeded(def: PlatformDefinition, creds: Record<str
   }
   if (def.auth !== "oauth" || !creds.refreshToken || !creds.expiresAt) return { creds, changed: false };
   if (Number(creds.expiresAt) - Date.now() > 5 * 60_000) return { creds, changed: false };
-  if (!isOAuthConfigured(def)) throw new PublishError(`${def.name}-appen er ikke konfigurert (mangler OAuth-nøkler)`);
+  if (!isOAuthConfigured(def)) throw new PublishError(`The ${def.name} app is not configured (missing OAuth keys)`);
   const t = await tokenRequest(def, { grant_type: "refresh_token", refresh_token: creds.refreshToken });
   return { creds: { ...creds, ...tokenCredentials(t), refreshToken: t.refresh_token ?? creds.refreshToken }, changed: true };
 }

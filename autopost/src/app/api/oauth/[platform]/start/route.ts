@@ -12,7 +12,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ platfor
   if (!userId) return NextResponse.redirect(`${appUrl()}/login`);
   const def = getPlatform(platform);
   if (!def?.oauth || !isOAuthConfigured(def))
-    return NextResponse.redirect(`${appUrl()}/accounts?error=${encodeURIComponent(`${def?.name ?? platform} er ikke konfigurert`)}`);
+    return NextResponse.redirect(`${appUrl()}/accounts?error=${encodeURIComponent(`${def?.name ?? platform} is not configured`)}`);
 
   const { url, state, verifier } = buildAuthorizeUrl(def);
   (await cookies()).set(`oauth_${def.id}`, encryptJson({ state, verifier, userId }), {

@@ -32,10 +32,10 @@ export function LocalTime({ iso, relative = false }: { iso: string | Date | null
   if (!iso) return <span>—</span>;
   const d = new Date(iso);
   if (!current) return <time dateTime={d.toISOString()}>{d.toISOString().slice(0, 16).replace("T", " ")}</time>;
-  const abs = d.toLocaleString("nb-NO", { dateStyle: "medium", timeStyle: "short" });
+  const abs = d.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
   if (!relative) return <time dateTime={d.toISOString()}>{abs}</time>;
   const diffMin = Math.round((d.getTime() - current) / 60000);
-  const rtf = new Intl.RelativeTimeFormat("nb-NO", { numeric: "auto" });
+  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   const rel =
     Math.abs(diffMin) < 60
       ? rtf.format(diffMin, "minute")

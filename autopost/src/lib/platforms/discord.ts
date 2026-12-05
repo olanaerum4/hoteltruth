@@ -12,13 +12,13 @@ export const discord: PlatformDefinition = {
   credentialFields: [
     {
       key: "webhookUrl",
-      label: "Webhook-URL",
+      label: "Webhook URL",
       type: "url",
       placeholder: "https://discord.com/api/webhooks/...",
-      help: "Kanalinnstillinger → Integrasjoner → Webhooks → Ny webhook → Kopier URL",
+      help: "Channel settings → Integrations → Webhooks → New webhook → Copy URL",
     },
   ],
-  setupHint: "Enklest av alle: lag en webhook i en kanal og lim inn URL-en.",
+  setupHint: "The quickest one: create a webhook in a channel and paste its URL.",
   async publish({ caption, media, credentials }) {
     const url = `${credentials.webhookUrl}${credentials.webhookUrl.includes("?") ? "&" : "?"}wait=true`;
     const form = new FormData();
@@ -37,7 +37,7 @@ export const discord: PlatformDefinition = {
   async verify(c) {
     try {
       const r = await fetchJson<{ name: string }>(c.webhookUrl, { label: "Discord" });
-      return { ok: true, message: `Webhook «${r.name}» funnet` };
+      return { ok: true, message: `Found webhook “${r.name}”` };
     } catch (e) {
       return { ok: false, message: (e as Error).message };
     }

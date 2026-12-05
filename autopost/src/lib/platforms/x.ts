@@ -14,7 +14,7 @@ export const x: PlatformDefinition = {
   auth: "oauth",
   maxCaptionLength: 280,
   supports: { text: true, image: true, video: true },
-  setupHint: "Krever X-utviklerkonto. Posting med bilder/video krever et betalt API-nivå.",
+  setupHint: "Requires an X developer account. Media posting needs a paid API tier.",
   oauth: {
     authorizeUrl: "https://x.com/i/oauth2/authorize",
     tokenUrl: `${API}/oauth2/token`,
@@ -58,7 +58,7 @@ export const x: PlatformDefinition = {
         fin = await fetchJson<Proc>(`${API}/media/upload?command=STATUS&media_id=${id}`, { headers: auth, label: "X media status" });
       }
       if (fin.data.processing_info?.state === "failed")
-        throw new PublishError(`X avviste mediet: ${fin.data.processing_info.error?.message ?? "ukjent"}`);
+        throw new PublishError(`X rejected the media: ${fin.data.processing_info.error?.message ?? "unknown"}`);
       mediaIds.push(id);
     }
 
