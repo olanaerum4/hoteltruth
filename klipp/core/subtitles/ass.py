@@ -1,0 +1,213 @@
+"""Generering av ASS-undertekster med ordvis utheving."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from core.llm.chunking import ends_sentence
+from core.subtitles.styles import SubtitleStyle, ass_color
+from core.transcribe.base import Word
+
+
+def format_time(seconds: float) -> str:
+    """Sekunder -> ASS-tid `H:MM:SS.cc` (hundredeler)."""
+    cs_total = max(0, round(seconds * 100))
+    h, rem = divmod(cs_total, 360_000)
+    m, rem = divmod(rem, 6000)
+    s, cs = divmod(rem, 100)
+    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
+
+
+def escape_text(text: str) -> str:
+    """Gjør transkribert tekst trygg i en Dialogue-linje.
+
+    `{` og `}` starter/avslutter override-blokker og `\\` starter kommandoer som `\\N`,
+    så de byttes med synlige, ufarlige tegn. Linjeskift og tabulatorer blir mellomrom.
+    """
+    out = text.replace("\\", "/").replace("{", "(").replace("}", ")")
+    return " ".join(out.split())
+
+
+@dataclass(frozen=True)
+class Cue:
+    words: tuple[Word, ...]
+    start: float
+    end: float
+
+
+def group_words(
+    words: list[Word],
+    *,
+    max_chars: int,
+    max_lines: int,
+    max_gap: float = 0.8,
+    max_seconds: float = 3.5,
+) -> list[Cue]:
+    """Grupperer ord i korte undertekstbiter som passer på `max_lines` linjer."""
+    budget = max_chars * max_lines
+    cues: list[list[Word]] = []
+    cur: list[Word] = []
+    for w in words:
+        if cur:
+            length = len(" ".join(x.text for x in cur)) + 1 + len(w.text)
+            if (
+                length > budget
+                or w.start - cur[-1].end > max_gap
+                or w.end - cur[0].start > max_seconds
+                or ends_sentence(cur[-1])
+            ):
+                cues.append(cur)
+                cur = []
+        cur.append(w)
+    if cur:
+        cues.append(cur)
+    out: list[Cue] = []
+    for i, ws in enumerate(cues):
+        next_start = cues[i + 1][0].start if i + 1 < len(cues) else None
+        hold = 0.35 if next_start is None else min(0.35, max(0.0, next_start - ws[-1].end))
+        out.append(Cue(tuple(ws), ws[0].start, ws[-1].end + hold))
+    return out
+
+
+def wrap(tokens: list[str], max_chars: int, max_lines: int) -> list[list[int]]:
+    """Fordeler tokens på så få linjer som mulig (maks `max_lines`) og balanserer linjelengdene.
+
+    Velger antall linjer slik at ingen linje er lengre enn `max_chars` når det går, og
+    minimerer deretter den lengste linjen (dynamisk programmering over bruddpunkter).
+    """
+    n = len(tokens)
+    if n == 0:
+        return []
+
+    def span(i: int, j: int) -> int:  # lengden av tokens[i:j] med mellomrom
+        return sum(len(t) for t in tokens[i:j]) + (j - i - 1)
+
+    best: list[list[int]] = [list(range(n))]
+    for lines in range(1, min(max_lines, n) + 1):
+        # cost[k][j]: minste mulige lengste linje når tokens[:j] fordeles på k linjer
+        inf = float("inf")
+        cost = [[inf] * (n + 1) for _ in range(lines + 1)]
+        back = [[0] * (n + 1) for _ in range(lines + 1)]
+        cost[0][0] = 0
+        for k in range(1, lines + 1):
+            for j in range(k, n + 1):
+                for i in range(k - 1, j):
+                    c = max(cost[k - 1][i], span(i, j))
+                    if c < cost[k][j]:
+                        cost[k][j], back[k][j] = c, i
+        breaks: list[list[int]] = []
+        j = n
+        for k in range(lines, 0, -1):
+            i = back[k][j]
+            breaks.insert(0, list(range(i, j)))
+            j = i
+        best = breaks
+        if cost[lines][n] <= max_chars:
+            break
+    return best
+
+
+def _cue_text(cue: Cue, style: SubtitleStyle, active: int | None) -> str:
+    tokens = [escape_text(w.text) for w in cue.words]
+    if style.uppercase:
+        tokens = [t.upper() for t in tokens]
+    rendered: list[str] = []
+    hl = ass_color(style.highlight_color)
+    for i, tok in enumerate(tokens):
+        if active == i and style.highlight == "color":
+            rendered.append(f"{{\\c{hl}}}{tok}{{\\r}}")
+        elif active == i and style.highlight == "pop":
+            rendered.append(f"{{\\c{hl}\\fscx112\\fscy112}}{tok}{{\\r}}")
+        else:
+            rendered.append(tok)
+    lines = wrap(tokens, style.max_chars_per_line, style.max_lines)
+    return "\\N".join(" ".join(rendered[i] for i in line) for line in lines)
+
+
+def build_header(style: SubtitleStyle, width: int, height: int, font: str) -> str:
+    size = style.px(style.font_size, height)
+    outline = style.px(style.outline, height) if style.outline else 0
+    shadow = style.px(style.shadow, height) if style.shadow else 0
+    margin_h = round(width * 0.07)
+    margin_v = style.px(style.margin_v, height)
+    fields = [
+        "Default",
+        font.replace(",", " "),
+        str(size),
+        ass_color(style.primary),
+        ass_color(style.highlight_color),
+        ass_color(style.outline_color),
+        ass_color(style.back_color, style.back_alpha),
+        "-1" if style.bold else "0",
+        "0",
+        "0",
+        "0",
+        "100",
+        "100",
+        "0",
+        "0",
+        str(style.border_style),
+        str(outline),
+        str(shadow),
+        "2",
+        str(margin_h),
+        str(margin_h),
+        str(margin_v),
+        "1",
+    ]
+    return (
+        "[Script Info]\n"
+        "; Generert av klipp\n"
+        "ScriptType: v4.00+\n"
+        f"PlayResX: {width}\n"
+        f"PlayResY: {height}\n"
+        "WrapStyle: 2\n"
+        "ScaledBorderAndShadow: yes\n"
+        "YCbCr Matrix: TV.709\n\n"
+        "[V4+ Styles]\n"
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
+        "Alignment, MarginL, MarginR, MarginV, Encoding\n"
+        f"Style: {','.join(fields)}\n\n"
+        "[Events]\n"
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+    )
+
+
+def _dialogue(start: float, end: float, text: str) -> str:
+    return f"Dialogue: 0,{format_time(start)},{format_time(end)},Default,,0,0,0,,{text}\n"
+
+
+def generate_ass(
+    words: list[Word],
+    *,
+    clip_start: float,
+    clip_end: float,
+    style: SubtitleStyle,
+    width: int,
+    height: int,
+    font: str = "DejaVu Sans",
+) -> str:
+    """Lager en komplett ASS-fil for ett klipp. Tider er relative til klippets start."""
+    duration = clip_end - clip_start
+    inside = [
+        Word(
+            w.text, max(0.0, w.start - clip_start), min(duration, w.end - clip_start), w.probability
+        )
+        for w in words
+        if w.end > clip_start and w.start < clip_end and w.text.strip()
+    ]
+    cues = group_words(inside, max_chars=style.max_chars_per_line, max_lines=style.max_lines)
+    out = [build_header(style, width, height, font)]
+    for cue in cues:
+        cue_end = min(cue.end, duration)
+        if style.highlight == "none":
+            out.append(_dialogue(cue.start, cue_end, _cue_text(cue, style, None)))
+            continue
+        for i, w in enumerate(cue.words):
+            start = cue.start if i == 0 else w.start
+            end = cue.words[i + 1].start if i + 1 < len(cue.words) else cue_end
+            if round(end * 100) <= round(start * 100):
+                continue
+            out.append(_dialogue(start, end, _cue_text(cue, style, i)))
+    return "".join(out)

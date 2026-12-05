@@ -38,3 +38,12 @@
 - Kandidater fra alle chunks dedupliseres (overlapp > 30 %) og rangeres etter score.
 - Kostnadskontroll: `LLMBudget` håndhever maks kall og tokens per jobb før hvert kall og logger tokenforbruket per kall.
 - `AnthropicClient` med structured outputs (`output_config.format`), effort, server-side fallback og mapping av SDK-feil til `TransientLLMError`/`LLMError`. `FakeLLMClient` gjør det mulig å kjøre en demo uten API-nøkkel.
+
+## M6 – Rendering ✅
+- ASS-generator: grupperer ord i korte undertekstbiter (setningsslutt, pauser, maks tegn og varighet), balansert linjeskift med dynamisk programmering, tider relative til klippstart og avgrenset til klippet, og escaping av `{ } \`.
+- Tre stiler (`bold` med gul utheving av aktivt ord, `clean` med boks bak teksten, `karaoke` med grønn «pop»-utheving). Størrelsene er relative til videohøyden.
+- 9:16 senterbeskjæring med partallsdimensjoner, deretter skalering til `OUTPUT_WIDTH×OUTPUT_HEIGHT` (1080×1920).
+- `subtitles`-filteret får stien escapet i to nivåer (opsjon + filtergraf). Integrasjonstesten renderer i en mappe med mellomrom og apostrof.
+- Miniatyrbilde (540 px bredt) hentes fra det ferdige klippet, slik at underteksten synes.
+- Parallell rendering med `ThreadPoolExecutor(RENDER_CONCURRENCY)`. Loggkonteksten følger med inn i trådene. Jobben feiler bare hvis alle klippene feiler.
+- Testene verifiserer oppløsning, varighet, codec, at undertekstene faktisk er brent inn (pikselsammenligning) og at ny rendering er idempotent.
