@@ -28,16 +28,24 @@ Innstillinger → **Utvikling** → **Ny applikasjon** (scope `write`) → kopie
 
 ---
 
-## Facebook + Instagram (Meta) — `META_APP_ID`, `META_APP_SECRET`
-1. [developers.facebook.com](https://developers.facebook.com/apps) → **Create app** → *Other* → *Business*.
-2. Legg til **Facebook Login for Business** → *Settings* → Valid OAuth Redirect URIs:
-   `…/api/oauth/facebook/callback` og `…/api/oauth/instagram/callback`.
-3. Tillatelser som brukes: `pages_show_list`, `pages_manage_posts`, `pages_read_engagement`,
-   `instagram_basic`, `instagram_content_publish`, `business_management`.
-4. Mens appen er i *Development*-modus fungerer den for deg og testbrukere med rolle i appen — perfekt for eget bruk.
-   For andre brukere kreves *App Review*.
-5. Instagram må være en **Business/Creator-konto koblet til en Facebook-side**. Krever Vercel Blob (Instagram henter filen fra en offentlig URL) og JPEG for bilder.
-6. Har du flere sider: sett `FACEBOOK_PAGE_ID` for å velge hvilken.
+## Instagram — `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`
+Bruker «Instagram API with Instagram Login» – **ingen Facebook-side nødvendig**.
+1. Instagram-appen: *Innstillinger → Kontotype og verktøy → Bytt til profesjonell konto* (Business eller Creator, gratis).
+2. [developers.facebook.com/apps](https://developers.facebook.com/apps) → **Create app** → use case
+   **«Manage messaging & content on Instagram»** → gi appen navnet *AutoPost* → opprett.
+3. I use casen → **API setup with Instagram login**. Her står **Instagram app ID** og **Instagram app secret** (de er
+   *forskjellige* fra Meta-appens App ID).
+4. Samme side → **Set up Instagram business login** → *Business login settings* → OAuth redirect URI:
+   `{APP_URL}/api/oauth/instagram/callback`
+5. **App roles → Roles → Add people → Instagram Tester** → ditt Instagram-brukernavn. Godta invitasjonen i
+   Instagram: *Innstillinger → Nettstedtillatelser → Apper og nettsteder → Testerinvitasjoner*.
+6. Mens appen er i *Development*-modus fungerer den for deg (og andre testere) – perfekt for eget bruk.
+7. Bilder må være **JPEG**. Videoer publiseres som **Reels**.
+
+## Facebook-side (Meta) — `META_APP_ID`, `META_APP_SECRET`
+1. [developers.facebook.com](https://developers.facebook.com/apps) → **Create app** → use case «Manage everything on your Page».
+2. Legg til **Facebook Login for Business** → Valid OAuth Redirect URIs: `{APP_URL}/api/oauth/facebook/callback`.
+3. Tillatelser: `pages_show_list`, `pages_manage_posts`, `pages_read_engagement`. Har du flere sider: sett `FACEBOOK_PAGE_ID`.
 
 ## YouTube (Google) — `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 1. [console.cloud.google.com](https://console.cloud.google.com) → nytt prosjekt → **APIs & Services** → aktiver **YouTube Data API v3**.
@@ -46,11 +54,20 @@ Innstillinger → **Utvikling** → **Ny applikasjon** (scope `write`) → kopie
 4. Uverifiserte prosjekter laster opp som **private**. Søk verifisering/audit for offentlige videoer. Vertikale videoer < 60 s blir Shorts.
 
 ## TikTok — `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`
-1. [developers.tiktok.com](https://developers.tiktok.com) → **Manage apps** → Create app.
-2. Legg til produktene **Login Kit** og **Content Posting API** (skru på *Direct Post*).
-3. Scopes: `user.info.basic`, `video.publish`, `video.upload`. Redirect: `…/api/oauth/tiktok/callback`.
-4. Før appen er godkjent (audit) kan den kun poste **SELF_ONLY** (privat). Etter godkjenning: sett `TIKTOK_PRIVACY_LEVEL=PUBLIC_TO_EVERYONE`.
-5. Bildeposter: TikTok henter bildet fra URL → verifiser Blob-domenet ditt under *URL properties* i TikTok-portalen.
+1. [developers.tiktok.com](https://developers.tiktok.com) → logg inn med TikTok → **Manage apps → Connect an app**.
+2. App-detaljer:
+   - **App icon:** `public/icon.png` i dette repoet (1024×1024)
+   - **Category:** *Productivity* (eller lignende) · **Platform:** *Web* → Website URL: `{APP_URL}`
+   - **Terms of Service URL:** `{APP_URL}/terms` · **Privacy Policy URL:** `{APP_URL}/privacy`
+3. **Add products:** *Login Kit* og *Content Posting API* (slå på **Direct Post**).
+4. Login Kit → **Redirect URI:** `{APP_URL}/api/oauth/tiktok/callback`
+5. **Scopes:** `user.info.basic`, `video.upload`, `video.publish`.
+6. **Test med en gang uten godkjenning:** slå på **Sandbox** øverst, legg til TikTok-kontoen din under
+   *Sandbox settings → Target users*, og bruk sandbox-appens *Client key/secret*.
+7. Før appen er godkjent (audit) publiseres alt som **privat (SELF_ONLY)**. Send inn til review (*Submit for review*)
+   og sett deretter `TIKTOK_PRIVACY_LEVEL=PUBLIC_TO_EVERYONE`.
+8. TikTok-*bilder* hentes fra en URL som må verifiseres (*URL properties*). Videoer lastes opp direkte og fungerer uten dette.
+9. Merk: TikTok-reviewere må kunne åpne `/terms` og `/privacy`. Er Vercel Authentication på, må den slås av før innsending.
 
 ## X — `X_CLIENT_ID`, `X_CLIENT_SECRET`
 1. [developer.x.com](https://developer.x.com) → Project + App → **User authentication settings**:

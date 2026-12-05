@@ -29,7 +29,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => 
   if (p.startsWith("/api/v1/media/")) return json({ id: "m1", url: "https://x/m1" });
   if (p === "/api/v1/statuses") return json({ id: "s1", url: "https://masto/s1" });
   // Meta
-  if (u.hostname.endsWith("facebook.com")) {
+  if (u.hostname.endsWith("facebook.com") || u.hostname === "graph.instagram.com") {
     if (p.endsWith("/feed") || p.endsWith("/photos")) return json({ id: "p1", post_id: "page_p1" });
     if (p.endsWith("/videos")) return json({ id: "v1" });
     if (p.endsWith("/media")) return json({ id: "container1" });

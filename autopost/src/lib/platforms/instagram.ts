@@ -1,11 +1,17 @@
 import type { PlatformDefinition } from "./types";
 import { PublishError, hasMediaPublicUrl } from "./types";
-import { graph, listPages, metaOAuth, sleep } from "./meta";
+import { graph, sleep } from "./meta";
+import { tokenCredentials } from "@/lib/oauth";
 
 /**
- * Instagram (Business/Creator account linked to a Facebook Page) via the Graph API.
+ * Instagram via "Instagram API with Instagram Login" (Business/Creator account, no Facebook Page needed).
  * Flow: create media container (Instagram pulls the file from a PUBLIC url) → wait until FINISHED → media_publish.
+ * Tokens are long-lived (60 days) and refreshed automatically when < 7 days remain.
  */
+const VERSION = process.env.META_GRAPH_VERSION || "v23.0";
+const IG = `https://graph.instagram.com/${VERSION}`;
+const ig = <T>(path: string, opts: Parameters<typeof graph>[1] = {}) => graph<T>(path, { ...opts, base: IG });
+
 export const instagram: PlatformDefinition = {
   id: "instagram",
   name: "Instagram",
@@ -14,30 +20,69 @@ export const instagram: PlatformDefinition = {
   maxCaptionLength: 2200,
   supports: { text: false, image: true, video: true },
   requiresMedia: true,
-  setupHint: "Krever Instagram Business/Creator-konto koblet til en Facebook-side.",
-  oauth: metaOAuth(
-    ["pages_show_list", "pages_read_engagement", "instagram_basic", "instagram_content_publish", "business_management"],
-    async (t) => {
-      const pages = await listPages(t.access_token);
-      const page = pages.find((p) => p.instagram_business_account);
-      if (!page?.instagram_business_account)
-        throw new PublishError("Fant ingen Instagram Business-konto. Koble Instagram til en Facebook-side først.");
-      const ig = page.instagram_business_account;
-      return {
-        label: ig.username ? `@${ig.username}` : page.name,
-        credentials: { igUserId: ig.id, accessToken: page.access_token, username: ig.username ?? "" },
+  setupHint: "Krever Instagram Business- eller Creator-konto (gratis å bytte i Instagram-appen).",
+  oauth: {
+    authorizeUrl: "https://www.instagram.com/oauth/authorize",
+    tokenUrl: "https://api.instagram.com/oauth/access_token",
+    scopes: ["instagram_business_basic", "instagram_business_content_publish"],
+    scopeSeparator: ",",
+    clientIdEnv: "INSTAGRAM_APP_ID",
+    clientSecretEnv: "INSTAGRAM_APP_SECRET",
+    extraAuthParams: { enable_fb_login: "0", force_authentication: "1" },
+    async exchangeCode({ code, redirectUri, clientId, clientSecret }) {
+      // 1) short-lived token
+      const res = await fetch("https://api.instagram.com/oauth/access_token", {
+        method: "POST",
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          grant_type: "authorization_code",
+          redirect_uri: redirectUri,
+          code,
+        }),
+      });
+      const raw = (await res.json().catch(() => ({}))) as {
+        access_token?: string;
+        data?: { access_token: string }[];
+        error_message?: string;
+        error?: { message?: string };
       };
-    }
-  ),
+      const short = raw.access_token ?? raw.data?.[0]?.access_token;
+      if (!res.ok || !short) throw new PublishError(`Instagram token-feil: ${raw.error_message ?? raw.error?.message ?? res.status}`);
+      // 2) long-lived token (60 days)
+      const long = await graph<{ access_token: string; expires_in: number }>("/access_token", {
+        base: "https://graph.instagram.com",
+        params: { grant_type: "ig_exchange_token", client_secret: clientSecret, access_token: short },
+      });
+      return { access_token: long.access_token, expires_in: long.expires_in };
+    },
+    refreshWindowMs: 7 * 24 * 3600_000,
+    async refresh(c) {
+      const r = await graph<{ access_token: string; expires_in: number }>("/refresh_access_token", {
+        base: "https://graph.instagram.com",
+        params: { grant_type: "ig_refresh_token", access_token: c.accessToken },
+      });
+      return tokenCredentials(r);
+    },
+    async onConnected(t) {
+      const me = await ig<{ id: string; user_id?: string; username: string }>("/me", {
+        params: { fields: "id,user_id,username", access_token: t.access_token },
+      });
+      return {
+        label: `@${me.username}`,
+        credentials: { ...tokenCredentials(t), igUserId: me.user_id ?? me.id, username: me.username },
+      };
+    },
+  },
   async publish({ caption, media, credentials: c }) {
     if (!media) throw new PublishError("Instagram krever bilde eller video");
     if (!hasMediaPublicUrl(media))
       throw new PublishError("Instagram henter media fra en offentlig URL – aktiver Vercel Blob (BLOB_READ_WRITE_TOKEN)");
     if (media.type === "image" && media.mime !== "image/jpeg")
-      throw new PublishError("Instagram godtar kun JPEG-bilder via API-et");
+      throw new PublishError("Instagram godtar kun JPEG-bilder – lagre bildet som .jpg og prøv igjen");
 
     const token = c.accessToken;
-    const container = await graph<{ id: string }>(`/${c.igUserId}/media`, {
+    const container = await ig<{ id: string }>(`/${c.igUserId}/media`, {
       method: "POST",
       params:
         media.type === "video"
@@ -47,7 +92,7 @@ export const instagram: PlatformDefinition = {
 
     // Wait for Instagram to process the upload (videos can take a while)
     for (let i = 0; i < 50; i++) {
-      const s = await graph<{ status_code: string; status?: string }>(`/${container.id}`, {
+      const s = await ig<{ status_code: string; status?: string }>(`/${container.id}`, {
         params: { fields: "status_code,status", access_token: token },
       });
       if (s.status_code === "FINISHED") break;
@@ -57,11 +102,11 @@ export const instagram: PlatformDefinition = {
       await sleep(5000);
     }
 
-    const pub = await graph<{ id: string }>(`/${c.igUserId}/media_publish`, {
+    const pub = await ig<{ id: string }>(`/${c.igUserId}/media_publish`, {
       method: "POST",
       params: { creation_id: container.id, access_token: token },
     });
-    const info = await graph<{ permalink?: string }>(`/${pub.id}`, { params: { fields: "permalink", access_token: token } }).catch(
+    const info = await ig<{ permalink?: string }>(`/${pub.id}`, { params: { fields: "permalink", access_token: token } }).catch(
       () => ({}) as { permalink?: string }
     );
     return { externalId: pub.id, externalUrl: info.permalink };
