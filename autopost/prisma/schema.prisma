@@ -1,0 +1,71 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String            @id @default(cuid())
+  email        String            @unique
+  name         String?
+  passwordHash String
+  createdAt    DateTime          @default(now())
+  posts        Post[]
+  accounts     PlatformAccount[]
+}
+
+/// A connected social account. `credentials` is a JSON blob whose shape is
+/// defined by the platform module (see src/lib/platforms/*).
+model PlatformAccount {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform    String
+  label       String
+  credentials String
+  createdAt   DateTime     @default(now())
+  targets     PostTarget[]
+
+  @@unique([userId, platform])
+}
+
+/// status: DRAFT | SCHEDULED | PUBLISHING | PUBLISHED | PARTIAL | FAILED
+model Post {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  caption     String
+  mediaPath   String?
+  mediaType   String?
+  mediaMime   String?
+  scheduledAt DateTime?
+  publishedAt DateTime?
+  status      String       @default("DRAFT")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  targets     PostTarget[]
+
+  @@index([status, scheduledAt])
+}
+
+/// One row per (post, platform). status: PENDING | PUBLISHED | FAILED
+model PostTarget {
+  id          String           @id @default(cuid())
+  postId      String
+  post        Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
+  platform    String
+  accountId   String?
+  account     PlatformAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  status      String           @default("PENDING")
+  simulated   Boolean          @default(false)
+  externalId  String?
+  externalUrl String?
+  error       String?
+  attempts    Int              @default(0)
+  publishedAt DateTime?
+
+  @@unique([postId, platform])
+}

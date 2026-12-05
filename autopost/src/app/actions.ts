@@ -1,0 +1,60 @@
+"use server";
+
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { db } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { getPlatform } from "@/lib/platforms";
+
+export type ActionState = { error?: string; ok?: string } | undefined;
+
+const registerSchema = z.object({
+  name: z.string().trim().max(80).optional(),
+  email: z.string().trim().toLowerCase().email("Ugyldig e-post"),
+  password: z.string().min(8, "Passordet må ha minst 8 tegn"),
+});
+
+export async function registerUser(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const parsed = registerSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const { email, password, name } = parsed.data;
+  if (await db.user.findUnique({ where: { email } })) return { error: "E-posten er allerede registrert" };
+  await db.user.create({ data: { email, name: name || null, passwordHash: await bcrypt.hash(password, 10) } });
+  return { ok: "Konto opprettet" };
+}
+
+export async function connectAccount(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const user = await requireUser();
+  const def = getPlatform(String(form.get("platform")));
+  if (!def) return { error: "Ukjent plattform" };
+
+  const credentials: Record<string, string> = {};
+  for (const f of def.credentialFields) {
+    const v = String(form.get(f.key) ?? "").trim();
+    if (!v && !f.optional) return { error: `${f.label} mangler` };
+    if (v) credentials[f.key] = v;
+  }
+
+  let message = "Koblet til";
+  if (def.verify) {
+    const r = await def.verify(credentials);
+    if (!r.ok) return { error: `Kunne ikke verifisere: ${r.message}` };
+    message = r.message ?? message;
+  }
+
+  const label = String(form.get("label") || def.name);
+  await db.platformAccount.upsert({
+    where: { userId_platform: { userId: user.id, platform: def.id } },
+    create: { userId: user.id, platform: def.id, label, credentials: JSON.stringify(credentials) },
+    update: { label, credentials: JSON.stringify(credentials) },
+  });
+  revalidatePath("/accounts");
+  return { ok: message };
+}
+
+export async function disconnectAccount(form: FormData) {
+  const user = await requireUser();
+  await db.platformAccount.deleteMany({ where: { userId: user.id, platform: String(form.get("platform")) } });
+  revalidatePath("/accounts");
+}
