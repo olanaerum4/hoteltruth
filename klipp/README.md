@@ -77,6 +77,18 @@ Anslagene gjelder en video på 10 minutter (~1 500 ord) med standardinnstillinge
 | Rendering av 4 klipp à 30–60 s | 0 kr | ca. 1–4 min |
 | **Totalt** | **under 5 øre med Haiku** | **ca. 5–12 min** |
 
+### Kostnadseksempel i praksis
+
+Tallene er målt på den faktiske prompten: en video på 10 minutter gir ~1 400 ord, 160 linjer og ett LLM-kall på ~4 000–5 000 input-tokens. 30 minutter gir to kall (~12 k tokens) og 60 minutter fire kall (~24 k tokens). Output er JSON-svaret pluss tenking, typisk 1 000–2 500 tokens per kall. «Verst» betyr én revisjonsrunde.
+
+| Per video | Haiku 5.5 | Sonnet 5.5 | Opus 5.5 |
+|---|---|---|---|
+| 10 min, typisk | $0.001 | $0.02 | $0.05 |
+| 10 min, verst | $0.003 | $0.06 | $0.12 |
+| 60 min, typisk | $0.006 | $0.13 | $0.27 |
+
+**Eksempel – en skaper med 100 videoer à 30 min i måneden:** Haiku ≈ $0.40 (~4 kr), Sonnet ≈ $7 (~75 kr), Opus ≈ $15 (~160 kr) per måned. Whisper og rendering kjører på egen maskin og koster bare strøm. På en skyserver betaler du for serveren (fast månedspris), ikke per video.
+
 Det faktiske forbruket logges per kall (`llm call` med `input_tokens`/`output_tokens`) og summeres på jobben (`llm_calls`, `llm_input_tokens`, `llm_output_tokens` i databasen). Prometheus-tellerne `klipp_llm_tokens_total` og `klipp_llm_calls_total` ligger på `/metrics`. Lange videoer deles i vinduer på 20 minutter, så kostnaden vokser omtrent lineært med lengden. Grensene i `LLM_MAX_*` stopper løpske jobber.
 
 ## Drift og observerbarhet
