@@ -31,7 +31,7 @@ export const tiktok: PlatformDefinition = {
   maxCaptionLength: 2200,
   supports: { text: false, image: true, video: true },
   requiresMedia: true,
-  setupHint: "Før TikTok-appen er godkjent (audit) blir poster private (kun deg).",
+  setupHint: "Until your TikTok app passes audit, posts are private (only you).",
   oauth: {
     authorizeUrl: "https://www.tiktok.com/v2/auth/authorize/",
     tokenUrl: `${API}/oauth/token/`,
@@ -51,7 +51,7 @@ export const tiktok: PlatformDefinition = {
     },
   },
   async publish({ caption, media, credentials: c }) {
-    if (!media) throw new PublishError("TikTok krever bilde eller video");
+    if (!media) throw new PublishError("TikTok requires an image or video");
     const privacy_level = process.env.TIKTOK_PRIVACY_LEVEL || "SELF_ONLY";
     let publishId: string;
 
@@ -77,11 +77,11 @@ export const tiktok: PlatformDefinition = {
           },
           body: new Uint8Array(buf.subarray(start, end)),
         });
-        if (!res.ok) throw new PublishError(`TikTok opplasting feilet (${res.status})`, true);
+        if (!res.ok) throw new PublishError(`TikTok upload failed (${res.status})`, true);
       }
       publishId = init.publish_id;
     } else {
-      if (!hasMediaPublicUrl(media)) throw new PublishError("TikTok-bilder hentes fra offentlig URL – aktiver Vercel Blob");
+      if (!hasMediaPublicUrl(media)) throw new PublishError("TikTok photos are pulled from a public URL – enable Vercel Blob");
       const init = await tt<{ publish_id: string }>("/post/publish/content/init/", c.accessToken, {
         post_info: { title: caption.slice(0, 90), description: caption, privacy_level, disable_comment: false },
         source_info: { source: "PULL_FROM_URL", photo_cover_index: 0, photo_images: [media.publicUrl] },
@@ -98,7 +98,7 @@ export const tiktok: PlatformDefinition = {
         c.accessToken,
         { publish_id: publishId }
       );
-      if (s.status === "FAILED") throw new PublishError(`TikTok avviste posten: ${s.fail_reason ?? "ukjent"}`);
+      if (s.status === "FAILED") throw new PublishError(`TikTok rejected the post: ${s.fail_reason ?? "unknown"}`);
       if (s.status === "PUBLISH_COMPLETE") {
         const postId = s.publicaly_available_post_id?.[0];
         return { externalId: String(postId ?? publishId), externalUrl: postId ? `https://www.tiktok.com/video/${postId}` : undefined };

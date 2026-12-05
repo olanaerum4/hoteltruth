@@ -11,13 +11,13 @@ export async function simulatePublish(
   def: Pick<PlatformDefinition, "id" | "name" | "supports" | "requiresMedia" | "maxCaptionLength">,
   input: PublishInput
 ): Promise<PublishResult> {
-  if (def.requiresMedia && !input.media) throw new PublishError(`${def.name} krever bilde eller video`);
+  if (def.requiresMedia && !input.media) throw new PublishError(`${def.name} requires an image or video`);
   if (input.media && !def.supports[input.media.type])
-    throw new PublishError(`${def.name} støtter ikke ${input.media.type === "video" ? "video" : "bilder"}`);
+    throw new PublishError(`${def.name} does not support ${input.media.type === "video" ? "videos" : "images"}`);
   if (input.caption.length > def.maxCaptionLength)
-    throw new PublishError(`Teksten er for lang for ${def.name} (maks ${def.maxCaptionLength})`);
+    throw new PublishError(`Caption is too long for ${def.name} (max ${def.maxCaptionLength})`);
 
   await new Promise((r) => setTimeout(r, 300 + Math.random() * 600));
-  if (Math.random() < Number(process.env.SIMULATE_FAILURE_RATE ?? 0)) throw new PublishError(`Simulert feil fra ${def.name}`, true);
+  if (Math.random() < Number(process.env.SIMULATE_FAILURE_RATE ?? 0)) throw new PublishError(`Simulated error from ${def.name}`, true);
   return { externalId: `demo_${randomUUID().slice(0, 12)}` };
 }

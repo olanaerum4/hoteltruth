@@ -12,18 +12,18 @@ export type ActionState = { error?: string; ok?: string } | undefined;
 
 const registerSchema = z.object({
   name: z.string().trim().max(80).optional(),
-  email: z.string().trim().toLowerCase().email("Ugyldig e-post"),
-  password: z.string().min(8, "Passordet må ha minst 8 tegn"),
+  email: z.string().trim().toLowerCase().email("Invalid email"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
 export async function registerUser(_prev: ActionState, form: FormData): Promise<ActionState> {
   // ALLOW_SIGNUP: "on" (anyone), "off" (nobody), "first" (only until the first account exists)
   const signup = process.env.ALLOW_SIGNUP ?? "on";
-  if (signup === "off" || (signup === "first" && (await db.user.count()) > 0)) return { error: "Registrering er stengt" };
+  if (signup === "off" || (signup === "first" && (await db.user.count()) > 0)) return { error: "Sign-ups are closed" };
   const parsed = registerSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const { email, password, name } = parsed.data;
-  if (await db.user.findUnique({ where: { email } })) return { error: "E-posten er allerede registrert" };
+  if (await db.user.findUnique({ where: { email } })) return { error: "That email is already registered" };
   await db.user.create({ data: { email, name: name || null, passwordHash: await bcrypt.hash(password, 10) } });
   return { ok: "Konto opprettet" };
 }
@@ -31,19 +31,19 @@ export async function registerUser(_prev: ActionState, form: FormData): Promise<
 export async function connectAccount(_prev: ActionState, form: FormData): Promise<ActionState> {
   const user = await requireUser();
   const def = getPlatform(String(form.get("platform")));
-  if (!def || def.auth !== "credentials") return { error: "Ukjent plattform" };
+  if (!def || def.auth !== "credentials") return { error: "Unknown platform" };
 
   const credentials: Record<string, string> = {};
   for (const f of def.credentialFields ?? []) {
     const v = String(form.get(f.key) ?? "").trim();
-    if (!v && !f.optional) return { error: `${f.label} mangler` };
+    if (!v && !f.optional) return { error: `${f.label} is required` };
     if (v) credentials[f.key] = v;
   }
 
-  let message = "Koblet til";
+  let message = "Connected";
   if (def.verify) {
     const r = await def.verify(credentials);
-    if (!r.ok) return { error: `Kunne ikke verifisere: ${r.message}` };
+    if (!r.ok) return { error: `Could not verify: ${r.message}` };
     message = r.message ?? message;
   }
 

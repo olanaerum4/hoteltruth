@@ -10,8 +10,8 @@ export const mastodon: PlatformDefinition = {
   maxCaptionLength: 500,
   supports: { text: true, image: true, video: true },
   credentialFields: [
-    { key: "instanceUrl", label: "Instans-URL", type: "url", placeholder: "https://mastodon.social" },
-    { key: "accessToken", label: "Access token", type: "password", help: "Innstillinger → Utvikling → Ny applikasjon (scope: write)" },
+    { key: "instanceUrl", label: "Instance URL", type: "url", placeholder: "https://mastodon.social" },
+    { key: "accessToken", label: "Access token", type: "password", help: "Preferences → Development → New application (scope: write)" },
   ],
   async publish({ caption, media, credentials }) {
     const base = credentials.instanceUrl.replace(/\/$/, "");
@@ -47,7 +47,7 @@ export const mastodon: PlatformDefinition = {
         headers: { authorization: `Bearer ${c.accessToken}` },
         label: "Mastodon",
       });
-      return { ok: true, message: `Logget inn som @${r.acct}` };
+      return { ok: true, message: `Signed in as @${r.acct}` };
     } catch (e) {
       return { ok: false, message: (e as Error).message };
     }

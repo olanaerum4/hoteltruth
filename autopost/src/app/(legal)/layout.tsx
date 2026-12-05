@@ -1,13 +1,10 @@
-import Link from "next/link";
-import { Rocket } from "lucide-react";
+import { Logo } from "@/components/logo";
 
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 p-6 md:p-10">
-      <Link href="/" className="mb-8 flex items-center gap-2 font-semibold">
-        <Rocket className="size-5" /> AutoPost
-      </Link>
-      <article className="space-y-4 text-sm leading-relaxed [&_h1]:text-2xl [&_h1]:font-semibold [&_h2]:pt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_ul]:list-disc [&_ul]:pl-5">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-10 md:py-16">
+      <Logo className="mb-12" />
+      <article className="space-y-4 text-[15px] leading-relaxed text-slate-700 [&_h1]:text-4xl [&_h1]:font-bold [&_h1]:text-slate-900 [&_h2]:pt-6 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-slate-900 [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5">
         {children}
       </article>
     </main>

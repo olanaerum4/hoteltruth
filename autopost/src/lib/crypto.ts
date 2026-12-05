@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 /** AES-256-GCM for secrets at rest (connected-account tokens). Format: v1:<iv>:<tag>:<data> (base64url). */
 function key() {
   const secret = process.env.ENCRYPTION_KEY || process.env.NEXTAUTH_SECRET;
-  if (!secret) throw new Error("ENCRYPTION_KEY eller NEXTAUTH_SECRET må være satt");
+  if (!secret) throw new Error("ENCRYPTION_KEY or NEXTAUTH_SECRET must be set");
   return createHash("sha256").update(secret).digest();
 }
 

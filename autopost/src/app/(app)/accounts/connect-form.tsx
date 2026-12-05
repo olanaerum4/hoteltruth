@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { Loader2, Plus } from "lucide-react";
 import { connectAccount } from "@/app/actions";
 import type { PlatformInfo } from "@/lib/platforms";
 import { Button } from "@/components/ui/button";
@@ -13,22 +14,22 @@ export function ConnectForm({ platform }: { platform: PlatformInfo }) {
 
   if (!open)
     return (
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-        Koble til
+      <Button variant="outline" className="w-fit rounded-full" onClick={() => setOpen(true)}>
+        <Plus /> Connect
       </Button>
     );
 
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form action={action} className="flex flex-col gap-3 rounded-xl bg-slate-50 p-4">
       <input type="hidden" name="platform" value={platform.id} />
       <div className="grid gap-1.5">
-        <Label htmlFor={`${platform.id}-label`}>Navn på kontoen</Label>
-        <Input id={`${platform.id}-label`} name="label" placeholder={`Min ${platform.name}`} />
+        <Label htmlFor={`${platform.id}-label`}>Account name</Label>
+        <Input id={`${platform.id}-label`} name="label" placeholder={`My ${platform.name}`} className="bg-white" />
       </div>
       {(platform.credentialFields ?? []).map((f) => (
         <div key={f.key} className="grid gap-1.5">
           <Label htmlFor={`${platform.id}-${f.key}`}>
-            {f.label} {f.optional && <span className="text-muted-foreground font-normal">(valgfritt)</span>}
+            {f.label} {f.optional && <span className="text-muted-foreground font-normal">(optional)</span>}
           </Label>
           <Input
             id={`${platform.id}-${f.key}`}
@@ -37,15 +38,18 @@ export function ConnectForm({ platform }: { platform: PlatformInfo }) {
             placeholder={f.placeholder}
             required={!f.optional}
             autoComplete="off"
+            className="bg-white"
           />
           {f.help && <p className="text-muted-foreground text-xs">{f.help}</p>}
         </div>
       ))}
-      {state?.error && <p className="text-destructive text-sm">{state.error}</p>}
-      {state?.ok && <p className="text-sm text-emerald-600">{state.ok}</p>}
+      {state?.error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{state.error}</p>}
+      {state?.ok && <p className="text-sm text-emerald-700">{state.ok}</p>}
       <div className="flex gap-2">
-        <Button size="sm" type="submit" disabled={pending}>{pending ? "Verifiserer…" : "Lagre"}</Button>
-        <Button size="sm" type="button" variant="ghost" onClick={() => setOpen(false)}>Avbryt</Button>
+        <Button size="sm" type="submit" disabled={pending} className="rounded-full">
+          {pending && <Loader2 className="animate-spin" />} {pending ? "Verifying…" : "Save & verify"}
+        </Button>
+        <Button size="sm" type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
       </div>
     </form>
   );

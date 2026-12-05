@@ -10,7 +10,7 @@ import { ALLOWED_TYPES, MAX_UPLOAD_BYTES, saveLocalUpload, storageMode } from "@
  */
 export async function POST(req: Request) {
   const userId = await getUserId();
-  if (!userId) return NextResponse.json({ error: "Ikke innlogget" }, { status: 401 });
+  if (!userId) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
   if (storageMode() === "blob") {
     try {
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   }
 
   const file = (await req.formData()).get("file");
-  if (!(file instanceof File)) return NextResponse.json({ error: "Mangler fil" }, { status: 400 });
+  if (!(file instanceof File)) return NextResponse.json({ error: "Missing file" }, { status: 400 });
   try {
     return NextResponse.json({ url: await saveLocalUpload(file) });
   } catch (e) {

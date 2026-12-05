@@ -14,14 +14,14 @@ export function startScheduler() {
     g.__autopostBusy = true;
     try {
       const r = await processDuePosts();
-      if (r.processed > 0) console.log(`[scheduler] behandlet ${r.processed} post(er)`, r.results);
+      if (r.processed > 0) console.log(`[scheduler] processed ${r.processed} post(s)`, r.results);
     } catch (e) {
-      console.error("[scheduler] tick feilet", e);
+      console.error("[scheduler] tick failed", e);
     } finally {
       g.__autopostBusy = false;
     }
   };
   g.__autopostScheduler = setInterval(tick, interval);
   setTimeout(tick, 3000);
-  console.log(`[scheduler] startet (hvert ${interval / 1000}s)`);
+  console.log(`[scheduler] started (every ${interval / 1000}s)`);
 }

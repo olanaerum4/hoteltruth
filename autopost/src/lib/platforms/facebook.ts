@@ -11,11 +11,11 @@ export const facebook: PlatformDefinition = {
   auth: "oauth",
   maxCaptionLength: 63206,
   supports: { text: true, image: true, video: true },
-  setupHint: "Logg inn med Facebook og godkjenn tilgang til siden din.",
+  setupHint: "Sign in with Facebook and grant access to your Page.",
   oauth: metaOAuth(["pages_show_list", "pages_manage_posts", "pages_read_engagement"], async (t) => {
     const pages = await listPages(t.access_token);
     const page = pages.find((p) => p.id === process.env.FACEBOOK_PAGE_ID) ?? pages[0];
-    if (!page) throw new PublishError("Fant ingen Facebook-side på kontoen. Du må være admin for en side.");
+    if (!page) throw new PublishError("No Facebook Page found. You need to be an admin of a Page.");
     return { label: page.name, credentials: { pageId: page.id, accessToken: page.access_token } };
   }),
   async publish({ caption, media, credentials: c }) {

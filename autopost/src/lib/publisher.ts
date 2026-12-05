@@ -49,7 +49,7 @@ export async function publishPost(postId: string, opts: { force?: boolean } = {}
       const account = accounts.find((a) => a.platform === target.platform);
       const attempts = target.attempts + 1;
       try {
-        if (!def) throw new PublishError(`Ukjent plattform: ${target.platform}`);
+        if (!def) throw new PublishError(`Unknown platform: ${target.platform}`);
         let res;
         const simulated = !account;
         if (account) {
@@ -60,7 +60,7 @@ export async function publishPost(postId: string, opts: { force?: boolean } = {}
         } else if (process.env.DEMO_MODE !== "off") {
           res = await simulatePublish(def, { caption: post.caption, media, credentials: {} });
         } else {
-          throw new PublishError(`Ingen ${def.name}-konto er koblet til`);
+          throw new PublishError(`No ${def.name} account is connected`);
         }
 
         await db.postTarget.update({

@@ -63,7 +63,7 @@ export const linkedin: PlatformDefinition = {
           headers: { authorization: headers.authorization, "content-type": media.mime },
           body: new Uint8Array(buf),
         });
-        if (!up.ok) throw new PublishError(`LinkedIn bildeopplasting feilet (${up.status})`, true);
+        if (!up.ok) throw new PublishError(`LinkedIn image upload failed (${up.status})`, true);
         mediaUrn = init.value.image;
       } else {
         const init = await fetchJson<{
@@ -83,7 +83,7 @@ export const linkedin: PlatformDefinition = {
             headers: { "content-type": "application/octet-stream" },
             body: new Uint8Array(buf.subarray(part.firstByte, part.lastByte + 1)),
           });
-          if (!up.ok) throw new PublishError(`LinkedIn videoopplasting feilet (${up.status})`, true);
+          if (!up.ok) throw new PublishError(`LinkedIn video upload failed (${up.status})`, true);
           etags.push(up.headers.get("etag") ?? "");
         }
         await fetchJson(`${REST}/videos?action=finalizeUpload`, {
@@ -101,7 +101,7 @@ export const linkedin: PlatformDefinition = {
             label: "LinkedIn video status",
           });
           if (v.status === "AVAILABLE") break;
-          if (v.status === "PROCESSING_FAILED") throw new PublishError("LinkedIn kunne ikke behandle videoen");
+          if (v.status === "PROCESSING_FAILED") throw new PublishError("LinkedIn could not process the video");
           await new Promise((r) => setTimeout(r, 4000));
         }
         mediaUrn = init.value.video;
@@ -121,7 +121,7 @@ export const linkedin: PlatformDefinition = {
         isReshareDisabledByAuthor: false,
       }),
     });
-    if (!res.ok) throw new PublishError(`LinkedIn svarte ${res.status}: ${(await res.text()).slice(0, 300)}`, res.status >= 500);
+    if (!res.ok) throw new PublishError(`LinkedIn responded ${res.status}: ${(await res.text()).slice(0, 300)}`, res.status >= 500);
     const urn = res.headers.get("x-restli-id") ?? "";
     return { externalId: urn, externalUrl: urn ? `https://www.linkedin.com/feed/update/${urn}/` : undefined };
   },

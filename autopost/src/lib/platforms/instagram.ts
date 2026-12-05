@@ -20,7 +20,7 @@ export const instagram: PlatformDefinition = {
   maxCaptionLength: 2200,
   supports: { text: false, image: true, video: true },
   requiresMedia: true,
-  setupHint: "Krever Instagram Business- eller Creator-konto (gratis å bytte i Instagram-appen).",
+  setupHint: "Requires an Instagram Business or Creator account (free to switch in the Instagram app).",
   oauth: {
     authorizeUrl: "https://www.instagram.com/oauth/authorize",
     tokenUrl: "https://api.instagram.com/oauth/access_token",
@@ -48,7 +48,7 @@ export const instagram: PlatformDefinition = {
         error?: { message?: string };
       };
       const short = raw.access_token ?? raw.data?.[0]?.access_token;
-      if (!res.ok || !short) throw new PublishError(`Instagram token-feil: ${raw.error_message ?? raw.error?.message ?? res.status}`);
+      if (!res.ok || !short) throw new PublishError(`Instagram token error: ${raw.error_message ?? raw.error?.message ?? res.status}`);
       // 2) long-lived token (60 days)
       const long = await graph<{ access_token: string; expires_in: number }>("/access_token", {
         base: "https://graph.instagram.com",
@@ -75,11 +75,11 @@ export const instagram: PlatformDefinition = {
     },
   },
   async publish({ caption, media, credentials: c }) {
-    if (!media) throw new PublishError("Instagram krever bilde eller video");
+    if (!media) throw new PublishError("Instagram requires an image or video");
     if (!hasMediaPublicUrl(media))
-      throw new PublishError("Instagram henter media fra en offentlig URL – aktiver Vercel Blob (BLOB_READ_WRITE_TOKEN)");
+      throw new PublishError("Instagram fetches media from a public URL – enable Vercel Blob (BLOB_READ_WRITE_TOKEN)");
     if (media.type === "image" && media.mime !== "image/jpeg")
-      throw new PublishError("Instagram godtar kun JPEG-bilder – lagre bildet som .jpg og prøv igjen");
+      throw new PublishError("Instagram only accepts JPEG images – save the image as .jpg and try again");
 
     const token = c.accessToken;
     const container = await ig<{ id: string }>(`/${c.igUserId}/media`, {
@@ -97,8 +97,8 @@ export const instagram: PlatformDefinition = {
       });
       if (s.status_code === "FINISHED") break;
       if (s.status_code === "ERROR" || s.status_code === "EXPIRED")
-        throw new PublishError(`Instagram avviste mediet: ${s.status ?? s.status_code}`);
-      if (i === 49) throw new PublishError("Instagram brukte for lang tid på å behandle videoen", true);
+        throw new PublishError(`Instagram rejected the media: ${s.status ?? s.status_code}`);
+      if (i === 49) throw new PublishError("Instagram took too long to process the video", true);
       await sleep(5000);
     }
 

@@ -1,18 +1,20 @@
 import Link from "next/link";
-import { PlusCircle, CalendarClock, CheckCircle2, AlertTriangle, Plug } from "lucide-react";
+import { Plus, CalendarClock, CheckCircle2, AlertTriangle, Plug, ArrowRight } from "lucide-react";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PostCard } from "@/components/post-card";
+import { PageHeader } from "@/components/page-header";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { cn } from "@/lib/utils";
 
+export const metadata = { title: "Dashboard" };
+
 const TABS = {
-  upcoming: { label: "Planlagt", statuses: ["SCHEDULED", "PUBLISHING"] },
-  published: { label: "Publisert", statuses: ["PUBLISHED", "PARTIAL"] },
-  failed: { label: "Feilet", statuses: ["FAILED"] },
-  drafts: { label: "Utkast", statuses: ["DRAFT"] },
+  upcoming: { label: "Scheduled", statuses: ["SCHEDULED", "PUBLISHING"] },
+  published: { label: "Published", statuses: ["PUBLISHED", "PARTIAL"] },
+  failed: { label: "Failed", statuses: ["FAILED"] },
+  drafts: { label: "Drafts", statuses: ["DRAFT"] },
 };
 type TabKey = keyof typeof TABS;
 
@@ -34,47 +36,62 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const count = (...s: string[]) => counts.filter((c) => s.includes(c.status)).reduce((n, c) => n + c._count, 0);
 
   const stats = [
-    { label: "Planlagt", value: count("SCHEDULED", "PUBLISHING"), icon: CalendarClock, tab: "upcoming" },
-    { label: "Publisert", value: count("PUBLISHED", "PARTIAL"), icon: CheckCircle2, tab: "published" },
-    { label: "Feilet", value: count("FAILED"), icon: AlertTriangle, tab: "failed" },
-    { label: "Kontoer koblet", value: accounts, icon: Plug, href: "/accounts" },
+    { label: "Scheduled", value: count("SCHEDULED", "PUBLISHING"), icon: CalendarClock, tab: "upcoming", tone: "bg-sky-50 text-sky-600 ring-sky-100" },
+    { label: "Published", value: count("PUBLISHED", "PARTIAL"), icon: CheckCircle2, tab: "published", tone: "bg-emerald-50 text-emerald-600 ring-emerald-100" },
+    { label: "Failed", value: count("FAILED"), icon: AlertTriangle, tab: "failed", tone: "bg-rose-50 text-rose-600 ring-rose-100" },
+    { label: "Connected accounts", value: accounts, icon: Plug, href: "/accounts", tone: "bg-pink-50 text-pink-600 ring-pink-100" },
   ];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div>
       <AutoRefresh />
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Dashboard</h1>
-          <p className="text-muted-foreground text-sm">Hei{user.name ? `, ${user.name}` : ""}! Her er innholdet ditt.</p>
-        </div>
-        <Button asChild>
-          <Link href="/posts/new"><PlusCircle /> Ny post</Link>
-        </Button>
-      </div>
+      <PageHeader
+        title={`Welcome back${user.name ? `, ${user.name.split(" ")[0]}` : ""} 👋`}
+        description="Here's what's going out across your channels."
+        action={
+          <Button asChild size="lg" className="bg-brand rounded-full shadow-md shadow-pink-500/20 hover:opacity-95">
+            <Link href="/posts/new"><Plus /> New post</Link>
+          </Button>
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {accounts === 0 && (
+        <Link
+          href="/accounts"
+          className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-pink-200 bg-gradient-to-r from-pink-50 to-orange-50 px-5 py-4 text-sm transition-colors hover:border-pink-300"
+        >
+          <span>
+            <span className="font-semibold">Connect your first account</span>
+            <span className="text-muted-foreground"> – until then, posts run in demo mode.</span>
+          </span>
+          <ArrowRight className="size-4 text-pink-600" />
+        </Link>
+      )}
+
+      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map((s) => (
-          <Link key={s.label} href={s.href ?? `/dashboard?tab=${s.tab}`}>
-            <Card className="hover:bg-accent/50 gap-2 py-4 transition-colors">
-              <CardHeader className="flex-row items-center justify-between px-4">
-                <CardTitle className="text-muted-foreground text-sm font-medium">{s.label}</CardTitle>
-                <s.icon className="text-muted-foreground size-4" />
-              </CardHeader>
-              <CardContent className="px-4 text-2xl font-semibold">{s.value}</CardContent>
-            </Card>
+          <Link
+            key={s.label}
+            href={s.href ?? `/dashboard?tab=${s.tab}`}
+            className="shadow-soft rounded-2xl border bg-white p-5 transition-all hover:-translate-y-0.5 hover:shadow-lift"
+          >
+            <div className={cn("mb-4 flex size-10 items-center justify-center rounded-xl ring-1", s.tone)}>
+              <s.icon className="size-5" />
+            </div>
+            <p className="font-[family-name:var(--font-display)] text-3xl font-bold">{s.value}</p>
+            <p className="text-muted-foreground mt-0.5 text-sm">{s.label}</p>
           </Link>
         ))}
       </div>
 
-      <div className="flex gap-1 border-b">
+      <div className="mb-5 inline-flex rounded-full border bg-white p-1 shadow-sm">
         {(Object.keys(TABS) as TabKey[]).map((k) => (
           <Link
             key={k}
             href={`/dashboard?tab=${k}`}
             className={cn(
-              "-mb-px border-b-2 px-3 py-2 text-sm font-medium",
-              k === tab ? "border-foreground" : "text-muted-foreground hover:text-foreground border-transparent"
+              "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+              k === tab ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"
             )}
           >
             {TABS[k].label}
@@ -83,12 +100,18 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       </div>
 
       {posts.length === 0 ? (
-        <Card className="items-center py-12 text-center">
-          <p className="text-muted-foreground">Ingenting her ennå.</p>
-          <Button asChild variant="outline">
-            <Link href="/posts/new"><PlusCircle /> Lag din første post</Link>
+        <div className="flex flex-col items-center rounded-2xl border border-dashed bg-white px-6 py-16 text-center">
+          <div className="bg-brand mb-4 flex size-14 items-center justify-center rounded-2xl text-white shadow-lg shadow-pink-500/20">
+            <CalendarClock className="size-6" />
+          </div>
+          <h3 className="text-lg font-semibold">Nothing here yet</h3>
+          <p className="text-muted-foreground mt-1 mb-6 max-w-sm text-sm">
+            {tab === "upcoming" ? "Schedule a post and it will show up here until it goes live." : "Posts will appear here as you create them."}
+          </p>
+          <Button asChild className="rounded-full">
+            <Link href="/posts/new"><Plus /> Create a post</Link>
           </Button>
-        </Card>
+        </div>
       ) : (
         <div className="flex flex-col gap-3">
           {posts.map((p) => (
