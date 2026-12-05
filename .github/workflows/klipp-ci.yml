@@ -1,0 +1,19 @@
+name: klipp-ci
+on:
+  push:
+    paths: ["klipp/**"]
+  pull_request:
+    paths: ["klipp/**"]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: klipp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core
+      - run: uv sync
+      - run: make check
+      - run: make test

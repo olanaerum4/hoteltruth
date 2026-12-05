@@ -1,0 +1,121 @@
+"""Konfigurasjon hentet fra miljøvariabler (og eventuelt `.env`)."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+SubtitleStyleName = Literal["bold", "clean", "karaoke"]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", case_sensitive=False
+    )
+
+    # Generelt
+    environment: Literal["development", "test", "production"] = "development"
+    log_level: str = "INFO"
+    public_base_url: str = "http://localhost:8000"
+    secret_key: SecretStr = Field(
+        default=SecretStr("dev-insecure-change-me"),
+        description="Brukes til å signere nedlastingslenker.",
+    )
+
+    # Infrastruktur
+    database_url: str = "sqlite:///./data/klipp.db"
+    redis_url: str = "redis://localhost:6379/0"
+    celery_always_eager: bool = False
+    celery_concurrency: int = Field(default=2, ge=1)
+
+    # LLM
+    anthropic_api_key: SecretStr | None = None
+    anthropic_model: str = "claude-opus-5-5"
+    anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
+    anthropic_fallbacks: bool = True
+    llm_backend: Literal["anthropic", "fake"] = "anthropic"
+    llm_max_calls_per_job: int = Field(default=8, ge=1)
+    llm_max_tokens_per_job: int = Field(default=200_000, ge=1000)
+    llm_max_output_tokens: int = Field(default=8000, ge=256)
+    llm_max_revisions: int = Field(default=2, ge=0)
+    llm_chunk_seconds: float = Field(default=1200.0, gt=60)
+    llm_chunk_overlap_seconds: float = Field(default=60.0, ge=0)
+
+    # Transkribering
+    transcriber_backend: Literal["faster_whisper", "fake"] = "faster_whisper"
+    whisper_model: str = "small"
+    whisper_device: Literal["auto", "cpu", "cuda"] = "auto"
+    whisper_compute_type: str = "int8"
+    whisper_language: str | None = None
+
+    # Inndata
+    max_upload_mb: int = Field(default=2048, ge=1)
+    max_video_seconds: float = Field(default=3 * 3600, gt=0)
+    min_video_seconds: float = Field(default=20, ge=1)
+    download_timeout_seconds: int = Field(default=900, ge=10)
+
+    # Klipp
+    clip_count: int = Field(default=4, ge=1, le=10)
+    clip_min_seconds: float = Field(default=15.0, ge=3)
+    clip_max_seconds: float = Field(default=60.0, ge=5)
+    output_width: int = Field(default=1080, ge=144)
+    output_height: int = Field(default=1920, ge=256)
+    default_subtitle_style: SubtitleStyleName = "bold"
+    subtitle_font: str = "DejaVu Sans"
+
+    # Lagring
+    storage_backend: Literal["local"] = "local"
+    storage_root: Path = Path("./data/storage")
+    retention_hours: float = Field(default=48.0, gt=0)
+    signed_url_ttl_seconds: int = Field(default=3600, ge=60)
+
+    # Ytelse
+    render_concurrency: int = Field(default=2, ge=1)
+    ffmpeg_threads: int = Field(default=0, ge=0, description="0 = la ffmpeg velge")
+    ffmpeg_preset: str = "veryfast"
+
+    # API-beskyttelse
+    rate_limit_jobs_per_window: int = Field(default=5, ge=1)
+    rate_limit_window_seconds: int = Field(default=3600, ge=1)
+    max_request_mb: int | None = None
+
+    @field_validator("log_level")
+    @classmethod
+    def _upper(cls, v: str) -> str:
+        return v.upper()
+
+    @field_validator("whisper_language", "max_request_mb", "anthropic_api_key", mode="before")
+    @classmethod
+    def _empty_to_none(cls, v: object) -> object:
+        return None if v == "" else v
+
+    @model_validator(mode="after")
+    def _check(self) -> Settings:
+        if self.clip_min_seconds >= self.clip_max_seconds:
+            raise ValueError("CLIP_MIN_SECONDS må være mindre enn CLIP_MAX_SECONDS")
+        if self.output_width % 2 or self.output_height % 2:
+            raise ValueError("OUTPUT_WIDTH og OUTPUT_HEIGHT må være partall")
+        if (
+            self.environment == "production"
+            and self.secret_key.get_secret_value() == "dev-insecure-change-me"
+        ):
+            raise ValueError("SECRET_KEY må settes i produksjon")
+        return self
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def max_request_bytes(self) -> int:
+        mb = self.max_request_mb if self.max_request_mb is not None else self.max_upload_mb + 1
+        return mb * 1024 * 1024
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

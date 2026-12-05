@@ -1,0 +1,53 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel
+
+STEPS = ["queued", "download", "probe", "extract_audio", "transcribe", "select", "render", "done"]
+
+
+class ClipOut(BaseModel):
+    index: int
+    title: str
+    hook: str
+    reason: str
+    score: float
+    start: float
+    end: float
+    duration: float
+    subtitle_style: str
+    status: str
+    width: int | None
+    height: int | None
+    video_url: str | None
+    thumbnail_url: str | None
+    download_url: str | None
+    error: str | None = None
+
+
+class ErrorOut(BaseModel):
+    code: str
+    message: str
+
+
+class JobOut(BaseModel):
+    id: str
+    status: str
+    step: str | None
+    steps: list[str] = STEPS
+    progress: float
+    source_type: str
+    source: str | None
+    title: str | None
+    duration_seconds: float | None
+    subtitle_style: str
+    created_at: datetime
+    finished_at: datetime | None
+    error: ErrorOut | None
+    clips: list[ClipOut]
+
+
+class RerenderIn(BaseModel):
+    subtitle_style: Literal["bold", "clean", "karaoke"]
