@@ -17,7 +17,9 @@ const registerSchema = z.object({
 });
 
 export async function registerUser(_prev: ActionState, form: FormData): Promise<ActionState> {
-  if (process.env.ALLOW_SIGNUP === "off") return { error: "Registrering er stengt" };
+  // ALLOW_SIGNUP: "on" (anyone), "off" (nobody), "first" (only until the first account exists)
+  const signup = process.env.ALLOW_SIGNUP ?? "on";
+  if (signup === "off" || (signup === "first" && (await db.user.count()) > 0)) return { error: "Registrering er stengt" };
   const parsed = registerSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const { email, password, name } = parsed.data;

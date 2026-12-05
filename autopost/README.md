@@ -49,7 +49,7 @@ npm run dev
    - `DATABASE_URL` = «Transaction pooler» (port 6543) + `?pgbouncer=true&connection_limit=1`
    - `DIRECT_URL` = «Session pooler» / direct (port 5432)
 2. **Vercel:** importer repoet, sett *Root Directory* = `autopost`. Under *Storage* → lag en **Blob**-store og koble den til prosjektet (gir `BLOB_READ_WRITE_TOKEN`).
-3. **Miljøvariabler** (se `.env.example`): `DATABASE_URL`, `DIRECT_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL` + `APP_URL` (= din URL), `CRON_SECRET`, `SCHEDULER=off`, `DEMO_MODE=off`, `ALLOW_SIGNUP=off` (etter at du har laget brukeren din), og OAuth-nøklene du vil bruke.
+3. **Miljøvariabler** (se `.env.example`): `DATABASE_URL`, `DIRECT_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL` + `APP_URL` (= din URL), `CRON_SECRET`, `SCHEDULER=off`, `DEMO_MODE=off`, `ALLOW_SIGNUP=first` (kun første bruker kan registrere seg – deg), og OAuth-nøklene du vil bruke.
 4. Deploy. `vercel-build` kjører migreringene automatisk.
 5. **Publisering hvert minutt:** Vercel Hobby kjører cron bare én gang i døgnet, så la Supabase ringe appen. Kjør i Supabase SQL Editor:
 
