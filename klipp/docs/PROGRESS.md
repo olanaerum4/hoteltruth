@@ -29,3 +29,12 @@
 - `Transcript`/`Segment`/`Word` med JSON-serialisering og normalisering (monotone, ikke-overlappende ordtider).
 - `FasterWhisperTranscriber` (`word_timestamps=True`, VAD, modellen bufres per prosess) og `FakeTranscriber` for tester og demo.
 - Testen mot ekte whisper (`--run-real-models`) kunne ikke kjøres i dette miljøet fordi huggingface.co er blokkert av nettverksproxyen. Den er klar til å kjøres lokalt.
+
+## M5 – LLM-valg av øyeblikk ✅
+- Prompten `core/llm/prompts/select_moments_v1.txt` har redaktørrolle, kriterier, regler, transkripsjonsformat og tre few-shot-eksempler (inkludert et norsk eksempel og et «ingen gode klipp»-eksempel).
+- Transkripsjonen deles i fraselinjer `[START-END] tekst` der start og slutt er eksakte ordgrenser. Lange videoer chunkes i overlappende vinduer.
+- Validering: JSON-uttrekk (tåler kodegjerder), Pydantic-skjema, grenser for vinduet, start < slutt og overlapp. Tidsstempler snappes til nærmeste ordgrense (toleranse 1,5 s), for lange klipp kuttes på siste setningsslutt og for korte avvises.
+- Revisjon: ved feil sendes forrige svar og en punktliste med feil tilbake, opptil `LLM_MAX_REVISIONS` ganger. Beste delvise resultat beholdes.
+- Kandidater fra alle chunks dedupliseres (overlapp > 30 %) og rangeres etter score.
+- Kostnadskontroll: `LLMBudget` håndhever maks kall og tokens per jobb før hvert kall og logger tokenforbruket per kall.
+- `AnthropicClient` med structured outputs (`output_config.format`), effort, server-side fallback og mapping av SDK-feil til `TransientLLMError`/`LLMError`. `FakeLLMClient` gjør det mulig å kjøre en demo uten API-nøkkel.
