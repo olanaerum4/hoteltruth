@@ -421,6 +421,12 @@ def test_anthropic_client_request_shape():
     )
     assert "fallbacks" not in sdk2.kwargs and "format" not in sdk2.kwargs["output_config"]
 
+    sdk3 = FakeSDK(_resp())
+    AnthropicClient(
+        api_key=None, model="claude-haiku-5-5", fallbacks=True, sdk_client=sdk3
+    ).complete(system="s", messages=[], max_tokens=1)
+    assert "fallbacks" not in sdk3.kwargs and "betas" not in sdk3.kwargs
+
 
 def test_anthropic_client_refusal():
     c = AnthropicClient(api_key=None, model="m", sdk_client=FakeSDK(_resp(stop="refusal")))

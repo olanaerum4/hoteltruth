@@ -34,7 +34,7 @@ class Settings(BaseSettings):
 
     # LLM
     anthropic_api_key: SecretStr | None = None
-    anthropic_model: str = "claude-opus-5-5"
+    anthropic_model: str = "claude-haiku-5-5"
     anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
     anthropic_fallbacks: bool = True
     llm_backend: Literal["anthropic", "fake"] = "anthropic"

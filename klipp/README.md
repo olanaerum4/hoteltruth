@@ -53,7 +53,7 @@ Alle innstillinger leses fra miljøvariabler (se `.env.example`, som dokumentere
 | Variabel | Standard | Beskrivelse |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | – | Nøkkel til Claude. Påkrevd når `LLM_BACKEND=anthropic` |
-| `ANTHROPIC_MODEL` | `claude-opus-5-5` | Modell for valg av øyeblikk. `claude-sonnet-5-5` halverer LLM-kostnaden |
+| `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Modell for valg av øyeblikk. Haiku er billigst. `claude-sonnet-5-5` eller `claude-opus-5-5` gir trolig bedre utvalg, men koster 20–40 ganger mer |
 | `ANTHROPIC_EFFORT` | `low` | Hvor grundig modellen tenker (`low` … `max`). Høyere gir dyrere og tregere kall |
 | `LLM_MAX_CALLS_PER_JOB` / `LLM_MAX_TOKENS_PER_JOB` | 8 / 200 000 | Hard grense per jobb. Jobben stoppes med en tydelig feil hvis den nås |
 | `WHISPER_MODEL` / `WHISPER_DEVICE` | `small` / `auto` | Modellstørrelse og enhet (`cpu`/`cuda`) |
@@ -73,9 +73,9 @@ Anslagene gjelder en video på 10 minutter (~1 500 ord) med standardinnstillinge
 | Del | Kostnad | Tid (vanlig bærbar, CPU) |
 |---|---|---|
 | Transkribering (whisper `small`, lokalt) | 0 kr (egen CPU) | ca. 3–8 min |
-| Claude: ~6–7 k input-tokens + ~1–3 k output-tokens (inkludert tenking) | ca. **$0.05–0.10** med Opus 5.5 ($4/$20 per M tokens). Med én revisjon opptil ~$0.20. Sonnet 5.5 ($2/$10) halverer dette | 10–40 s |
+| Claude: ~6–7 k input-tokens + ~1–3 k output-tokens (inkludert tenking) | ca. **$0.002** (≈ 2 øre) med Haiku 5.5 ($0.10/$0.50 per M tokens). Sonnet 5.5 ($2/$10): ~$0.03–0.05. Opus 5.5 ($4/$20): ~$0.05–0.10 | 5–30 s |
 | Rendering av 4 klipp à 30–60 s | 0 kr | ca. 1–4 min |
-| **Totalt** | **under $0.25** | **ca. 5–12 min** |
+| **Totalt** | **under 5 øre med Haiku** | **ca. 5–12 min** |
 
 Det faktiske forbruket logges per kall (`llm call` med `input_tokens`/`output_tokens`) og summeres på jobben (`llm_calls`, `llm_input_tokens`, `llm_output_tokens` i databasen). Prometheus-tellerne `klipp_llm_tokens_total` og `klipp_llm_calls_total` ligger på `/metrics`. Lange videoer deles i vinduer på 20 minutter, så kostnaden vokser omtrent lineært med lengden. Grensene i `LLM_MAX_*` stopper løpske jobber.
 

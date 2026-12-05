@@ -58,7 +58,8 @@ class AnthropicClient:
         self.client = sdk_client
         self.model = model
         self.effort = effort
-        self.fallbacks = fallbacks
+        # Haiku har ikke server-side fallback ved avslag; parameteren sendes da ikke.
+        self.fallbacks = fallbacks and not model.startswith("claude-haiku")
 
     def complete(
         self,
