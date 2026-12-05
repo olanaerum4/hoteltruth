@@ -2,6 +2,8 @@
 import { platforms } from "../src/lib/platforms";
 import { buildAuthorizeUrl, exchangeCode, refreshIfNeeded } from "../src/lib/oauth";
 
+process.env.INSTAGRAM_APP_ID = "cid";
+process.env.INSTAGRAM_APP_SECRET = "secret";
 for (const k of ["META_APP", "GOOGLE_CLIENT", "TIKTOK_CLIENT", "X_CLIENT", "LINKEDIN_CLIENT"]) {
   process.env[k === "TIKTOK_CLIENT" ? "TIKTOK_CLIENT_KEY" : k === "META_APP" ? "META_APP_ID" : `${k}_ID`] = "cid";
   process.env[k === "META_APP" ? "META_APP_SECRET" : `${k}_SECRET`] = "secret";
@@ -15,6 +17,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => 
   const p = u.pathname;
   if (init.body instanceof URLSearchParams) tokenBodies.push(`${u.hostname}: ${init.body.toString()}`);
   if (p.endsWith("/oauth/access_token")) return json({ access_token: "meta-token", expires_in: 5184000 });
+  if (u.hostname === "graph.instagram.com" && p.endsWith("/me")) return json({ id: "app1", user_id: "ig1", username: "minbedrift" });
+  if (u.hostname === "graph.instagram.com") return json({ access_token: "new-at", expires_in: 5184000 });
   if (p.endsWith("/me/accounts"))
     return json({ data: [{ id: "pg1", name: "Min side", access_token: "page-token", instagram_business_account: { id: "ig1", username: "minbedrift" } }] });
   if (/token|accessToken/.test(p)) return json({ access_token: "new-at", refresh_token: "new-rt", expires_in: 3600 });
@@ -36,7 +40,11 @@ let failed = 0;
       const tokens = await exchangeCode(def, "the-code", verifier);
       const acc = await def.oauth!.onConnected(tokens);
       let refreshed = "n/a";
-      if (acc.credentials.refreshToken) {
+      if (def.oauth!.refresh) {
+        const r = await refreshIfNeeded(def, { ...acc.credentials, expiresAt: String(Date.now() + 1000) });
+        if (!r.changed || r.creds.accessToken !== "new-at") throw new Error("custom refresh failed");
+        refreshed = "ok (custom)";
+      } else if (acc.credentials.refreshToken) {
         const r = await refreshIfNeeded(def, { ...acc.credentials, expiresAt: String(Date.now() + 1000) });
         if (!r.changed || r.creds.accessToken !== "new-at") throw new Error("refresh failed");
         refreshed = "ok";

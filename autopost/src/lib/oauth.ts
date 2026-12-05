@@ -82,6 +82,11 @@ export function tokenCredentials(t: TokenSet): Record<string, string> {
  * Returns the (possibly updated) credentials and whether they changed.
  */
 export async function refreshIfNeeded(def: PlatformDefinition, creds: Record<string, string>) {
+  const custom = def.oauth?.refresh;
+  if (custom && creds.expiresAt) {
+    if (Number(creds.expiresAt) - Date.now() > (def.oauth?.refreshWindowMs ?? 5 * 60_000)) return { creds, changed: false };
+    return { creds: { ...creds, ...(await custom(creds)) }, changed: true };
+  }
   if (def.auth !== "oauth" || !creds.refreshToken || !creds.expiresAt) return { creds, changed: false };
   if (Number(creds.expiresAt) - Date.now() > 5 * 60_000) return { creds, changed: false };
   if (!isOAuthConfigured(def)) throw new PublishError(`${def.name}-appen er ikke konfigurert (mangler OAuth-nøkler)`);

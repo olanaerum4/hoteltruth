@@ -78,6 +78,12 @@ export interface OAuthConfig {
   extraAuthParams?: Record<string, string>;
   /** Custom code exchange (e.g. Meta's long-lived token dance). */
   exchangeCode?: (args: { code: string; redirectUri: string; clientId: string; clientSecret: string }) => Promise<TokenSet>;
+  /**
+   * Custom token refresh for providers without a standard refresh_token grant
+   * (e.g. Instagram long-lived tokens). Called when expiresAt is within `refreshWindowMs`.
+   */
+  refresh?: (credentials: Record<string, string>) => Promise<Record<string, string>>;
+  refreshWindowMs?: number;
   /** Turn tokens into a stored account (look up user/page/channel ids). */
   onConnected(tokens: TokenSet): Promise<ConnectedAccount>;
 }
