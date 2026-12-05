@@ -23,3 +23,9 @@
 - yt-dlp-nedlasting med `match_filter` (maks lengde, ingen direktesendinger), maks filstørrelse og klassifisering av forbigående feil (`TransientDownloadError` prøves på nytt).
 - Parsing av ffprobe-output (rotasjon, cover-bilde, fps) med fixtures.
 - Tester: 87 grønne.
+
+## M4 – Lydekstraksjon og transkribering ✅
+- `extract_audio`: 16 kHz mono PCM-WAV med ffmpeg (atomisk skriving).
+- `Transcript`/`Segment`/`Word` med JSON-serialisering og normalisering (monotone, ikke-overlappende ordtider).
+- `FasterWhisperTranscriber` (`word_timestamps=True`, VAD, modellen bufres per prosess) og `FakeTranscriber` for tester og demo.
+- Testen mot ekte whisper (`--run-real-models`) kunne ikke kjøres i dette miljøet fordi huggingface.co er blokkert av nettverksproxyen. Den er klar til å kjøres lokalt.

@@ -125,3 +125,25 @@ def validate_media(info: MediaInfo, *, min_seconds: float, max_seconds: float) -
             "for lang",
             user_message=f"Videoen er for lang (maks {int(max_seconds // 60)} minutter).",
         )
+
+
+def probe_duration(path: Path, *, timeout: float = 60) -> float:
+    """Varighet for en vilkårlig mediefil (også ren lyd)."""
+    proc = ffmpeg.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=nw=1:nk=1",
+            path,
+        ],
+        timeout=timeout,
+        error_cls=InputValidationError,
+    )
+    try:
+        return float(proc.stdout.strip())
+    except ValueError as exc:
+        raise InputValidationError("ukjent varighet") from exc
