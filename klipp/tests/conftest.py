@@ -31,8 +31,8 @@ def run_real_models(request: pytest.FixtureRequest) -> bool:
 
 
 @pytest.fixture
-def settings(tmp_path: Path) -> Settings:
-    return Settings(
+def settings(tmp_path: Path):  # type: ignore[no-untyped-def]
+    s = Settings(
         _env_file=None,  # type: ignore[call-arg]
         environment="test",
         database_url=f"sqlite:///{tmp_path / 'test.db'}",
@@ -49,6 +49,13 @@ def settings(tmp_path: Path) -> Settings:
         output_width=1080,
         output_height=1920,
     )
+    yield s
+    from db.session import get_engine, get_sessionmaker
+
+    if get_engine.cache_info().currsize:
+        get_engine(s.database_url).dispose()
+        get_engine.cache_clear()
+        get_sessionmaker.cache_clear()
 
 
 @pytest.fixture(scope="session")

@@ -64,3 +64,13 @@
 - Resultat: rutenett med forhåndsvisning (video med miniatyrbilde som poster), tittel, score, krok, varighet, nedlastingsknapp og bytte av undertekststil med ny rendering. Videokilden byttes bare når klippet faktisk endres, så avspillingen ikke avbrytes.
 - Tilgjengelighet: skip-lenke, synlig fokusmarkering, `aria-live` på status, etiketter på alle kontroller, god kontrast i lyst og mørkt tema og `prefers-reduced-motion`.
 - Verifisert manuelt med Playwright mot en ekte stack (uvicorn + Celery-worker + Redis): opplasting → fremdrift → 3 klipp → ny rendering. Ingen feil i konsollen, og visningen er sjekket på mobil.
+
+## M9 – E2E, dokumentasjon og finpuss ✅
+- E2E-test: laster opp via API-et, poller til jobben er ferdig, laster ned hvert klipp via signert lenke og verifiserer 1080×1920, varighet innenfor grensene, lydspor og miniatyrbilde. Deretter byttes undertekststil og testen venter på ny rendering. En egen test viser at mislykkede jobber gir en forståelig feilmelding.
+- README (oppsett, konfigurasjon, kostnader, sikkerhet og juridisk ansvar), ARCHITECTURE og PROMPTS.
+- Testene rydder opp i databaseforbindelser (ingen ResourceWarnings).
+- Status: `make check` er grønn og `make test` gir 180 tester bestått og 2 hoppet over (krever `--run-real-models`). Dekningen på `core/` er 99 %.
+
+### Ikke verifisert i dette miljøet
+- `docker compose up` / `make dev`: Docker-daemonen er ikke tilgjengelig her. `docker compose config` validerer, men imaget er ikke bygget.
+- Ekte whisper og Anthropic (`make test-real`): huggingface.co er blokkert av nettverksproxyen, og ingen API-nøkkel er satt. Hele stacken er kjørt lokalt (uvicorn + Celery + Redis) med fake-backends.
