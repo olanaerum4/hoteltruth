@@ -44,7 +44,8 @@ def settings(tmp_path: Path) -> Settings:
         clip_max_seconds=30,
         clip_count=3,
         min_video_seconds=5,
-        render_concurrency=2,
+        render_concurrency=3,
+        ffmpeg_preset="ultrafast",
         output_width=1080,
         output_height=1920,
     )

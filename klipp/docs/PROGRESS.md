@@ -47,3 +47,12 @@
 - Miniatyrbilde (540 px bredt) hentes fra det ferdige klippet, slik at underteksten synes.
 - Parallell rendering med `ThreadPoolExecutor(RENDER_CONCURRENCY)`. Loggkonteksten følger med inn i trådene. Jobben feiler bare hvis alle klippene feiler.
 - Testene verifiserer oppløsning, varighet, codec, at undertekstene faktisk er brent inn (pikselsammenligning) og at ny rendering er idempotent.
+
+## M7 – Orkestrering, retry, status og opprydding ✅
+- `core/pipeline.py` kjører stegene download → probe → extract_audio → transcribe → select → render. Hvert steg logges med varighet og hopper over arbeid som allerede er gjort (`source.*`, `audio.wav`, `transcript.json`, `moments.json`, ferdige klipp).
+- `worker/tasks.py`:
+  - `klipp.process_job` gjør inntil 3 nye forsøk med eksponentiell ventetid for forbigående feil (nedlasting, LLM 429/5xx). Permanente feil gir `failed` med en brukervennlig melding, og ukjente feil gir `internal_error` uten detaljer.
+  - `klipp.rerender_clip` renderer ett klipp på nytt med en ny undertekststil.
+  - `klipp.cleanup_expired` (Celery beat, hver time) sletter filer etter `RETENTION_HOURS`, markerer jobber som `expired` og fjerner foreldreløse mapper.
+- Tokenforbruket akkumuleres per jobb (også på tvers av forsøk) og vises i databasen.
+- Integrasjonstester: hele pipelinen på en 60 s video med espeak-ng-tale, idempotent ny kjøring (ingen nye LLM-/whisper-kall), retry-stien, opprydding og Celery i eager-modus.
