@@ -1,0 +1,111 @@
+import type { PlatformDefinition } from "./types";
+import { PublishError, hasMediaPublicUrl } from "./types";
+import { tokenCredentials } from "@/lib/oauth";
+
+const API = "https://open.tiktokapis.com/v2";
+type TT<T> = { data: T; error: { code: string; message: string } };
+
+async function tt<T>(path: string, token: string, body?: unknown, method = "POST"): Promise<T> {
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json; charset=UTF-8" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const json = (await res.json().catch(() => ({}))) as TT<T>;
+  if (!res.ok || (json.error && json.error.code !== "ok"))
+    throw new PublishError(`TikTok: ${json.error?.message || json.error?.code || res.status}`, res.status >= 500 || res.status === 429);
+  return json.data;
+}
+
+const MB = 1024 * 1024;
+
+/**
+ * TikTok Content Posting API (Direct Post).
+ * Note: until your app passes TikTok's audit, posts are forced to SELF_ONLY (private).
+ */
+export const tiktok: PlatformDefinition = {
+  id: "tiktok",
+  name: "TikTok",
+  color: "bg-black text-white",
+  auth: "oauth",
+  maxCaptionLength: 2200,
+  supports: { text: false, image: true, video: true },
+  requiresMedia: true,
+  setupHint: "Før TikTok-appen er godkjent (audit) blir poster private (kun deg).",
+  oauth: {
+    authorizeUrl: "https://www.tiktok.com/v2/auth/authorize/",
+    tokenUrl: `${API}/oauth/token/`,
+    scopes: ["user.info.basic", "video.publish", "video.upload"],
+    scopeSeparator: ",",
+    clientIdEnv: "TIKTOK_CLIENT_KEY",
+    clientSecretEnv: "TIKTOK_CLIENT_SECRET",
+    clientIdParam: "client_key",
+    async onConnected(t) {
+      const d = await tt<{ user: { open_id: string; display_name: string } }>(
+        "/user/info/?fields=open_id,display_name",
+        t.access_token,
+        undefined,
+        "GET"
+      );
+      return { label: d.user.display_name, credentials: { ...tokenCredentials(t), openId: d.user.open_id } };
+    },
+  },
+  async publish({ caption, media, credentials: c }) {
+    if (!media) throw new PublishError("TikTok krever bilde eller video");
+    const privacy_level = process.env.TIKTOK_PRIVACY_LEVEL || "SELF_ONLY";
+    let publishId: string;
+
+    if (media.type === "video") {
+      const buf = await media.getBuffer();
+      const size = buf.length;
+      // Chunk rules: 5–64 MB per chunk, last chunk absorbs the remainder; < 64 MB → single chunk.
+      const chunkSize = size <= 64 * MB ? size : 10 * MB;
+      const chunks = size <= 64 * MB ? 1 : Math.floor(size / chunkSize);
+      const init = await tt<{ publish_id: string; upload_url: string }>("/post/publish/video/init/", c.accessToken, {
+        post_info: { title: caption, privacy_level, disable_comment: false, disable_duet: false, disable_stitch: false },
+        source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: chunkSize, total_chunk_count: chunks },
+      });
+      for (let i = 0; i < chunks; i++) {
+        const start = i * chunkSize;
+        const end = i === chunks - 1 ? size : start + chunkSize;
+        const res = await fetch(init.upload_url, {
+          method: "PUT",
+          headers: {
+            "content-type": media.mime,
+            "content-length": String(end - start),
+            "content-range": `bytes ${start}-${end - 1}/${size}`,
+          },
+          body: new Uint8Array(buf.subarray(start, end)),
+        });
+        if (!res.ok) throw new PublishError(`TikTok opplasting feilet (${res.status})`, true);
+      }
+      publishId = init.publish_id;
+    } else {
+      if (!hasMediaPublicUrl(media)) throw new PublishError("TikTok-bilder hentes fra offentlig URL – aktiver Vercel Blob");
+      const init = await tt<{ publish_id: string }>("/post/publish/content/init/", c.accessToken, {
+        post_info: { title: caption.slice(0, 90), description: caption, privacy_level, disable_comment: false },
+        source_info: { source: "PULL_FROM_URL", photo_cover_index: 0, photo_images: [media.publicUrl] },
+        post_mode: "DIRECT_POST",
+        media_type: "PHOTO",
+      });
+      publishId = init.publish_id;
+    }
+
+    // Poll status (TikTok processes asynchronously)
+    for (let i = 0; i < 24; i++) {
+      const s = await tt<{ status: string; fail_reason?: string; publicaly_available_post_id?: (string | number)[] }>(
+        "/post/publish/status/fetch/",
+        c.accessToken,
+        { publish_id: publishId }
+      );
+      if (s.status === "FAILED") throw new PublishError(`TikTok avviste posten: ${s.fail_reason ?? "ukjent"}`);
+      if (s.status === "PUBLISH_COMPLETE") {
+        const postId = s.publicaly_available_post_id?.[0];
+        return { externalId: String(postId ?? publishId), externalUrl: postId ? `https://www.tiktok.com/video/${postId}` : undefined };
+      }
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+    // Still processing — TikTok will finish on its own.
+    return { externalId: publishId };
+  },
+};
