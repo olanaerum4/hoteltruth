@@ -10,7 +10,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from api.dispatch import CeleryDispatcher, Dispatcher
+from api.limits import BodyTooLarge, MaxBodySizeMiddleware
+from api.ratelimit import SlidingWindowRateLimiter
+from api.routes import router
 from core import metrics as _metrics  # noqa: F401  (registrerer metrikkene)
 from core.config import Settings, get_settings
 from core.errors import KlippError
@@ -20,13 +25,42 @@ log = logging.getLogger("klipp.api")
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
     app = FastAPI(
         title="Klipp", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json"
     )
     app.state.settings = settings
+    app.state.dispatcher = dispatcher or CeleryDispatcher()
+    app.state.rate_limiter = SlidingWindowRateLimiter(
+        settings.rate_limit_jobs_per_window, settings.rate_limit_window_seconds
+    )
+    app.add_middleware(MaxBodySizeMiddleware, max_bytes=settings.max_request_bytes)
+    app.include_router(router)
+
+    @app.exception_handler(BodyTooLarge)
+    async def _too_large(_: Request, __: BodyTooLarge) -> JSONResponse:
+        mb = settings.max_request_bytes // (1024 * 1024)
+        return JSONResponse(
+            status_code=413,
+            content={
+                "error": {
+                    "code": "payload_too_large",
+                    "message": f"Filen er for stor (maks {mb} MB).",
+                }
+            },
+        )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
+        if exc.status_code == 404 and not isinstance(exc.detail, str):
+            exc.detail = "Fant ikke ressursen."
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": {"code": f"http_{exc.status_code}", "message": str(exc.detail)}},
+            headers=exc.headers,
+        )
 
     @app.exception_handler(KlippError)
     async def _klipp_error(_: Request, exc: KlippError) -> JSONResponse:

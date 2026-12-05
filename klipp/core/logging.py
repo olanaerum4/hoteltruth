@@ -54,7 +54,7 @@ def configure_logging(level: str = "INFO") -> None:
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level)
-    for noisy in ("httpx", "httpcore", "urllib3", "faster_whisper"):
+    for noisy in ("httpx", "httpx2", "httpcore", "urllib3", "faster_whisper"):
         logging.getLogger(noisy).setLevel(max(logging.WARNING, root.level))
 
 
