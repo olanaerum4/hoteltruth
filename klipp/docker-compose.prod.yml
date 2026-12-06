@@ -10,7 +10,6 @@ x-app: &app
     DATABASE_URL: postgresql+psycopg://klipp:${POSTGRES_PASSWORD:?Sett POSTGRES_PASSWORD i .env}@db:5432/klipp
     REDIS_URL: redis://redis:6379/0
     STORAGE_ROOT: /data/storage
-    HF_HOME: /data/models
     PUBLIC_BASE_URL: https://${DOMAIN:?Sett DOMAIN i .env}
   volumes:
     - klipp-data:/data
