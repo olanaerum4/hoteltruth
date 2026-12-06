@@ -2,10 +2,20 @@
 <html lang="no">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#6366f1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Prosjekter">
   <title>Prosjekter</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗂️</text></svg>">
+  <link rel="icon" href="/prosjekter/ikon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/prosjekter/ikon-180.png">
+  <link rel="manifest" href="/prosjekter/manifest.webmanifest">
+  <script>
+    // Sett tema før siden tegnes, så det ikke blinker
+    try { const t = localStorage.getItem("prosjekter.tema"); if (t === "lys" || t === "mork") document.documentElement.dataset.tema = t; } catch {}
+  </script>
   <link rel="stylesheet" href="/prosjekter/style.css">
   <script src="/prosjekter/config.js"></script>
   <script type="module" src="/prosjekter/app.js"></script>
@@ -25,7 +35,6 @@
     </form>
   </main>
 
-  <!-- Oppsett mangler -->
   <main id="oppsett" class="login" hidden>
     <div class="card login-card">
       <div class="logo">🛠️</div>
@@ -34,7 +43,6 @@
     </div>
   </main>
 
-  <!-- Ingen tilgang -->
   <main id="ingen-tilgang" class="login" hidden>
     <div class="card login-card">
       <div class="logo">🔒</div>
@@ -47,122 +55,193 @@
   <!-- Appen -->
   <div id="app" hidden>
     <header class="topbar">
-      <div class="brand">🗂️ <span>Prosjekter</span></div>
-      <nav class="faner" id="faner">
-        <button data-fane="prosjekter" class="fane valgt">🗂️ <span>Prosjekter</span></button>
-        <button data-fane="todo" class="fane">✅ <span>To do</span><b class="teller" id="todo-teller" hidden></b></button>
-        <button data-fane="kostnader" class="fane">💰 <span>Kostnader</span></button>
-        <button data-fane="domener" class="fane">🌐 <span>Domener</span><b class="teller rod" id="domene-teller" hidden></b></button>
-        <button data-fane="timer" class="fane">⏱️ <span>Timer</span></button>
-      </nav>
-      <button class="btn ghost" id="logg-ut" title="Logg ut">Logg ut</button>
+      <div class="topbar-indre">
+        <div class="brand"><span class="brand-ikon">🗂️</span><span class="brand-navn">Prosjekter</span></div>
+        <nav class="faner" id="faner" aria-label="Hovedmeny">
+          <button data-fane="hjem" class="fane"><i>🏠</i><span>I dag</span></button>
+          <button data-fane="prosjekter" class="fane"><i>🗂️</i><span>Prosjekter</span></button>
+          <button data-fane="todo" class="fane"><i>✅</i><span>To do</span><b class="teller" id="todo-teller" hidden></b></button>
+          <button data-fane="kostnader" class="fane"><i>💰</i><span>Kostnader</span></button>
+          <button data-fane="domener" class="fane"><i>🌐</i><span>Domener</span><b class="teller rod" id="domene-teller" hidden></b></button>
+          <button data-fane="timer" class="fane"><i>⏱️</i><span>Timer</span></button>
+        </nav>
+        <div class="topbar-hoyre">
+          <button class="klokke" id="klokke" title="Stoppeklokke (T)"><span class="klokke-ikon">▶</span><span class="klokke-tekst">Start klokke</span></button>
+          <button class="btn ghost sokeknapp" id="apne-palett" title="Søk og kommandoer (Ctrl/⌘ K)"><span>🔍</span><span class="sokeknapp-tekst">Søk</span><kbd>⌘K</kbd></button>
+          <div class="meny-wrap">
+            <button class="btn ghost ikon-btn" id="meny-knapp" aria-label="Innstillinger" aria-haspopup="true">⚙️</button>
+            <div class="meny card" id="meny" hidden>
+              <div class="meny-gruppe">
+                <span class="meny-tittel">Tema</span>
+                <div class="segment" id="tema-valg">
+                  <button data-tema="auto">💻 Auto</button>
+                  <button data-tema="lys">☀️ Lys</button>
+                  <button data-tema="mork">🌙 Mørk</button>
+                </div>
+              </div>
+              <label class="meny-gruppe rad">Ukemål for timer
+                <span class="inline"><input type="number" id="ukemaal" min="1" max="100" step="1"> t</span>
+              </label>
+              <button class="meny-valg" id="eksporter">💾 Last ned sikkerhetskopi</button>
+              <button class="meny-valg" id="vis-hjelp">⌨️ Hurtigtaster</button>
+              <button class="meny-valg fare" id="logg-ut">🚪 Logg ut</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </header>
 
-    <section class="varsler" id="varsler" hidden></section>
+    <main class="innhold">
+      <section class="varsler" id="varsler" hidden></section>
 
-    <!-- Prosjekter -->
-    <section class="visning" id="v-prosjekter">
-      <div class="verktoy">
-        <div class="sok"><input id="sok" type="search" placeholder="Søk i prosjekter, tagger, notater … (/)"></div>
-        <button class="btn primary" id="nytt">+ Nytt prosjekt</button>
-      </div>
-      <section class="stats" id="stats"></section>
-      <nav class="filter" id="filter">
-        <button data-status="alle" class="chip valgt">Alle</button>
-        <button data-status="aktiv" class="chip">🚀 Aktive</button>
-        <button data-status="ide" class="chip">💡 Idéer</button>
-        <button data-status="pause" class="chip">⏸️ På pause</button>
-        <button data-status="ferdig" class="chip">✅ Ferdige</button>
-        <button data-status="arkivert" class="chip">📦 Arkivert</button>
-        <span class="spacer"></span>
-        <label class="sorter">Sorter
-          <select id="sortering">
-            <option value="oppdatert">Sist oppdatert</option>
-            <option value="prioritet">Prioritet</option>
-            <option value="frist">Frist</option>
-            <option value="navn">Navn</option>
-          </select>
-        </label>
-      </nav>
-      <section class="grid" id="liste"></section>
-      <p class="tom" id="tom" hidden></p>
-    </section>
+      <!-- I dag -->
+      <section class="visning" id="v-hjem" hidden>
+        <div class="helt">
+          <p class="helt-dato" id="helt-dato"></p>
+          <h1 id="helt-hilsen">Hei 👋</h1>
+          <p class="muted" id="helt-oppsummering"></p>
+        </div>
+        <form class="card hurtig smart" id="hjem-skjema">
+          <span class="hurtig-ikon">＋</span>
+          <input name="tekst" id="hjem-input" placeholder="Ny oppgave … prøv «Ringe regnskapsfører #hoteltruth fredag»" autocomplete="off" required maxlength="300" class="vokser">
+          <button class="btn primary">Legg til</button>
+          <div class="nlp-hint" id="hjem-hint"></div>
+        </form>
+        <div id="kom-i-gang"></div>
+        <div class="hjem-grid">
+          <div class="hjem-kol">
+            <section class="card panel" id="hjem-oppgaver"></section>
+          </div>
+          <div class="hjem-kol">
+            <section class="card panel" id="hjem-uke"></section>
+            <section class="card panel" id="hjem-fokus"></section>
+            <section class="card panel" id="hjem-snart"></section>
+          </div>
+        </div>
+      </section>
 
-    <!-- To do -->
-    <section class="visning" id="v-todo" hidden>
-      <form class="card hurtig" id="todo-skjema">
-        <input name="tekst" placeholder="Ny oppgave … (Enter)" required maxlength="300" class="vokser">
-        <select name="prosjekt_id" id="todo-prosjekt" title="Prosjekt"></select>
-        <input name="frist" type="date" title="Frist">
-        <button class="btn primary">Legg til</button>
-      </form>
-      <nav class="filter">
-        <span id="todo-filter">
-          <button data-vis="apne" class="chip valgt">Åpne</button>
-          <button data-vis="ferdige" class="chip">Ferdige</button>
-          <button data-vis="alle" class="chip">Alle</button>
-        </span>
-        <span class="spacer"></span>
-        <label class="sorter">Prosjekt <select id="todo-prosjektfilter"></select></label>
-      </nav>
-      <ul class="card todo-liste" id="todo-liste"></ul>
-    </section>
+      <!-- Prosjekter -->
+      <section class="visning" id="v-prosjekter" hidden>
+        <div class="verktoy">
+          <div class="sok"><span class="sok-ikon">🔍</span><input id="sok" type="search" placeholder="Søk i prosjekter, tagger, notater …"><kbd>/</kbd></div>
+          <div class="segment" id="visningsvalg">
+            <button data-vis="rutenett" title="Rutenett">▦ Kort</button>
+            <button data-vis="tavle" title="Tavle">▥ Tavle</button>
+          </div>
+          <button class="btn primary" id="nytt">+ Nytt prosjekt</button>
+        </div>
+        <section class="stats" id="stats"></section>
+        <nav class="filter" id="filter">
+          <button data-status="alle" class="chip valgt">Alle</button>
+          <button data-status="aktiv" class="chip">🚀 Aktive</button>
+          <button data-status="ide" class="chip">💡 Idéer</button>
+          <button data-status="pause" class="chip">⏸️ På pause</button>
+          <button data-status="ferdig" class="chip">✅ Ferdige</button>
+          <button data-status="arkivert" class="chip">📦 Arkivert</button>
+          <span class="spacer"></span>
+          <label class="sorter">Sorter
+            <select id="sortering">
+              <option value="oppdatert">Sist oppdatert</option>
+              <option value="prioritet">Prioritet</option>
+              <option value="frist">Frist</option>
+              <option value="navn">Navn</option>
+            </select>
+          </label>
+        </nav>
+        <section class="grid" id="liste"></section>
+        <section class="tavle" id="tavle" hidden></section>
+        <div class="tom" id="tom" hidden></div>
+      </section>
 
-    <!-- Kostnader -->
-    <section class="visning" id="v-kostnader" hidden>
-      <section class="kost-topp" id="kost-topp"></section>
-      <div class="verktoy">
-        <h2 class="seksjonstittel">Alle faste kostnader</h2>
-        <span class="spacer"></span>
-        <button class="btn primary" id="ny-kostnad">+ Ny kostnad</button>
-      </div>
-      <div class="card tabell-wrap"><table class="tabell" id="kost-tabell"></table></div>
-      <p class="muted liten notis" id="kurs-notis"></p>
-    </section>
+      <!-- To do -->
+      <section class="visning" id="v-todo" hidden>
+        <form class="card hurtig smart" id="todo-skjema">
+          <span class="hurtig-ikon">＋</span>
+          <input name="tekst" id="todo-input" placeholder="Ny oppgave … (#prosjekt, «i morgen», «fredag», «12.12»)" autocomplete="off" required maxlength="300" class="vokser">
+          <select name="prosjekt_id" id="todo-prosjekt" title="Prosjekt"></select>
+          <input name="frist" type="date" title="Frist">
+          <button class="btn primary">Legg til</button>
+          <div class="nlp-hint" id="todo-hint"></div>
+        </form>
+        <nav class="filter">
+          <span id="todo-filter" class="segment">
+            <button data-vis="apne" class="valgt">Åpne</button>
+            <button data-vis="ferdige">Ferdige</button>
+            <button data-vis="alle">Alle</button>
+          </span>
+          <span class="spacer"></span>
+          <label class="sorter">Prosjekt <select id="todo-prosjektfilter"></select></label>
+        </nav>
+        <div id="todo-grupper"></div>
+      </section>
 
-    <!-- Domener -->
-    <section class="visning" id="v-domener" hidden>
-      <div class="verktoy">
-        <h2 class="seksjonstittel">Domener</h2>
-        <span class="spacer"></span>
-        <button class="btn primary" id="nytt-domene">+ Nytt domene</button>
-      </div>
-      <div class="card tabell-wrap"><table class="tabell" id="domene-tabell"></table></div>
-    </section>
+      <!-- Kostnader -->
+      <section class="visning" id="v-kostnader" hidden>
+        <section class="kost-topp" id="kost-topp"></section>
+        <div class="verktoy">
+          <h2 class="seksjonstittel">Alle faste kostnader</h2>
+          <span class="spacer"></span>
+          <button class="btn primary" id="ny-kostnad">+ Ny kostnad</button>
+        </div>
+        <div class="card tabell-wrap"><table class="tabell" id="kost-tabell"></table></div>
+        <p class="muted liten notis" id="kurs-notis"></p>
+      </section>
 
-    <!-- Timer -->
-    <section class="visning" id="v-timer" hidden>
-      <form class="card hurtig" id="timer-skjema">
-        <select name="prosjekt_id" id="timer-prosjekt" title="Prosjekt"></select>
-        <input name="timer" type="number" min="0.25" max="24" step="0.25" placeholder="Timer" required class="smal">
-        <input name="dato" type="date" required>
-        <input name="notat" placeholder="Hva gjorde du? (valgfritt)" maxlength="200" class="vokser">
-        <button class="btn primary">Logg tid</button>
-      </form>
-      <div class="uke-nav">
-        <button class="btn ghost" id="uke-forrige" aria-label="Forrige uke">◀</button>
-        <h2 id="uke-tittel"></h2>
-        <button class="btn ghost" id="uke-neste" aria-label="Neste uke">▶</button>
-        <button class="btn ghost" id="uke-idag">Denne uka</button>
-      </div>
-      <section class="stats" id="timer-stats"></section>
-      <div class="card tabell-wrap"><table class="tabell uke" id="uke-tabell"></table></div>
-      <h3 class="seksjonstittel">Registreringer denne uka</h3>
-      <ul class="card todo-liste" id="timer-liste"></ul>
-    </section>
+      <!-- Domener -->
+      <section class="visning" id="v-domener" hidden>
+        <div class="verktoy">
+          <h2 class="seksjonstittel">Domener</h2>
+          <span class="spacer"></span>
+          <button class="btn primary" id="nytt-domene">+ Nytt domene</button>
+        </div>
+        <div class="card tabell-wrap"><table class="tabell" id="domene-tabell"></table></div>
+      </section>
+
+      <!-- Timer -->
+      <section class="visning" id="v-timer" hidden>
+        <form class="card hurtig" id="timer-skjema">
+          <select name="prosjekt_id" id="timer-prosjekt" title="Prosjekt"></select>
+          <input name="timer" type="number" min="0.25" max="24" step="0.25" placeholder="Timer" required class="smal">
+          <input name="dato" type="date" required>
+          <input name="notat" placeholder="Hva gjorde du? (valgfritt)" maxlength="200" class="vokser">
+          <button class="btn primary">Logg tid</button>
+        </form>
+        <div class="hurtigvalg" id="timer-hurtigvalg">
+          <span class="muted liten">Hurtigvalg:</span>
+          <button type="button" class="chip" data-timer="0.5">½ t</button>
+          <button type="button" class="chip" data-timer="1">1 t</button>
+          <button type="button" class="chip" data-timer="2">2 t</button>
+          <button type="button" class="chip" data-timer="4">4 t</button>
+        </div>
+        <section class="card panel" id="heatmap-panel"></section>
+        <div class="uke-nav">
+          <button class="btn ghost ikon-btn" id="uke-forrige" aria-label="Forrige uke">◀</button>
+          <h2 id="uke-tittel"></h2>
+          <button class="btn ghost ikon-btn" id="uke-neste" aria-label="Neste uke">▶</button>
+          <button class="btn ghost" id="uke-idag">Denne uka</button>
+        </div>
+        <section class="stats" id="timer-stats"></section>
+        <div class="card tabell-wrap"><table class="tabell uke" id="uke-tabell"></table></div>
+        <h3 class="seksjonstittel">Registreringer denne uka</h3>
+        <ul class="card liste" id="timer-liste"></ul>
+      </section>
+    </main>
   </div>
 
   <!-- Prosjekt-dialog -->
-  <dialog id="dialog">
+  <dialog id="dialog" class="panel-dialog">
     <form id="skjema" method="dialog">
       <div class="dialog-hode">
+        <span class="farge-prikk" id="dialog-prikk"></span>
         <h2 id="dialog-tittel">Nytt prosjekt</h2>
         <button type="button" class="lukk" id="lukk" aria-label="Lukk">×</button>
       </div>
+      <div id="prosjekt-sammendrag" class="sammendrag-rad" hidden></div>
       <div class="felt-rad">
         <label class="vid">Navn<input name="navn" required maxlength="120"></label>
         <label>Farge<input name="farge" type="color" value="#6366f1"></label>
       </div>
+      <div class="fargevalg" id="fargevalg"></div>
       <label>Beskrivelse<textarea name="beskrivelse" rows="2"></textarea></label>
       <div class="felt-rad">
         <label>Status
@@ -192,18 +271,17 @@
       <label>Notater<textarea name="notater" rows="4"></textarea></label>
 
       <div id="oppgave-seksjon" hidden>
-        <p class="sammendrag" id="prosjekt-sammendrag"></p>
         <h3>Oppgaver</h3>
-        <ul id="oppgaver" class="oppgaver"></ul>
+        <ul id="oppgaver" class="liste innfelt"></ul>
         <div class="ny-oppgave">
-          <input id="ny-oppgave" placeholder="Ny oppgave … (Enter)">
-          <input id="ny-oppgave-frist" type="date" title="Frist (valgfritt)">
+          <input id="ny-oppgave" placeholder="Ny oppgave … (Enter) – f.eks. «skrive tekst i morgen»" autocomplete="off">
           <button type="button" class="btn" id="legg-til-oppgave">Legg til</button>
         </div>
       </div>
 
       <div class="dialog-fot">
         <button type="button" class="btn fare" id="slett" hidden>Slett</button>
+        <button type="button" class="btn ghost" id="dialog-klokke" hidden>▶ Start klokke</button>
         <span class="spacer"></span>
         <button type="button" class="btn ghost" id="avbryt">Avbryt</button>
         <button type="submit" class="btn primary" value="lagre">Lagre</button>
@@ -211,11 +289,42 @@
     </form>
   </dialog>
 
-  <!-- Generisk skjema (kostnader, domener, timer, oppgaver) -->
-  <dialog id="gen-dialog">
+  <!-- Generisk skjema -->
+  <dialog id="gen-dialog" class="panel-dialog">
     <form id="gen-skjema"></form>
   </dialog>
 
+  <!-- Kommandopalett -->
+  <dialog id="palett" class="palett">
+    <div class="palett-sok"><span>🔍</span><input id="palett-input" placeholder="Søk eller skriv en kommando …" autocomplete="off"><kbd>Esc</kbd></div>
+    <ul id="palett-liste" role="listbox"></ul>
+    <div class="palett-fot muted liten"><span><kbd>↑</kbd><kbd>↓</kbd> velg</span><span><kbd>↵</kbd> åpne</span><span class="skjul-mobil">Ingen treff? <kbd>↵</kbd> lager en oppgave</span></div>
+  </dialog>
+
+  <!-- Hjelp -->
+  <dialog id="hjelp" class="panel-dialog">
+    <div class="hjelp-innhold">
+      <div class="dialog-hode"><h2>⌨️ Hurtigtaster</h2><button type="button" class="lukk" data-lukk-hjelp aria-label="Lukk">×</button></div>
+      <dl class="taster">
+        <dt><kbd>Ctrl/⌘</kbd> <kbd>K</kbd></dt><dd>Søk og kommandoer</dd>
+        <dt><kbd>N</kbd></dt><dd>Ny ting (prosjekt, oppgave, kostnad … ut fra fanen)</dd>
+        <dt><kbd>T</kbd></dt><dd>Start / stopp stoppeklokka</dd>
+        <dt><kbd>/</kbd></dt><dd>Søk i prosjekter</dd>
+        <dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Bytt fane</dd>
+        <dt><kbd>?</kbd></dt><dd>Vis denne oversikten</dd>
+      </dl>
+      <h3>✨ Smart hurtiglegging</h3>
+      <p class="muted">Skriv naturlig når du lager oppgaver:</p>
+      <ul class="eksempler">
+        <li><code>#hoteltruth</code> → kobles til prosjektet</li>
+        <li><code>i dag</code>, <code>i morgen</code>, <code>overimorgen</code></li>
+        <li><code>fredag</code>, <code>neste uke</code>, <code>om 3 dager</code>, <code>om 2 uker</code></li>
+        <li><code>12.12</code> eller <code>12.12.2027</code></li>
+      </ul>
+    </div>
+  </dialog>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
   <div id="toast" class="toast" hidden></div>
 </body>
 </html>
