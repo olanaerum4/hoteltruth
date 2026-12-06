@@ -57,7 +57,7 @@ export async function publishPost(postId: string, opts: { force?: boolean } = {}
           // Real publish: decrypt, refresh OAuth token if needed, persist refreshed token
           const { creds, changed } = await refreshIfNeeded(def, decryptJson(account.credentials));
           if (changed) await db.platformAccount.update({ where: { id: account.id }, data: { credentials: encryptJson(creds) } });
-          res = await def.publish({ caption: post.caption, media, credentials: creds });
+          res = await def.publish({ caption: post.caption, media, credentials: creds, options: (target.options as Record<string, unknown> | null) ?? undefined });
         } else if (process.env.DEMO_MODE !== "off") {
           res = await simulatePublish(def, { caption: post.caption, media, credentials: {} });
         } else {

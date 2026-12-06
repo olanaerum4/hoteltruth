@@ -42,6 +42,8 @@ export interface PublishInput {
   caption: string;
   media?: PublishMedia;
   credentials: Record<string, string>;
+  /** Per-platform options chosen in the composer (validated when the post is created). */
+  options?: Record<string, unknown>;
 }
 
 export interface PublishResult {
