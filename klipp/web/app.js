@@ -1,26 +1,26 @@
-// Klipp frontend – ingen byggesteg, ingen avhengigheter.
+// Snipt frontend – no build step, no dependencies.
 
 const STEP_LABELS = {
-  queued: "I kø",
-  download: "Henter video",
-  probe: "Sjekker video",
-  extract_audio: "Henter lyd",
-  transcribe: "Transkriberer",
-  select: "Velger øyeblikk",
-  render: "Lager klipp",
-  done: "Ferdig",
+  queued: "Queued",
+  download: "Fetching video",
+  probe: "Checking video",
+  extract_audio: "Extracting audio",
+  transcribe: "Transcribing",
+  select: "Picking moments",
+  render: "Making clips",
+  done: "Done",
 };
 const STATUS_TEXT = {
-  queued: "Venter i kø …",
-  download: "Laster ned videoen …",
-  probe: "Sjekker at videoen kan brukes …",
-  extract_audio: "Henter ut lydsporet …",
-  transcribe: "Transkriberer tale med tidsstempler – dette tar ofte lengst …",
-  select: "AI-redaktøren leter etter de beste øyeblikkene …",
-  render: "Klipper, beskjærer og brenner inn undertekster …",
-  done: "Ferdig!",
+  queued: "Waiting in queue …",
+  download: "Downloading the video …",
+  probe: "Checking that the video can be used …",
+  extract_audio: "Extracting the audio track …",
+  transcribe: "Transcribing speech with timestamps – this usually takes longest …",
+  select: "The AI editor is looking for the best moments …",
+  render: "Cutting, cropping and burning in captions …",
+  done: "Done!",
 };
-const STYLE_NAMES = { bold: "Fet", clean: "Ren", karaoke: "Karaoke" };
+const STYLE_NAMES = { bold: "Bold", clean: "Clean", karaoke: "Karaoke" };
 const TERMINAL = new Set(["succeeded", "failed", "expired"]);
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -34,7 +34,7 @@ async function api(path, options = {}) {
   let body = null;
   try { body = await res.json(); } catch { /* tomt svar */ }
   if (!res.ok) {
-    const err = new Error(errorMessage(body, `Feil ${res.status}`));
+    const err = new Error(errorMessage(body, `Error ${res.status}`));
     err.status = res.status;
     throw err;
   }
@@ -46,7 +46,7 @@ function formatDuration(sec) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/* ---------------------------------------------------------------- Landingsside */
+/* ---------------------------------------------------------------- Landing page */
 
 function initLanding() {
   const form = $("#job-form");
@@ -102,11 +102,11 @@ function initLanding() {
     e.preventDefault();
     showError("");
     const url = urlInput.value.trim();
-    if (!file && !url) return showError("Lim inn en lenke eller velg en videofil.");
-    if (!file && !/^https?:\/\//i.test(url)) return showError("Lenken må starte med http:// eller https://.");
-    if (file && file.size > maxBytes) return showError(`Filen er for stor (maks ${Math.round(maxBytes / 1024 / 1024)} MB).`);
-    if (file && file.type && !file.type.startsWith("video/")) return showError("Filen ser ikke ut som en video.");
-    if (!$("#rights").checked) return showError("Du må bekrefte at du har rettigheter til videoen.");
+    if (!file && !url) return showError("Paste a link or choose a video file.");
+    if (!file && !/^https?:\/\//i.test(url)) return showError("The link must start with http:// or https://.");
+    if (file && file.size > maxBytes) return showError(`The file is too large (max ${Math.round(maxBytes / 1024 / 1024)} MB).`);
+    if (file && file.type && !file.type.startsWith("video/")) return showError("That file doesn't look like a video.");
+    if (!$("#rights").checked) return showError("Please confirm that you have the rights to this video.");
 
     const data = new FormData();
     if (file) data.append("file", file); else data.append("url", url);
@@ -114,7 +114,7 @@ function initLanding() {
     data.append("subtitle_style", form.querySelector("input[name=subtitle_style]:checked").value);
 
     submit.disabled = true;
-    submit.textContent = file ? "Laster opp …" : "Starter …";
+    submit.textContent = file ? "Uploading …" : "Starting …";
     const progress = $("#upload-progress");
     const bar = $("#upload-bar");
     const text = $("#upload-text");
@@ -128,7 +128,7 @@ function initLanding() {
         if (!ev.lengthComputable) return;
         const pct = Math.round((ev.loaded / ev.total) * 100);
         bar.value = pct;
-        text.textContent = pct < 100 ? `${pct} %` : "Sjekker filen …";
+        text.textContent = pct < 100 ? `${pct}%` : "Checking the file …";
       });
     }
     xhr.addEventListener("load", () => {
@@ -139,21 +139,21 @@ function initLanding() {
         return;
       }
       reset();
-      showError(errorMessage(body, xhr.status === 429 ? "For mange jobber. Prøv igjen senere." : "Noe gikk galt. Prøv igjen."));
+      showError(errorMessage(body, xhr.status === 429 ? "Too many jobs. Please try again later." : "Something went wrong. Please try again."));
     });
-    xhr.addEventListener("error", () => { reset(); showError("Fikk ikke kontakt med serveren. Sjekk nettverket og prøv igjen."); });
+    xhr.addEventListener("error", () => { reset(); showError("Couldn't reach the server. Check your connection and try again."); });
     xhr.send(data);
 
     function reset() {
       submit.disabled = false;
-      submit.textContent = "Lag klipp";
+      submit.textContent = "Make shorts";
       progress.hidden = true;
       bar.value = 0;
     }
   });
 }
 
-/* ---------------------------------------------------------------- Jobbside */
+/* ---------------------------------------------------------------- Job page */
 
 function initJob() {
   const id = new URLSearchParams(location.search).get("id");
@@ -178,7 +178,7 @@ function initJob() {
     } catch (err) {
       if (err.status === 404) return showNotFound();
       failures += 1;
-      $("#status-text").textContent = "Mistet kontakten med serveren – prøver igjen …";
+      $("#status-text").textContent = "Lost connection to the server – retrying …";
       schedule(Math.min(15000, 2000 * 2 ** failures));
     }
   }
@@ -191,27 +191,27 @@ function initJob() {
   function render(job) {
     $("#loading").hidden = true;
     $("#job").hidden = false;
-    document.title = `${job.title || "Jobb"} – Klipp`;
-    $("#job-title").textContent = job.title || (job.status === "succeeded" ? "Klippene er klare" : "Behandler video");
-    $("#job-source").textContent = job.source ? `Kilde: ${job.source}` : "";
+    document.title = `${job.title || "Job"} – Snipt`;
+    $("#job-title").textContent = job.title || (job.status === "succeeded" ? "Your shorts are ready" : "Processing video");
+    $("#job-source").textContent = job.source ? `Source: ${job.source}` : "";
 
     const badge = $("#job-badge");
     badge.className = `badge ${job.status}`;
-    badge.textContent = { queued: "I kø", running: "Jobber", succeeded: "Ferdig", failed: "Feilet", expired: "Slettet" }[job.status] || job.status;
+    badge.textContent = { queued: "Queued", running: "Working", succeeded: "Done", failed: "Failed", expired: "Deleted" }[job.status] || job.status;
 
     const pct = Math.round(job.progress * 100);
     $("#progress-fill").style.width = `${pct}%`;
     $("#progressbar").setAttribute("aria-valuenow", String(pct));
-    $("#progress-pct").textContent = `${pct} %`;
+    $("#progress-pct").textContent = `${pct}%`;
 
     const failed = job.status === "failed" || job.status === "expired";
     const step = job.step || "queued";
-    $("#status-text").textContent = failed ? "Stoppet." : (job.status === "succeeded" ? STATUS_TEXT.done : STATUS_TEXT[step] || "Jobber …");
+    $("#status-text").textContent = failed ? "Stopped." : (job.status === "succeeded" ? STATUS_TEXT.done : STATUS_TEXT[step] || "Working …");
     renderSteps(job.steps, step, job.status);
     $("#progress-card").hidden = job.status === "succeeded";
 
     $("#job-error").hidden = !failed;
-    if (failed) $("#job-error-text").textContent = job.error?.message || "Ukjent feil.";
+    if (failed) $("#job-error-text").textContent = job.error?.message || "Unknown error.";
     const warning = $("#job-warning");
     warning.hidden = !(job.status === "succeeded" && job.error);
     warning.textContent = job.error?.message || "";
@@ -235,7 +235,7 @@ function initJob() {
       if (state === "active") li.setAttribute("aria-current", "step");
       const sr = document.createElement("span");
       sr.className = "sr-only";
-      sr.textContent = { done: " (ferdig)", active: " (pågår)", error: " (feilet)", todo: "" }[state];
+      sr.textContent = { done: " (done)", active: " (in progress)", error: " (failed)", todo: "" }[state];
       li.append(sr);
       return li;
     }));
@@ -257,7 +257,7 @@ function initJob() {
     const score = $(".score", el);
     score.textContent = `${Math.round(clip.score)}`;
     score.classList.toggle("high", clip.score >= 75);
-    score.setAttribute("aria-label", `Score ${Math.round(clip.score)} av 100`);
+    score.setAttribute("aria-label", `Score ${Math.round(clip.score)} out of 100`);
 
     const ready = clip.status === "ready";
     const video = $(".clip-video", el);
@@ -265,27 +265,27 @@ function initJob() {
     placeholder.hidden = ready || clip.status === "failed";
     const version = `${clip.status}:${clip.subtitle_style}`;
     if (ready && entry.version !== version) {
-      // Sett kilde bare når klippet faktisk er nytt, så avspilling ikke avbrytes av polling.
+      // Only set src when the clip is actually new, so polling does not interrupt playback.
       video.poster = clip.thumbnail_url;
       video.src = clip.video_url;
-      video.setAttribute("aria-label", `Forhåndsvisning: ${clip.title}`);
+      video.setAttribute("aria-label", `Preview: ${clip.title}`);
     }
     entry.version = version;
 
     const dl = $(".clip-download", el);
     dl.href = ready ? clip.download_url : "#";
     dl.setAttribute("aria-disabled", String(!ready));
-    dl.setAttribute("aria-label", `Last ned «${clip.title}»`);
+    dl.setAttribute("aria-label", `Download “${clip.title}”`);
 
     const err = $(".clip-error", el);
     err.hidden = clip.status !== "failed";
-    err.textContent = clip.error || "Klippet kunne ikke rendres.";
+    err.textContent = clip.error || "This clip could not be rendered.";
 
     const select = $(".restyle-select", el);
     if (document.activeElement !== select) select.value = clip.subtitle_style;
     const btn = $(".restyle button", el);
     btn.disabled = !ready && clip.status !== "failed";
-    btn.textContent = clip.status === "rendering" ? "Rendres …" : "Render på nytt";
+    btn.textContent = clip.status === "rendering" ? "Rendering …" : "Re-render";
   }
 
   async function onRestyle(e, jobId, index, entry) {

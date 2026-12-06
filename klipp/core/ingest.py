@@ -47,7 +47,7 @@ def check_video_mime(head: bytes) -> str:
     if mime not in ALLOWED_VIDEO_MIME:
         raise InputValidationError(
             f"avvist MIME-type {mime!r}",
-            user_message="Filtypen støttes ikke. Last opp en video (MP4, MOV, MKV, WebM, AVI).",
+            user_message="Unsupported file type. Upload a video (MP4, MOV, MKV, WebM, AVI).",
         )
     return mime
 
@@ -82,14 +82,14 @@ async def save_stream(chunks: AsyncIterator[bytes], dest: Path, max_bytes: int) 
             if total > max_bytes:
                 raise InputValidationError(
                     "for stor fil",
-                    user_message=f"Filen er for stor (maks {max_bytes // (1024 * 1024)} MB).",
+                    user_message=f"The file is too large (maximum {max_bytes // (1024 * 1024)} MB).",
                 )
             if len(head) < SNIFF_BYTES:
                 head += chunk[: SNIFF_BYTES - len(head)]
             fh.write(chunk)
         fh.flush()
         if total == 0:
-            raise InputValidationError("tom fil", user_message="Filen er tom.")
+            raise InputValidationError("tom fil", user_message="The file is empty.")
         check_video_mime(head)
     return total
 
@@ -106,15 +106,15 @@ def validate_url(url: str, *, resolver: Callable[[str], list[str]] | None = None
     """Tillater bare http(s) til offentlige verter (beskyttelse mot SSRF)."""
     url = url.strip()
     if len(url) > 2048:
-        raise InputValidationError("for lang URL", user_message="Lenken er for lang.")
+        raise InputValidationError("for lang URL", user_message="The link is too long.")
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise InputValidationError(
-            "ugyldig skjema", user_message="Lenken må starte med http:// eller https://."
+            "ugyldig skjema", user_message="The link must start with http:// or https://."
         )
     if parsed.username or parsed.password:
         raise InputValidationError(
-            "innlogging i URL", user_message="Lenker med brukernavn/passord støttes ikke."
+            "innlogging i URL", user_message="Links with a username or password are not supported."
         )
     host = parsed.hostname
     resolve = resolver or _resolve
@@ -122,11 +122,11 @@ def validate_url(url: str, *, resolver: Callable[[str], list[str]] | None = None
         ips = resolve(host)
     except OSError as exc:
         raise InputValidationError(
-            "DNS-feil", user_message="Fant ikke nettstedet i lenken."
+            "DNS-feil", user_message="We couldn't find the website in that link."
         ) from exc
     if not ips or not all(_is_public_ip(ip) for ip in ips):
         raise InputValidationError(
-            "ikke-offentlig vert", user_message="Lenken må peke til et offentlig nettsted."
+            "ikke-offentlig vert", user_message="The link must point to a public website."
         )
     return url
 
@@ -164,10 +164,10 @@ def download_url(
 
     def _match(info: dict[str, Any], *, incomplete: bool = False) -> str | None:
         if info.get("is_live"):
-            return "Direktesendinger støttes ikke."
+            return "Live streams are not supported."
         duration = info.get("duration")
         if duration and duration > max_seconds:
-            return f"Videoen er for lang (maks {int(max_seconds // 60)} minutter)."
+            return f"The video is too long (maximum {int(max_seconds // 60)} minutes)."
         return None
 
     opts: dict[str, Any] = {
@@ -219,7 +219,7 @@ def download_url(
 
 
 def _match_reason(msg: str) -> str | None:
-    for reason in ("Direktesendinger støttes ikke.", "Videoen er for lang"):
+    for reason in ("Live streams are not supported.", "The video is too long"):
         if reason in msg:
             return msg[msg.index(reason) :].split("\n")[0]
     return None

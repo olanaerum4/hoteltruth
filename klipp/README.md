@@ -1,6 +1,10 @@
-# Klipp
+# Snipt
 
-Klipp gjør en lang video om til 3–5 vertikale kortklipp (1080×1920) med innbrente undertekster. Du limer inn en offentlig lenke eller laster opp en fil, og Klipp gjør resten:
+> **Long videos in, shorts that get watched out.** Paste a link or upload a video; Snipt finds the moments with the strongest hook, crops them to 9:16 and burns in word-by-word captions – ready for TikTok, Reels and Shorts.
+
+*(Kodenavnet i repoet er fortsatt `klipp`. Resten av denne README-en er på norsk.)*
+
+Snipt gjør en lang video om til 3–5 vertikale kortklipp (1080×1920) med innbrente undertekster. Du limer inn en offentlig lenke eller laster opp en fil, og Snipt gjør resten:
 
 1. **Henter** videoen (yt-dlp eller opplasting) og validerer den med ffprobe.
 2. **Transkriberer** talen lokalt med faster-whisper, med tidsstempel for hvert ord.

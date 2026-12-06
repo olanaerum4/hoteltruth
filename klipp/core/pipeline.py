@@ -99,7 +99,7 @@ class Pipeline:
                 return existing, title if isinstance(title, str) else None
             if job.source_type != "url" or not job.source_url:
                 raise InputValidationError(
-                    "kildefil mangler", user_message="Den opplastede filen finnes ikke lenger."
+                    "kildefil mangler", user_message="The uploaded file no longer exists."
                 )
             result = download_url(job.source_url, job_dir, self.settings)
             return result.path, result.title

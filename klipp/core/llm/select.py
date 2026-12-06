@@ -81,12 +81,12 @@ def select_moments(
 ) -> list[Moment]:
     lines = build_lines(transcript)
     if not lines:
-        raise LLMError("tom transkripsjon", user_message="Fant ingen tale å velge klipp fra.")
+        raise LLMError("tom transkripsjon", user_message="No speech found to pick clips from.")
     total = lines[-1].end - lines[0].start
     if total < min_seconds:
         raise LLMError(
             "for lite tale",
-            user_message=f"Videoen har for lite tale til klipp på minst {min_seconds:g} sekunder.",
+            user_message=f"The video has too little speech for clips of at least {min_seconds:g} seconds.",
         )
     chunks = chunk_lines(lines, chunk_seconds=chunk_seconds, overlap_seconds=overlap_seconds)
     per_chunk = candidates_per_chunk(count, len(chunks))
@@ -118,7 +118,7 @@ def select_moments(
     if not chosen:
         raise LLMError(
             "ingen gyldige klipp",
-            user_message="Fant ingen øyeblikk som egner seg som kortklipp i denne videoen.",
+            user_message="We couldn't find any moments in this video that work as short clips.",
         )
     log.info("moments selected", extra={"candidates": len(candidates), "chosen": len(chosen)})
     return chosen

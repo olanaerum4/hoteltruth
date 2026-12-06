@@ -23,5 +23,5 @@ def test_images_have_alt_or_are_decorative(client):
         html = client.get(page).text
         for img in re.findall(r"<img[^>]*>", html):
             assert "alt=" in img
-        assert 'lang="nb"' in html
+        assert 'lang="en"' in html
         assert 'class="skip"' in html

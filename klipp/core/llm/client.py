@@ -52,7 +52,7 @@ class AnthropicClient:
 
             if not api_key:
                 raise LLMError(
-                    "ANTHROPIC_API_KEY mangler", user_message="AI-tjenesten er ikke konfigurert."
+                    "ANTHROPIC_API_KEY mangler", user_message="The AI service is not configured."
                 )
             sdk_client = anthropic.Anthropic(api_key=api_key, max_retries=3, timeout=300)
         self.client = sdk_client
@@ -174,7 +174,7 @@ class FakeLLMClient:
                         "title": " ".join(hook.split()[:7]).rstrip(".,!?"),
                         "hook": hook,
                         "score": max(40, 90 - 7 * len(clips)),
-                        "reason": "Selvstendig avsnitt med tydelig åpning.",
+                        "reason": "Self-contained passage with a clear opening.",
                     }
                 )
                 i = k + 1

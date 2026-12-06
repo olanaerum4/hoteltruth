@@ -62,7 +62,7 @@ def parse_ffprobe(raw: str | dict[str, Any]) -> MediaInfo:
         data = json.loads(raw) if isinstance(raw, str) else raw
     except json.JSONDecodeError as exc:
         raise InputValidationError(
-            "ffprobe ga ugyldig JSON", user_message="Filen er ikke en gyldig video."
+            "ffprobe ga ugyldig JSON", user_message="The file is not a valid video."
         ) from exc
     streams = data.get("streams") or []
     video = next(
@@ -75,7 +75,7 @@ def parse_ffprobe(raw: str | dict[str, Any]) -> MediaInfo:
         None,
     )
     if video is None:
-        raise InputValidationError("ingen videostrøm", user_message="Filen inneholder ingen video.")
+        raise InputValidationError("ingen videostrøm", user_message="The file contains no video.")
     has_audio = any(s.get("codec_type") == "audio" for s in streams)
     fmt = data.get("format") or {}
     duration_raw = fmt.get("duration") or video.get("duration")
@@ -83,12 +83,12 @@ def parse_ffprobe(raw: str | dict[str, Any]) -> MediaInfo:
         duration = float(duration_raw)
     except (TypeError, ValueError) as exc:
         raise InputValidationError(
-            "ukjent varighet", user_message="Kunne ikke lese videoens lengde."
+            "ukjent varighet", user_message="Couldn't read the video's duration."
         ) from exc
     width, height = int(video.get("width") or 0), int(video.get("height") or 0)
     if width <= 0 or height <= 0:
         raise InputValidationError(
-            "ugyldig oppløsning", user_message="Videoen har ugyldig oppløsning."
+            "ugyldig oppløsning", user_message="The video has an invalid resolution."
         )
     return MediaInfo(
         duration=duration,
@@ -114,16 +114,16 @@ def probe(path: Path, *, timeout: float = 60) -> MediaInfo:
 def validate_media(info: MediaInfo, *, min_seconds: float, max_seconds: float) -> None:
     if not info.has_audio:
         raise InputValidationError(
-            "mangler lyd", user_message="Videoen mangler lydspor, så den kan ikke transkriberes."
+            "mangler lyd", user_message="The video has no audio track, so it cannot be transcribed."
         )
     if info.duration < min_seconds:
         raise InputValidationError(
-            "for kort", user_message=f"Videoen er for kort (minst {int(min_seconds)} sekunder)."
+            "for kort", user_message=f"The video is too short (minimum {int(min_seconds)} seconds)."
         )
     if info.duration > max_seconds:
         raise InputValidationError(
             "for lang",
-            user_message=f"Videoen er for lang (maks {int(max_seconds // 60)} minutter).",
+            user_message=f"The video is too long (maximum {int(max_seconds // 60)} minutes).",
         )
 
 

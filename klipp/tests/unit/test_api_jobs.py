@@ -32,15 +32,18 @@ def test_create_job_from_url(client, dispatcher):
 def test_create_job_requires_rights(client):
     r = client.post("/api/jobs", data={"url": "https://example.com/v"})
     assert r.status_code == 400
-    assert "rettigheter" in r.json()["error"]["message"]
+    assert "rights" in r.json()["error"]["message"]
 
 
 @pytest.mark.parametrize(
     "data,msg",
     [
-        ({"rights_confirmed": "on"}, "enten en lenke eller en fil"),
+        ({"rights_confirmed": "on"}, "either a link or a file"),
         ({"rights_confirmed": "on", "url": "ftp://x"}, "http"),
-        ({"rights_confirmed": "on", "url": "https://e.com/v", "subtitle_style": "comic"}, "stil"),
+        (
+            {"rights_confirmed": "on", "url": "https://e.com/v", "subtitle_style": "comic"},
+            "caption style",
+        ),
     ],
 )
 def test_create_job_bad_input(client, data, msg):
@@ -73,7 +76,7 @@ def test_upload_rejects_fake_video(client, tmp_path, migrated_settings):
             "/api/jobs", data={"rights_confirmed": "1"}, files={"file": ("x.mp4", fh, "video/mp4")}
         )
     assert r.status_code == 400
-    assert "Filtypen" in r.json()["error"]["message"]
+    assert "Unsupported file type" in r.json()["error"]["message"]
     assert not any((migrated_settings.storage_root / "jobs").iterdir())
 
 
@@ -86,7 +89,7 @@ def test_upload_rejects_video_without_audio(client, tmp_path):
             "/api/jobs", data={"rights_confirmed": "1"}, files={"file": ("s.mp4", fh, "video/mp4")}
         )
     assert r.status_code == 400
-    assert "lydspor" in r.json()["error"]["message"]
+    assert "audio track" in r.json()["error"]["message"]
 
 
 def test_request_size_limit(migrated_settings, dispatcher):
@@ -97,7 +100,7 @@ def test_request_size_limit(migrated_settings, dispatcher):
         "/api/jobs", data={"rights_confirmed": "1"}, files={"file": ("a.mp4", big, "video/mp4")}
     )
     assert r.status_code == 413
-    assert "for stor" in r.json()["error"]["message"]
+    assert "too large" in r.json()["error"]["message"]
 
 
 def test_streaming_size_limit_without_content_length(migrated_settings, dispatcher):
@@ -145,7 +148,7 @@ def test_rate_limit(migrated_settings, dispatcher):
 def test_unknown_job_404(client):
     r = client.get("/api/jobs/" + "f" * 32)
     assert r.status_code == 404
-    assert r.json()["error"]["message"] == "Fant ikke jobben."
+    assert r.json()["error"]["message"] == "Job not found."
     assert client.get("/api/jobs/../../etc").status_code == 404
 
 

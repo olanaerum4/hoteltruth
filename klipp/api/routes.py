@@ -140,14 +140,14 @@ async def create_job(
     if not _parse_bool(rights_confirmed):
         raise InputValidationError(
             "rettigheter ikke bekreftet",
-            user_message="Du må bekrefte at du har rettigheter til å bruke videoen.",
+            user_message="Please confirm that you have the rights to use this video.",
         )
     has_file = file is not None and bool(file.filename)
     if bool(url and url.strip()) == has_file:
-        raise InputValidationError("url xor fil", user_message="Oppgi enten en lenke eller en fil.")
+        raise InputValidationError("url xor fil", user_message="Provide either a link or a file.")
     style = subtitle_style or settings.default_subtitle_style
     if style not in {"bold", "clean", "karaoke"}:
-        raise InputValidationError("ugyldig stil", user_message="Ukjent undertekststil.")
+        raise InputValidationError("ugyldig stil", user_message="Unknown caption style.")
 
     limiter: SlidingWindowRateLimiter = request.app.state.rate_limiter
     ip = client_ip(request)
@@ -157,7 +157,10 @@ async def create_job(
             status_code=429,
             headers={"Retry-After": str(int(retry_after) + 1)},
             content={
-                "error": {"code": "rate_limited", "message": "For mange jobber. Prøv igjen senere."}
+                "error": {
+                    "code": "rate_limited",
+                    "message": "Too many jobs. Please try again later.",
+                }
             },
         )
 
@@ -219,10 +222,10 @@ async def _save_upload(
 
 def _load_job(db: Session, job_id: str) -> Job:
     if not job_id.isalnum() or len(job_id) != 32:
-        raise HTTPException(status_code=404, detail="Fant ikke jobben.")
+        raise HTTPException(status_code=404, detail="Job not found.")
     job = repo.get_job(db, job_id, with_clips=True)
     if job is None:
-        raise HTTPException(status_code=404, detail="Fant ikke jobben.")
+        raise HTTPException(status_code=404, detail="Job not found.")
     return job
 
 
@@ -256,12 +259,12 @@ def rerender(
 ) -> JobOut:
     job = _load_job(db, job_id)
     if job.status != JobStatus.SUCCEEDED:
-        raise HTTPException(status_code=409, detail="Jobben er ikke ferdig ennå.")
+        raise HTTPException(status_code=409, detail="The job isn't finished yet.")
     clip: Clip | None = next((c for c in job.clips if c.index == index), None)
     if clip is None:
-        raise HTTPException(status_code=404, detail="Fant ikke klippet.")
+        raise HTTPException(status_code=404, detail="Clip not found.")
     if clip.status == ClipStatus.RENDERING:
-        raise HTTPException(status_code=409, detail="Klippet rendres allerede.")
+        raise HTTPException(status_code=409, detail="The clip is already being rendered.")
     clip.status = ClipStatus.RENDERING
     clip.subtitle_style = body.subtitle_style
     db.commit()
@@ -275,10 +278,10 @@ def serve_file(
     k: str, e: str, s: str, settings: SettingsDep, dl: str | None = None
 ) -> FileResponse:
     if not verify_signature(settings.secret_key.get_secret_value(), k, e, s):
-        raise HTTPException(status_code=403, detail="Lenken er ugyldig eller utløpt.")
+        raise HTTPException(status_code=403, detail="The link is invalid or has expired.")
     path: Path = get_storage(settings).path(k)
     if not path.is_file():
-        raise HTTPException(status_code=404, detail="Filen finnes ikke lenger.")
+        raise HTTPException(status_code=404, detail="The file no longer exists.")
     media = "video/mp4" if path.suffix == ".mp4" else "image/jpeg"
     filename = sanitize_filename(dl) if dl else None
     return FileResponse(

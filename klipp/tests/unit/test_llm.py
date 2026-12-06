@@ -303,7 +303,7 @@ def test_select_all_invalid_raises_user_friendly():
     client = ScriptedLLMClient(["nope", "nope", "nope"])
     with pytest.raises(LLMError) as ei:
         _select(client)
-    assert "Fant ingen øyeblikk" in ei.value.user_message
+    assert "couldn't find any moments" in ei.value.user_message
     assert len(client.calls) == 3
 
 

@@ -145,14 +145,14 @@ def test_retries_exhausted_and_permanent_errors(migrated_settings, monkeypatch):
     monkeypatch.setattr("core.pipeline.download_url", flaky)
     assert tasks.run_job(a, s, attempt=3, max_retries=3) == JobStatus.FAILED
     job = _job(s, a)
-    assert job.error_code == "download_failed" and "laste ned" in job.error_message
+    assert job.error_code == "download_failed" and "download" in job.error_message
 
     def gone(url, dest_dir, settings):
-        raise DownloadError("404", user_message="Videoen finnes ikke.")
+        raise DownloadError("404", user_message="The video does not exist.")
 
     monkeypatch.setattr("core.pipeline.download_url", gone)
     assert tasks.run_job(b, s) == JobStatus.FAILED
-    assert _job(s, b).error_message == "Videoen finnes ikke."
+    assert _job(s, b).error_message == "The video does not exist."
 
 
 def test_unexpected_error_is_hidden(migrated_settings, sample_video, monkeypatch):
@@ -173,7 +173,7 @@ def test_missing_upload_and_missing_job(migrated_settings):
     with session_scope(s.database_url) as ses:
         job_id = repo.create_job(ses, source_type="upload", subtitle_style="bold").id
     assert tasks.run_job(job_id, s) == JobStatus.FAILED
-    assert "finnes ikke" in _job(s, job_id).error_message
+    assert "no longer exists" in _job(s, job_id).error_message
     assert tasks.run_job("0" * 32, s) == "missing"
 
 
@@ -190,7 +190,7 @@ def test_rerender_task(pipeline_settings, sample_video):
     (LocalStorage(s.storage_root).job_dir(job_id) / "source.mp4").unlink()
     assert tasks.rerender(job_id, 1, "bold", s) is False
     clip = _job(s, job_id).clips[0]
-    assert clip.status == ClipStatus.FAILED and "slettet" in clip.error_message
+    assert clip.status == ClipStatus.FAILED and "deleted" in clip.error_message
 
 
 def test_cleanup(migrated_settings, sample_video):
