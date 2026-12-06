@@ -78,6 +78,11 @@ class Settings(BaseSettings):
     # Innholdet i en cookies.txt (Netscape-format) fra en egen YouTube-konto, rett
     # eller base64-kodet. Gratis alternativ til proxy; bruk aldri en personlig konto.
     ytdlp_cookies: SecretStr | None = None
+    # Vid Kraken (betalt API) henter YouTube-videoer forbi botsjekken. Med nøkkel
+    # brukes det først for YouTube-lenker; yt-dlp er reserve.
+    vidkraken_api_key: SecretStr | None = None
+    vidkraken_base_url: str = "https://vidkraken.com/api/v2"
+    vidkraken_timeout_seconds: float = Field(default=900, gt=0)
     ytdlp_max_height: int = Field(default=1080, ge=144)
     max_video_seconds: float = Field(default=3 * 3600, gt=0)
     min_video_seconds: float = Field(default=20, ge=1)
@@ -165,6 +170,7 @@ class Settings(BaseSettings):
         "smtp_password",
         "ytdlp_proxy",
         "ytdlp_cookies",
+        "vidkraken_api_key",
         mode="before",
     )
     @classmethod

@@ -74,6 +74,15 @@ YouTube stopper ofte nedlastinger fra skyservere som Railway («Sign in to confi
 
 **YouTubes vilkår forbyr nedlasting uten tillatelse, uansett metode.** Brukerne bekrefter at de eier videoen eller har lov til å bruke den, men ansvaret for tjenesten er ditt.
 
+### Enklest: Vid Kraken (API, gratis prøve)
+
+Vid Kraken henter YouTube-videoer for Snipt og håndterer botsjekken selv. Ingen cookies eller proxy.
+
+1. Lag en konto på <https://vidkraken.com>. Gratisnivået gir 10 nedlastinger og 10 GB, én gang. Betalte planer starter på 99 $ i måneden.
+2. Kopier API-nøkkelen fra dashbordet og legg den inn under **Variables** som `VIDKRAKEN_API_KEY`.
+
+Med nøkkelen går YouTube-lenker først via Vid Kraken. Er kvoten brukt opp eller tjenesten nede, prøver Snipt cookies og proxy (A og B under), hvis de er satt opp. `YTDLP_MAX_HEIGHT=720` gir 720p og omtrent halv trafikk.
+
 ### A. Cookies fra en egen YouTube-konto (gratis)
 
 1. Lag en **ny Google-konto** bare for dette. Bruk aldri din personlige konto, for YouTube kan stenge den.

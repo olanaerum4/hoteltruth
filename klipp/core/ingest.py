@@ -157,6 +157,30 @@ _TRANSIENT_MARKERS = (
 
 
 def download_url(
+    url: str,
+    dest_dir: Path,
+    settings: Settings,
+    *,
+    ydl_factory: Any = None,
+    http_client: Any = None,
+) -> DownloadResult:
+    """Laster ned til `dest_dir/source.<ext>`.
+
+    YouTube-lenker går via Vid Kraken når nøkkelen er satt; er Vid Kraken
+    utilgjengelig (nøkkel, kvote, nede), brukes yt-dlp som reserve.
+    """
+    from core import vidkraken
+
+    if settings.vidkraken_api_key is not None and vidkraken.is_youtube(url):
+        try:
+            path, title = vidkraken.download(url, dest_dir, settings, client=http_client)
+            return DownloadResult(path=path, title=title)
+        except vidkraken.VidKrakenUnavailable as exc:
+            log.warning("Vid Kraken utilgjengelig (%s); prøver yt-dlp", exc)
+    return _download_with_ytdlp(url, dest_dir, settings, ydl_factory=ydl_factory)
+
+
+def _download_with_ytdlp(
     url: str, dest_dir: Path, settings: Settings, *, ydl_factory: Any = None
 ) -> DownloadResult:
     """Laster ned med yt-dlp til `dest_dir/source.<ext>`."""
