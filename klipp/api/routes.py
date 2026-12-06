@@ -4,17 +4,17 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from api.dispatch import Dispatcher
+from api.deps import DbDep, DispatcherDep, SettingsDep, UserDep, client_ip
 from api.ratelimit import SlidingWindowRateLimiter
 from api.schemas import (
     ClipOut,
@@ -26,6 +26,7 @@ from api.schemas import (
     WordOut,
 )
 from core import metrics
+from core.accounts import allowed_seconds, plan_limits
 from core.broll import CREDITS, provider_name
 from core.config import Settings
 from core.errors import InputValidationError
@@ -37,42 +38,10 @@ from core.security import sanitize_filename, sign_key, verify_signature
 from core.storage import LocalStorage, get_storage
 from core.transcribe.base import Transcript, Word
 from db import repo
-from db.models import Clip, ClipStatus, Job, JobStatus
-from db.session import get_sessionmaker
+from db.models import Clip, ClipStatus, Job, JobStatus, User
 
 log = logging.getLogger("klipp.api")
 router = APIRouter(prefix="/api")
-
-
-def get_app_settings(request: Request) -> Settings:
-    settings: Settings = request.app.state.settings
-    return settings
-
-
-def get_db(request: Request) -> Iterator[Session]:
-    session = get_sessionmaker(request.app.state.settings.database_url)()
-    try:
-        yield session
-        session.commit()
-    except BaseException:
-        session.rollback()
-        raise
-    finally:
-        session.close()
-
-
-def get_dispatcher(request: Request) -> Dispatcher:
-    dispatcher: Dispatcher = request.app.state.dispatcher
-    return dispatcher
-
-
-SettingsDep = Annotated[Settings, Depends(get_app_settings)]
-DbDep = Annotated[Session, Depends(get_db)]
-DispatcherDep = Annotated[Dispatcher, Depends(get_dispatcher)]
-
-
-def client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
 
 
 def _signed_url(
@@ -146,12 +115,16 @@ async def create_job(
     settings: SettingsDep,
     db: DbDep,
     dispatcher: DispatcherDep,
+    user: UserDep,
     url: Annotated[str | None, Form()] = None,
     file: UploadFile | None = None,
     rights_confirmed: Annotated[str | None, Form()] = None,
     subtitle_style: Annotated[str | None, Form()] = None,
     visual_mode: Annotated[str | None, Form()] = None,
 ) -> JobOut:
+    max_seconds = settings.max_video_seconds
+    if settings.accounts_enabled:
+        max_seconds = _check_quota(db, user, settings, visual=_parse_bool(visual_mode))
     if not _parse_bool(rights_confirmed):
         raise InputValidationError(
             "rettigheter ikke bekreftet",
@@ -189,7 +162,7 @@ async def create_job(
     with job_context(job_id):
         if has_file:
             assert file is not None
-            await _save_upload(file, storage, job_id, settings)
+            await _save_upload(file, storage, job_id, settings, max_seconds=max_seconds)
             source_type, source_url = "upload", None
             original = sanitize_filename(file.filename or "video")
         else:
@@ -207,6 +180,7 @@ async def create_job(
             client_ip=ip,
             rights_confirmed=True,
             visual_mode=visual,
+            user_id=user.id if user is not None else None,
         )
         db.commit()
         metrics.JOBS_CREATED.labels(source=source_type).inc()
@@ -217,7 +191,12 @@ async def create_job(
 
 
 async def _save_upload(
-    file: UploadFile, storage: LocalStorage, job_id: str, settings: Settings
+    file: UploadFile,
+    storage: LocalStorage,
+    job_id: str,
+    settings: Settings,
+    *,
+    max_seconds: float | None = None,
 ) -> None:
     head = await file.read(8192)
     await file.seek(0)
@@ -233,19 +212,52 @@ async def _save_upload(
     try:
         await save_stream(chunks(), dest, settings.max_upload_bytes)
         info = await run_in_threadpool(probe, dest)
-        validate_media(
-            info, min_seconds=settings.min_video_seconds, max_seconds=settings.max_video_seconds
-        )
+        limit = settings.max_video_seconds if max_seconds is None else max_seconds
+        if limit < settings.max_video_seconds and info.duration > limit:
+            raise InputValidationError(
+                "over kvoten",
+                user_message=f"This video is {info.duration / 60:.0f} minutes, but you can use "
+                f"at most {limit / 60:.0f} minutes right now. Upgrade or try a shorter video.",
+            )
+        validate_media(info, min_seconds=settings.min_video_seconds, max_seconds=limit)
     except BaseException:
         storage.delete_job(job_id)
         raise
 
 
-def _load_job(db: Session, job_id: str) -> Job:
+MAX_ACTIVE_JOBS = {"free": 1, "pro": 3}
+
+
+def _check_quota(db: Session, user: User | None, settings: Settings, *, visual: bool) -> float:
+    """Kaster feil hvis brukeren ikke kan lage en jobb nå. Returnerer lengste tillatte video."""
+    if user is None:
+        raise HTTPException(status_code=401, detail="Please log in to create clips.")
+    limits = plan_limits(settings, user.plan)
+    if visual and not limits.visual_mode:
+        raise HTTPException(status_code=402, detail="Visual mode is part of Pro.")
+    if repo.active_jobs(db, user.id) >= MAX_ACTIVE_JOBS.get(user.plan, 1):
+        raise HTTPException(
+            status_code=429,
+            detail="Wait until your current video is done before starting a new one.",
+        )
+    allowed = allowed_seconds(settings, limits, repo.used_seconds(db, user.id))
+    if allowed < settings.min_video_seconds:
+        hint = " Upgrade to Pro for more." if user.plan != "pro" else ""
+        raise HTTPException(
+            status_code=402,
+            detail=f"You've used your {limits.monthly_minutes} minutes for this month.{hint}",
+        )
+    return allowed
+
+
+def _load_job(db: Session, job_id: str, user: User | None = None) -> Job:
     if not job_id.isalnum() or len(job_id) != 32:
         raise HTTPException(status_code=404, detail="Job not found.")
     job = repo.get_job(db, job_id, with_clips=True)
     if job is None:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    # Jobber som tilhører en konto vises bare for eieren (404, så ID-er ikke kan prøves ut).
+    if job.user_id is not None and (user is None or user.id != job.user_id):
         raise HTTPException(status_code=404, detail="Job not found.")
     return job
 
@@ -264,6 +276,11 @@ def public_config(settings: SettingsDep) -> dict[str, object]:
         "broll_credit": _broll_credit(settings),
         "visual_mode": settings.visual_mode_available,
         "visual_max_minutes": int(settings.visual_max_minutes),
+        "accounts": settings.accounts_enabled,
+        "billing": settings.billing_enabled,
+        "plans": [plan_limits(settings, p).__dict__ for p in ("free", "pro")]
+        if settings.accounts_enabled
+        else [],
     }
 
 
@@ -276,8 +293,8 @@ def _broll_credit(settings: Settings) -> dict[str, str] | None:
 
 
 @router.get("/jobs/{job_id}", response_model=JobOut)
-def get_job(job_id: str, settings: SettingsDep, db: DbDep) -> JobOut:
-    return serialize_job(_load_job(db, job_id), settings)
+def get_job(job_id: str, settings: SettingsDep, db: DbDep, user: UserDep) -> JobOut:
+    return serialize_job(_load_job(db, job_id, user), settings)
 
 
 @router.post("/jobs/{job_id}/clips/{index}/rerender", status_code=202, response_model=JobOut)
@@ -288,8 +305,9 @@ def rerender(
     settings: SettingsDep,
     db: DbDep,
     dispatcher: DispatcherDep,
+    user: UserDep,
 ) -> JobOut:
-    job = _load_job(db, job_id)
+    job = _load_job(db, job_id, user)
     if job.status != JobStatus.SUCCEEDED:
         raise HTTPException(status_code=409, detail="The job isn't finished yet.")
     clip: Clip | None = next((c for c in job.clips if c.index == index), None)
@@ -315,8 +333,8 @@ def _clip_words(settings: Settings, job_id: str, clip: Clip) -> list[Word]:
     return [w for w in words if w.end > clip.start and w.start < clip.end and w.text.strip()]
 
 
-def _finished_clip(db: Session, job_id: str, index: int) -> tuple[Job, Clip]:
-    job = _load_job(db, job_id)
+def _finished_clip(db: Session, job_id: str, index: int, user: User | None) -> tuple[Job, Clip]:
+    job = _load_job(db, job_id, user)
     if job.status != JobStatus.SUCCEEDED:
         raise HTTPException(status_code=409, detail="The job isn't finished yet.")
     clip: Clip | None = next((c for c in job.clips if c.index == index), None)
@@ -326,9 +344,11 @@ def _finished_clip(db: Session, job_id: str, index: int) -> tuple[Job, Clip]:
 
 
 @router.get("/jobs/{job_id}/clips/{index}/transcript", response_model=ClipTranscriptOut)
-def clip_transcript(job_id: str, index: int, settings: SettingsDep, db: DbDep) -> ClipTranscriptOut:
+def clip_transcript(
+    job_id: str, index: int, settings: SettingsDep, db: DbDep, user: UserDep
+) -> ClipTranscriptOut:
     """Ordene i klippet, og hvilke som er slettet (for tekstredigering)."""
-    _, clip = _finished_clip(db, job_id, index)
+    _, clip = _finished_clip(db, job_id, index, user)
     words = _clip_words(settings, job_id, clip)
     cuts = clip.cut_list
     removed = [
@@ -348,9 +368,10 @@ def edit_clip(
     settings: SettingsDep,
     db: DbDep,
     dispatcher: DispatcherDep,
+    user: UserDep,
 ) -> JobOut:
     """Tekstbasert redigering: slettede ord kuttes ut av videoen, og klippet rendres på nytt."""
-    job, clip = _finished_clip(db, job_id, index)
+    job, clip = _finished_clip(db, job_id, index, user)
     if clip.status == ClipStatus.RENDERING:
         raise HTTPException(status_code=409, detail="The clip is already being rendered.")
     words = _clip_words(settings, job_id, clip)

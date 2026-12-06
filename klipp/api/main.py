@@ -12,6 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from api.auth import CsrfMiddleware
+from api.auth import router as auth_router
 from api.dispatch import CeleryDispatcher, Dispatcher
 from api.limits import BodyTooLarge, MaxBodySizeMiddleware
 from api.ratelimit import SlidingWindowRateLimiter
@@ -42,7 +44,9 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
         SecurityHeadersMiddleware,
         hsts=settings.public_base_url.startswith("https://"),
     )
+    app.add_middleware(CsrfMiddleware)
     app.include_router(router)
+    app.include_router(auth_router)
 
     @app.exception_handler(BodyTooLarge)
     async def _too_large(_: Request, __: BodyTooLarge) -> JSONResponse:

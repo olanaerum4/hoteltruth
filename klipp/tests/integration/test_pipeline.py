@@ -223,12 +223,12 @@ def test_cleanup(migrated_settings, sample_video):
     with session_scope(s.database_url) as ses:
         repo.update_job(ses, old, created_at=past)
     summary = tasks.cleanup(s)
-    assert summary == {"expired": 1, "orphans": 1}
+    assert summary == {"expired": 1, "orphans": 1, "sessions": 0}
     assert _job(s, old).status == JobStatus.EXPIRED
     assert not (s.storage_root / "jobs" / old).exists()
     assert (s.storage_root / "jobs" / fresh).exists()
     assert not orphan.exists()
-    assert tasks.cleanup(s) == {"expired": 0, "orphans": 0}
+    assert tasks.cleanup(s) == {"expired": 0, "orphans": 0, "sessions": 0}
 
 
 def test_celery_tasks_eager(pipeline_settings, sample_video, monkeypatch):

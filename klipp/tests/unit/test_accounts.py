@@ -1,0 +1,653 @@
+"""Kontoer, kvoter og Stripe: kjernefunksjoner og API."""
+
+from __future__ import annotations
+
+import json
+import time
+from datetime import UTC, datetime
+from typing import Any
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from api.main import create_app
+from core import accounts, billing
+from core.config import Settings
+from core.mail import send_mail
+from db import repo
+from db.models import Job, JobStatus, User
+from db.session import session_scope
+from tests.conftest import RecordingDispatcher
+
+PUBLIC = ["93.184.216.34"]
+WEBHOOK_SECRET = "whsec_test"
+
+
+@pytest.fixture(autouse=True)
+def _public_dns(monkeypatch):
+    monkeypatch.setattr("core.ingest._resolve", lambda host: PUBLIC)
+
+
+# --- Kjernefunksjoner ---------------------------------------------------------
+
+
+def test_password_hashing():
+    h = accounts.hash_password("correct horse")
+    assert h.startswith("scrypt$") and "correct" not in h
+    assert accounts.verify_password("correct horse", h)
+    assert not accounts.verify_password("wrong horse", h)
+    assert not accounts.verify_password("x", "garbage")
+    assert not accounts.verify_password("x", "bcrypt$1$2$3$a$b")
+    assert accounts.hash_password("same") != accounts.hash_password("same")  # salt
+
+
+def test_email_and_password_rules():
+    assert accounts.normalize_email("  Ola@Example.COM ") == "ola@example.com"
+    assert accounts.valid_email("a@b.no") and not accounts.valid_email("nope")
+    assert accounts.password_problem("short") and accounts.password_problem("x" * 300)
+    assert accounts.password_problem("long enough") is None
+
+
+def test_reset_token_is_single_use_and_expires():
+    secret, h = "s3cret", accounts.hash_password("old password")
+    token = accounts.make_reset_token(secret, 7, h, now=1000)
+    assert accounts.check_reset_token(secret, token, h, now=1500)
+    assert not accounts.check_reset_token(secret, token, h, now=1000 + 3601)  # utløpt
+    assert not accounts.check_reset_token(secret, token, "new-hash", now=1500)  # passord byttet
+    assert not accounts.check_reset_token("other", token, h, now=1500)
+    assert not accounts.check_reset_token(secret, "bad", h)
+    assert accounts.parse_reset_token(token)[0] == 7
+
+
+def test_plan_limits_and_allowed_seconds(settings):
+    free = accounts.plan_limits(settings, "free")
+    pro = accounts.plan_limits(settings, "pro")
+    assert free.monthly_minutes == 30 and not free.visual_mode
+    assert pro.monthly_minutes == 600 and pro.visual_mode
+    assert accounts.allowed_seconds(settings, free, 0) == 30 * 60
+    assert accounts.allowed_seconds(settings, free, 25 * 60) == 5 * 60
+    assert accounts.allowed_seconds(settings, free, 40 * 60) == 0
+    assert accounts.allowed_seconds(settings, pro, 0) == 180 * 60
+
+
+def test_webhook_signature():
+    payload = b'{"id": "evt_1", "type": "x"}'
+    header = billing.sign_webhook(payload, "sec", ts=1000)
+    assert billing.verify_webhook(payload, header, "sec", now=1100)["id"] == "evt_1"
+    with pytest.raises(billing.BillingError):
+        billing.verify_webhook(payload, header, "other", now=1100)
+    with pytest.raises(billing.BillingError):
+        billing.verify_webhook(payload, header, "sec", now=5000)  # for gammel
+    with pytest.raises(billing.BillingError):
+        billing.verify_webhook(payload, "nonsense", "sec")
+    with pytest.raises(billing.BillingError):
+        billing.verify_webhook(payload + b" ", header, "sec", now=1100)
+
+
+def test_plan_for_subscription():
+    def sub(status: str, price: str = "price_pro") -> dict[str, Any]:
+        return {"status": status, "items": {"data": [{"price": {"id": price}}]}}
+
+    assert billing.plan_for_subscription(sub("active"), "price_pro") == "pro"
+    assert billing.plan_for_subscription(sub("trialing"), "price_pro") == "pro"
+    assert billing.plan_for_subscription(sub("canceled"), "price_pro") == "free"
+    assert billing.plan_for_subscription(sub("unpaid"), "price_pro") == "free"
+    assert billing.plan_for_subscription(sub("active", "price_other"), "price_pro") == "free"
+
+
+def test_stripe_client_requests():
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path.endswith("/checkout/sessions"):
+            return httpx.Response(200, json={"url": "https://checkout.stripe.com/c/1"})
+        if request.url.path.endswith("/billing_portal/sessions"):
+            return httpx.Response(400, json={"error": {"message": "No such customer"}})
+        return httpx.Response(404)
+
+    client = billing.StripeClient(
+        "sk_test_x", http=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    url = client.create_checkout(
+        price_id="price_pro",
+        user_id=5,
+        email="a@b.no",
+        customer_id=None,
+        success_url="https://s/ok",
+        cancel_url="https://s/no",
+    )
+    assert url == "https://checkout.stripe.com/c/1"
+    form = dict(httpx.QueryParams(seen[0].content.decode()))
+    assert form["mode"] == "subscription" and form["client_reference_id"] == "5"
+    assert form["line_items[0][price]"] == "price_pro" and form["customer_email"] == "a@b.no"
+    assert seen[0].headers["authorization"].startswith("Basic ")
+    with pytest.raises(billing.BillingError, match="No such customer"):
+        client.create_portal(customer_id="cus_x", return_url="https://s")
+
+
+def test_send_mail_without_smtp_logs(settings, caplog):
+    assert send_mail(settings, "a@b.no", "Hi", "link") is False
+    assert any("SMTP not configured" in r.message for r in caplog.records)
+
+
+def test_send_mail_with_smtp(settings, monkeypatch):
+    sent: list[Any] = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            assert (host, port) == ("smtp.example.com", 587)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def starttls(self, context):
+            sent.append("tls")
+
+        def login(self, user, pw):
+            sent.append(("login", user, pw))
+
+        def send_message(self, msg):
+            sent.append(msg["To"])
+
+    monkeypatch.setattr("smtplib.SMTP", FakeSMTP)
+    s = settings.model_copy(
+        update={
+            "smtp_host": "smtp.example.com",
+            "smtp_user": "u",
+            "smtp_password": SecretStr("p"),
+        }
+    )
+    assert send_mail(s, "a@b.no", "Hi", "body") is True
+    assert sent == ["tls", ("login", "u", "p"), "a@b.no"]
+
+
+# --- API --------------------------------------------------------------------
+
+
+class FakeStripe:
+    def __init__(self) -> None:
+        self.checkouts: list[dict[str, Any]] = []
+        self.portals: list[str] = []
+
+    def create_checkout(self, **kw: Any) -> str:
+        self.checkouts.append(kw)
+        return "https://checkout.stripe.com/c/test"
+
+    def create_portal(self, *, customer_id: str, return_url: str) -> str:
+        self.portals.append(customer_id)
+        return "https://billing.stripe.com/p/test"
+
+
+@pytest.fixture
+def acc_settings(migrated_settings: Settings) -> Settings:
+    return migrated_settings.model_copy(
+        update={
+            "accounts_enabled": True,
+            "stripe_secret_key": SecretStr("sk_test_x"),
+            "stripe_webhook_secret": SecretStr(WEBHOOK_SECRET),
+            "stripe_price_pro": "price_pro",
+            "public_base_url": "https://snipt.example",
+        }
+    )
+
+
+@pytest.fixture
+def stripe() -> FakeStripe:
+    return FakeStripe()
+
+
+@pytest.fixture
+def app(acc_settings, stripe):
+    app = create_app(acc_settings, dispatcher=RecordingDispatcher())
+    app.state.stripe_factory = lambda: stripe
+    return app
+
+
+def new_client(app) -> TestClient:
+    # https, så Secure-cookien sendes tilbake
+    return TestClient(app, base_url="https://testserver")
+
+
+def signup(c: TestClient, email: str = "ola@example.com", pw: str = "hemmelig123") -> dict:
+    r = c.post("/api/auth/register", json={"email": email, "password": pw})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def add_job(
+    settings: Settings, user_email: str, minutes: float, status: str = JobStatus.SUCCEEDED
+) -> str:
+    with session_scope(settings.database_url) as s:
+        user = repo.get_user_by_email(s, user_email)
+        job = repo.create_job(
+            s,
+            source_type="url",
+            source_url="https://example.com/v",
+            subtitle_style="bold",
+            user_id=user.id,
+            duration_seconds=minutes * 60,
+            status=status,
+        )
+        return job.id
+
+
+def test_accounts_disabled_by_default(client):
+    assert (
+        client.post(
+            "/api/auth/register", json={"email": "a@b.no", "password": "x" * 10}
+        ).status_code
+        == 404
+    )
+    assert client.get("/api/me").status_code == 401
+    assert client.get("/api/config").json()["accounts"] is False
+
+
+def test_register_login_logout(app):
+    c = new_client(app)
+    me = signup(c, "  Ola@Example.com ")
+    assert me["email"] == "ola@example.com" and me["plan"]["name"] == "free"
+    assert me["minutes_left"] == 30 and me["can_upgrade"] is True
+    cookie = c.cookies.get("snipt_session")
+    assert cookie
+    assert c.get("/api/me").json()["email"] == "ola@example.com"
+
+    with session_scope(app.state.settings.database_url) as s:
+        user = repo.get_user_by_email(s, "ola@example.com")
+        assert user.password_hash.startswith("scrypt$")
+        # bare hashen av tokenet lagres
+        assert repo.user_for_session(s, accounts.token_hash(cookie)) is not None
+
+    assert c.post("/api/auth/logout").status_code == 204
+    assert c.get("/api/me").status_code == 401
+
+    other = new_client(app)
+    bad = other.post(
+        "/api/auth/login", json={"email": "ola@example.com", "password": "feil-passord"}
+    )
+    assert bad.status_code == 401 and "Wrong email or password" in bad.json()["error"]["message"]
+    assert (
+        other.post(
+            "/api/auth/login", json={"email": "nobody@x.no", "password": "whatever1"}
+        ).status_code
+        == 401
+    )
+    ok = other.post("/api/auth/login", json={"email": "OLA@example.com", "password": "hemmelig123"})
+    assert ok.status_code == 200 and other.get("/api/me").status_code == 200
+
+
+def test_session_cookie_flags(app):
+    c = new_client(app)
+    r = c.post("/api/auth/register", json={"email": "a@b.no", "password": "hemmelig123"})
+    header = r.headers["set-cookie"].lower()
+    assert "httponly" in header and "secure" in header and "samesite=lax" in header
+
+
+def test_register_validation(app):
+    c = new_client(app)
+    assert (
+        c.post("/api/auth/register", json={"email": "nope", "password": "hemmelig123"}).status_code
+        == 400
+    )
+    weak = c.post("/api/auth/register", json={"email": "a@b.no", "password": "kort"})
+    assert weak.status_code == 400 and "at least 8" in weak.json()["error"]["message"]
+    signup(c, "a@b.no")
+    dup = new_client(app).post(
+        "/api/auth/register", json={"email": "A@b.no", "password": "hemmelig123"}
+    )
+    assert dup.status_code == 409
+
+
+def test_login_is_rate_limited(app):
+    c = new_client(app)
+    signup(c, "a@b.no")
+    codes = [
+        c.post("/api/auth/login", json={"email": "a@b.no", "password": "wrong-pass"}).status_code
+        for _ in range(9)
+    ]
+    assert codes[:8] == [401] * 8 and codes[8] == 429
+
+
+def test_expired_session_is_rejected(app):
+    c = new_client(app)
+    signup(c)
+    with session_scope(app.state.settings.database_url) as s:
+        from db.models import AuthSession
+
+        for auth in s.query(AuthSession).all():
+            auth.expires_at = datetime(2020, 1, 1, tzinfo=UTC)
+    assert c.get("/api/me").status_code == 401
+    with session_scope(app.state.settings.database_url) as s:
+        assert repo.delete_expired_sessions(s) == 1  # ryddes av den timevise oppryddingen
+
+
+def test_csrf_blocks_cross_site_posts(app):
+    c = new_client(app)
+    r = c.post(
+        "/api/auth/register",
+        json={"email": "a@b.no", "password": "hemmelig123"},
+        headers={"Origin": "https://evil.example"},
+    )
+    assert r.status_code == 403
+    r = c.post(
+        "/api/auth/register",
+        json={"email": "a@b.no", "password": "hemmelig123"},
+        headers={"Sec-Fetch-Site": "cross-site"},
+    )
+    assert r.status_code == 403
+    ok = c.post(
+        "/api/auth/register",
+        json={"email": "a@b.no", "password": "hemmelig123"},
+        headers={"Origin": "https://testserver"},
+    )
+    assert ok.status_code == 201
+
+
+def test_jobs_require_login_and_belong_to_owner(app):
+    anon = new_client(app)
+    r = anon.post("/api/jobs", data={"url": "https://example.com/v", "rights_confirmed": "1"})
+    assert r.status_code == 401 and "log in" in r.json()["error"]["message"]
+
+    ola = new_client(app)
+    signup(ola, "ola@example.com")
+    r = ola.post("/api/jobs", data={"url": "https://example.com/v", "rights_confirmed": "1"})
+    assert r.status_code == 202, r.text
+    job_id = r.json()["id"]
+    assert ola.get(f"/api/jobs/{job_id}").status_code == 200
+    assert [j["id"] for j in ola.get("/api/me/jobs").json()] == [job_id]
+
+    kari = new_client(app)
+    signup(kari, "kari@example.com")
+    assert kari.get(f"/api/jobs/{job_id}").status_code == 404
+    assert anon.get(f"/api/jobs/{job_id}").status_code == 404
+    assert kari.get("/api/me/jobs").json() == []
+    assert (
+        kari.post(
+            f"/api/jobs/{job_id}/clips/1/rerender", json={"subtitle_style": "clean"}
+        ).status_code
+        == 404
+    )
+
+
+def test_quota(app):
+    s = app.state.settings
+    c = new_client(app)
+    signup(c)
+    add_job(s, "ola@example.com", 20)
+    add_job(s, "ola@example.com", 50, status=JobStatus.FAILED)  # teller ikke
+    me = c.get("/api/me").json()
+    assert me["used_minutes"] == 20 and me["minutes_left"] == 10
+
+    add_job(s, "ola@example.com", 10)
+    r = c.post("/api/jobs", data={"url": "https://example.com/v", "rights_confirmed": "1"})
+    assert r.status_code == 402 and "30 minutes" in r.json()["error"]["message"]
+    assert "Upgrade" in r.json()["error"]["message"]
+
+
+def test_one_active_job_on_free(app):
+    c = new_client(app)
+    signup(c)
+    assert (
+        c.post(
+            "/api/jobs", data={"url": "https://example.com/a", "rights_confirmed": "1"}
+        ).status_code
+        == 202
+    )
+    r = c.post("/api/jobs", data={"url": "https://example.com/b", "rights_confirmed": "1"})
+    assert r.status_code == 429
+
+
+def test_visual_mode_is_pro_only(app):
+    app.state.settings = app.state.settings.model_copy(update={"gemini_api_key": SecretStr("g")})
+    c = new_client(app)
+    signup(c)
+    r = c.post(
+        "/api/jobs",
+        data={"url": "https://example.com/v", "rights_confirmed": "1", "visual_mode": "1"},
+    )
+    assert r.status_code == 402 and "Pro" in r.json()["error"]["message"]
+
+
+def test_upload_longer_than_quota(app, short_video):
+    """Opplasting som er lengre enn det som er igjen, gir en tydelig melding med en gang."""
+    s = app.state.settings
+    c = new_client(app)
+    signup(c)
+    add_job(s, "ola@example.com", 29.95)  # 3 sekunder igjen, men minimum er 5
+    r = c.post("/api/jobs", data={"url": "https://example.com/v", "rights_confirmed": "1"})
+    assert r.status_code == 402
+
+    c2 = new_client(app)
+    signup(c2, "kari@example.com")
+    add_job(s, "kari@example.com", 29.9)  # 6 s igjen, videoen er 8 s
+    with short_video.open("rb") as fh:
+        r = c2.post(
+            "/api/jobs", data={"rights_confirmed": "1"}, files={"file": ("a.mp4", fh, "video/mp4")}
+        )
+    assert r.status_code == 400 and "Upgrade" in r.json()["error"]["message"]
+
+
+def test_password_reset_flow(app, monkeypatch):
+    mails: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        "api.auth.send_mail", lambda settings, to, subject, body: mails.append((to, body))
+    )
+    c = new_client(app)
+    signup(c, "ola@example.com", "gammelt-passord")
+
+    anon = new_client(app)
+    for email in ("ola@example.com", "ukjent@example.com"):
+        r = anon.post("/api/auth/forgot", json={"email": email})
+        assert r.status_code == 202  # samme svar uansett
+    assert len(mails) == 1 and mails[0][0] == "ola@example.com"
+    link = next(line for line in mails[0][1].splitlines() if "reset.html?token=" in line)
+    assert link.startswith("https://snipt.example/reset.html")
+    token = link.split("token=")[1]
+
+    weak = anon.post("/api/auth/reset", json={"token": token, "password": "kort"})
+    assert weak.status_code == 400
+    r = anon.post("/api/auth/reset", json={"token": token, "password": "nytt-passord"})
+    assert r.status_code == 200 and anon.get("/api/me").status_code == 200
+    # gamle økter er logget ut, og lenken kan ikke brukes igjen
+    assert c.get("/api/me").status_code == 401
+    again = anon.post("/api/auth/reset", json={"token": token, "password": "tredje-passord"})
+    assert again.status_code == 400
+    assert (
+        anon.post(
+            "/api/auth/reset", json={"token": "1.2.3", "password": "tredje-passord"}
+        ).status_code
+        == 400
+    )
+    fresh = new_client(app)
+    assert (
+        fresh.post(
+            "/api/auth/login", json={"email": "ola@example.com", "password": "nytt-passord"}
+        ).status_code
+        == 200
+    )
+
+
+def test_delete_account(app):
+    s = app.state.settings
+    c = new_client(app)
+    signup(c)
+    job_id = add_job(s, "ola@example.com", 1)
+    assert c.post("/api/me/delete", json={"password": "feil-passord"}).status_code == 401
+    assert c.post("/api/me/delete", json={"password": "hemmelig123"}).status_code == 204
+    assert c.get("/api/me").status_code == 401
+    with session_scope(s.database_url) as db:
+        assert repo.get_user_by_email(db, "ola@example.com") is None
+        assert db.get(Job, job_id) is None
+
+
+def test_checkout_and_portal(app, stripe):
+    c = new_client(app)
+    me = signup(c)
+    assert me["can_manage_billing"] is False
+    r = c.post("/api/billing/checkout")
+    assert r.json() == {"url": "https://checkout.stripe.com/c/test"}
+    kw = stripe.checkouts[0]
+    assert kw["price_id"] == "price_pro" and kw["email"] == "ola@example.com"
+    assert kw["success_url"] == "https://snipt.example/account.html?upgraded=1"
+    assert c.post("/api/billing/portal").status_code == 409
+    assert new_client(app).post("/api/billing/checkout").status_code == 401
+
+
+def _webhook(c: TestClient, event: dict[str, Any], secret: str = WEBHOOK_SECRET):
+    payload = json.dumps(event).encode()
+    return c.post(
+        "/api/billing/webhook",
+        content=payload,
+        headers={
+            "Stripe-Signature": billing.sign_webhook(payload, secret),
+            "Content-Type": "application/json",
+            "Origin": "https://stripe.com",  # webhooken er unntatt CSRF-sjekken
+        },
+    )
+
+
+def test_webhooks_upgrade_and_downgrade(app, stripe):
+    s = app.state.settings
+    c = new_client(app)
+    signup(c)
+    with session_scope(s.database_url) as db:
+        uid = repo.get_user_by_email(db, "ola@example.com").id
+
+    assert _webhook(c, {"type": "checkout.session.completed"}, secret="wrong").status_code == 400
+
+    r = _webhook(
+        c,
+        {
+            "id": "evt_1",
+            "type": "checkout.session.completed",
+            "data": {
+                "object": {
+                    "client_reference_id": str(uid),
+                    "customer": "cus_1",
+                    "subscription": "sub_1",
+                    "payment_status": "paid",
+                }
+            },
+        },
+    )
+    assert r.status_code == 200
+    me = c.get("/api/me").json()
+    assert me["plan"]["name"] == "pro" and me["minutes_left"] == 600
+    assert me["can_upgrade"] is False and me["can_manage_billing"] is True
+    assert c.post("/api/billing/portal").json()["url"].startswith("https://billing.stripe.com")
+    assert c.post("/api/billing/checkout").status_code == 409
+
+    period_end = int(time.time()) + 30 * 86400
+    sub = {
+        "id": "sub_1",
+        "customer": "cus_1",
+        "status": "active",
+        "items": {"data": [{"price": {"id": "price_pro"}, "current_period_end": period_end}]},
+    }
+    _webhook(c, {"id": "evt_2", "type": "customer.subscription.updated", "data": {"object": sub}})
+    me = c.get("/api/me").json()
+    assert me["subscription_status"] == "active" and me["renews_at"]
+
+    sub = {**sub, "status": "past_due"}
+    _webhook(c, {"id": "evt_3", "type": "customer.subscription.updated", "data": {"object": sub}})
+    assert c.get("/api/me").json()["plan"]["name"] == "pro"  # Stripe prøver betalingen på nytt
+
+    sub = {**sub, "status": "canceled"}
+    _webhook(c, {"id": "evt_4", "type": "customer.subscription.deleted", "data": {"object": sub}})
+    assert c.get("/api/me").json()["plan"]["name"] == "free"
+
+    # ukjent kunde og ukjente hendelser ignoreres uten feil
+    assert (
+        _webhook(
+            c, {"type": "customer.subscription.updated", "data": {"object": {"customer": "cus_x"}}}
+        ).status_code
+        == 200
+    )
+    assert _webhook(c, {"type": "invoice.paid", "data": {"object": {}}}).status_code == 200
+    assert (
+        _webhook(
+            c,
+            {
+                "type": "checkout.session.completed",
+                "data": {"object": {"client_reference_id": "999"}},
+            },
+        ).status_code
+        == 200
+    )
+
+
+def test_subscription_found_by_metadata(app):
+    s = app.state.settings
+    c = new_client(app)
+    signup(c)
+    with session_scope(s.database_url) as db:
+        uid = repo.get_user_by_email(db, "ola@example.com").id
+    sub = {
+        "id": "sub_9",
+        "customer": "cus_9",
+        "status": "trialing",
+        "metadata": {"user_id": str(uid)},
+        "current_period_end": int(time.time()) + 86400,
+        "items": {"data": [{"price": {"id": "price_pro"}}]},
+    }
+    _webhook(c, {"type": "customer.subscription.created", "data": {"object": sub}})
+    with session_scope(s.database_url) as db:
+        user = db.get(User, uid)
+        assert user.plan == "pro" and user.stripe_customer_id == "cus_9"
+
+
+def test_cannot_delete_account_with_active_subscription(app):
+    s = app.state.settings
+    c = new_client(app)
+    signup(c)
+    with session_scope(s.database_url) as db:
+        user = repo.get_user_by_email(db, "ola@example.com")
+        user.plan, user.subscription_status = "pro", "active"
+    r = c.post("/api/me/delete", json={"password": "hemmelig123"})
+    assert r.status_code == 409 and "Manage billing" in r.json()["error"]["message"]
+
+
+def test_public_config_lists_plans(app):
+    cfg = new_client(app).get("/api/config").json()
+    assert cfg["accounts"] is True and cfg["billing"] is True
+    assert [p["name"] for p in cfg["plans"]] == ["free", "pro"]
+    assert "sk_test" not in json.dumps(cfg) and "whsec" not in json.dumps(cfg)
+
+
+def test_billing_disabled_without_keys(migrated_settings):
+    s = migrated_settings.model_copy(update={"accounts_enabled": True})
+    assert not s.billing_enabled
+    c = new_client(create_app(s, dispatcher=RecordingDispatcher()))
+    me = signup(c)
+    assert me["can_upgrade"] is False
+    assert c.post("/api/billing/checkout").status_code == 404
+    assert c.post("/api/billing/webhook", content=b"{}").status_code == 404
+
+
+def test_worker_limits_video_length_to_quota(acc_settings):
+    from worker.tasks import _settings_for_user
+
+    with session_scope(acc_settings.database_url) as s:
+        user = User(email="w@x.no", password_hash="x")
+        s.add(user)
+        s.flush()
+        repo.create_job(
+            s,
+            source_type="url",
+            subtitle_style="bold",
+            user_id=user.id,
+            duration_seconds=25 * 60,
+            status=JobStatus.SUCCEEDED,
+        )
+        job = repo.create_job(s, source_type="url", subtitle_style="bold", user_id=user.id)
+        limited = _settings_for_user(s, acc_settings, job)
+        assert limited.max_video_seconds == 5 * 60
+        anon = repo.create_job(s, source_type="url", subtitle_style="bold")
+        assert _settings_for_user(s, acc_settings, anon) is acc_settings
+        user.plan = "pro"
+        assert _settings_for_user(s, acc_settings, job).max_video_seconds == 180 * 60
