@@ -7,7 +7,6 @@ x-app: &app
     DATABASE_URL: postgresql+psycopg://klipp:klipp@db:5432/klipp
     REDIS_URL: redis://redis:6379/0
     STORAGE_ROOT: /data/storage
-    HF_HOME: /data/models
   volumes:
     - klipp-data:/data
   depends_on:

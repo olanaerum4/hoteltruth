@@ -23,7 +23,7 @@ fi
 
 export ENVIRONMENT="${ENVIRONMENT:-production}"
 export STORAGE_ROOT="${STORAGE_ROOT:-/data/storage}"
-export HF_HOME="${HF_HOME:-/data/models}"
+# HF_HOME settes i Dockerfile (modellen er bygget inn i bildet).
 
 alembic upgrade head
 
