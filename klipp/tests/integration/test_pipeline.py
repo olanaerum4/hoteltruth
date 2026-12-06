@@ -194,6 +194,16 @@ def test_rerender_task(pipeline_settings, sample_video):
     clip = _job(s, job_id).clips[0]
     assert clip.status == ClipStatus.READY and clip.subtitle_style == "karaoke"
     assert (LocalStorage(s.storage_root).job_dir(job_id) / "subs" / "clip_01_karaoke.ass").exists()
+    # Tekstredigering: et kutt på 2 s gjør klippet 2 s kortere
+    with session_scope(s.database_url) as ses:
+        c = repo.get_clip(ses, job_id, 1)
+        cut = (c.start + 2.0, c.start + 4.0)
+        repo.update_clip(ses, job_id, 1, cuts=json.dumps([cut]))
+    assert tasks.rerender(job_id, 1, "karaoke", s) is True
+    clip = _job(s, job_id).clips[0]
+    info = probe(LocalStorage(s.storage_root).path(clip.video_key))
+    assert info.duration == pytest.approx(clip.end - clip.start - 2.0, abs=0.25)
+    assert clip.duration == pytest.approx(clip.end - clip.start - 2.0, abs=0.01)
     assert tasks.rerender(job_id, 99, "bold", s) is False
     # Kildefil slettet -> tydelig feil på klippet
     (LocalStorage(s.storage_root).job_dir(job_id) / "source.mp4").unlink()

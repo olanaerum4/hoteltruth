@@ -170,3 +170,14 @@ def test_mediapipe_detector_converts_boxes():
 
     faces = det.detect(np.zeros((180, 320, 3), dtype=np.uint8))
     assert faces == [Face(cx=0.3125, cy=70 / 180, w=0.125, score=0.9)]
+
+
+def test_cuts_for_removed_words():
+    from core.render.timeline import cuts_for_removed_words
+
+    ws = [Word(f"w{i}", i * 1.0, i * 1.0 + 0.8) for i in range(6)]  # pauser på 0,2 s
+    cuts = cuts_for_removed_words(ws, [1, 2, 4, 99], clip_start=0, clip_end=6)
+    assert cuts == [(0.9, 2.9), (3.9, 4.9)]
+    assert cuts_for_removed_words(ws, [0], clip_start=-0.5, clip_end=6) == [(-0.5, 0.9)]
+    assert cuts_for_removed_words(ws, [5], clip_start=0, clip_end=6.2) == [(4.9, 6.2)]
+    assert cuts_for_removed_words(ws, [], clip_start=0, clip_end=6) == []

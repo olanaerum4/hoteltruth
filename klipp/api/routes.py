@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -15,7 +16,15 @@ from starlette.concurrency import run_in_threadpool
 
 from api.dispatch import Dispatcher
 from api.ratelimit import SlidingWindowRateLimiter
-from api.schemas import ClipOut, ErrorOut, JobOut, RerenderIn
+from api.schemas import (
+    ClipOut,
+    ClipTranscriptOut,
+    EditIn,
+    ErrorOut,
+    JobOut,
+    RerenderIn,
+    WordOut,
+)
 from core import metrics
 from core.broll import CREDITS, provider_name
 from core.config import Settings
@@ -23,8 +32,10 @@ from core.errors import InputValidationError
 from core.ingest import save_stream, sniff_mime, upload_extension, validate_url
 from core.logging import job_context
 from core.probe import probe, validate_media
+from core.render.timeline import Timeline, cuts_for_removed_words
 from core.security import sanitize_filename, sign_key, verify_signature
 from core.storage import LocalStorage, get_storage
+from core.transcribe.base import Transcript, Word
 from db import repo
 from db.models import Clip, ClipStatus, Job, JobStatus
 from db.session import get_sessionmaker
@@ -96,11 +107,12 @@ def serialize_job(job: Job, settings: Settings) -> JobOut:
                 video_url=_signed_url(settings, c.video_key) if ready else None,
                 thumbnail_url=_signed_url(settings, c.thumb_key) if ready else None,
                 download_url=_signed_url(
-                    settings, c.video_key, download_name=f"klipp-{c.index:02d}.mp4"
+                    settings, c.video_key, download_name=f"snipt-{c.index:02d}.mp4"
                 )
                 if ready
                 else None,
                 error=c.error_message,
+                edited=bool(c.cut_list),
             )
         )
     error = (
@@ -289,6 +301,78 @@ def rerender(
     clip.subtitle_style = body.subtitle_style
     db.commit()
     dispatcher.rerender_clip(job_id, index, body.subtitle_style)
+    db.refresh(job)
+    return serialize_job(job, settings)
+
+
+def _clip_words(settings: Settings, job_id: str, clip: Clip) -> list[Word]:
+    path = get_storage(settings).job_dir(job_id) / "transcript.json"
+    if not path.is_file():
+        raise HTTPException(
+            status_code=410, detail="The source files have been deleted after the retention period."
+        )
+    words = Transcript.load(path).words
+    return [w for w in words if w.end > clip.start and w.start < clip.end and w.text.strip()]
+
+
+def _finished_clip(db: Session, job_id: str, index: int) -> tuple[Job, Clip]:
+    job = _load_job(db, job_id)
+    if job.status != JobStatus.SUCCEEDED:
+        raise HTTPException(status_code=409, detail="The job isn't finished yet.")
+    clip: Clip | None = next((c for c in job.clips if c.index == index), None)
+    if clip is None:
+        raise HTTPException(status_code=404, detail="Clip not found.")
+    return job, clip
+
+
+@router.get("/jobs/{job_id}/clips/{index}/transcript", response_model=ClipTranscriptOut)
+def clip_transcript(job_id: str, index: int, settings: SettingsDep, db: DbDep) -> ClipTranscriptOut:
+    """Ordene i klippet, og hvilke som er slettet (for tekstredigering)."""
+    _, clip = _finished_clip(db, job_id, index)
+    words = _clip_words(settings, job_id, clip)
+    cuts = clip.cut_list
+    removed = [
+        i for i, w in enumerate(words) if any(a <= (w.start + w.end) / 2 <= b for a, b in cuts)
+    ]
+    return ClipTranscriptOut(
+        words=[WordOut(text=w.text.strip(), start=w.start, end=w.end) for w in words],
+        removed=removed,
+    )
+
+
+@router.post("/jobs/{job_id}/clips/{index}/edit", status_code=202, response_model=JobOut)
+def edit_clip(
+    job_id: str,
+    index: int,
+    body: EditIn,
+    settings: SettingsDep,
+    db: DbDep,
+    dispatcher: DispatcherDep,
+) -> JobOut:
+    """Tekstbasert redigering: slettede ord kuttes ut av videoen, og klippet rendres på nytt."""
+    job, clip = _finished_clip(db, job_id, index)
+    if clip.status == ClipStatus.RENDERING:
+        raise HTTPException(status_code=409, detail="The clip is already being rendered.")
+    words = _clip_words(settings, job_id, clip)
+    if any(not 0 <= i < len(words) for i in body.removed):
+        raise InputValidationError("ugyldig ordindeks", user_message="Unknown word in the edit.")
+    if words and len(set(body.removed)) >= len(words):
+        raise InputValidationError("alt slettet", user_message="You can't remove every word.")
+    cuts = cuts_for_removed_words(words, body.removed, clip_start=clip.start, clip_end=clip.end)
+    try:
+        remaining = Timeline.with_cuts(clip.start, clip.end, cuts).duration
+    except ValueError:
+        remaining = 0.0
+    if remaining < 3:
+        raise InputValidationError(
+            "for kort etter kutt", user_message="The clip would be shorter than 3 seconds."
+        )
+    style = body.subtitle_style or clip.subtitle_style
+    clip.cuts = json.dumps(cuts) if cuts else None
+    clip.status = ClipStatus.RENDERING
+    clip.subtitle_style = style
+    db.commit()
+    dispatcher.rerender_clip(job_id, index, style)
     db.refresh(job)
     return serialize_job(job, settings)
 

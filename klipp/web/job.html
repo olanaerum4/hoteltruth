@@ -88,6 +88,16 @@
             <button type="submit" class="btn secondary small">Re-render</button>
           </form>
         </div>
+        <details class="edit">
+          <summary>Edit text</summary>
+          <p class="help">Click words to cut them out of the video. Click again to bring them back.</p>
+          <div class="words" role="group" aria-label="Words in this clip"></div>
+          <div class="edit-actions">
+            <button type="button" class="btn primary small edit-apply" disabled>Apply cuts</button>
+            <button type="button" class="link edit-reset">Restore all</button>
+            <span class="edit-info muted small" aria-live="polite"></span>
+          </div>
+        </details>
       </div>
     </li>
   </template>

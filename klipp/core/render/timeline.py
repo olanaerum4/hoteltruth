@@ -95,3 +95,27 @@ class Timeline:
                 e = s + 0.05
             out.append((i, Word(w.text, s, e, w.probability)))
         return out
+
+
+def cuts_for_removed_words(
+    words: Sequence[Word], removed: Sequence[int], *, clip_start: float, clip_end: float
+) -> list[tuple[float, float]]:
+    """Gjør slettede ord (indekser i `words`) om til kutt i kildetid.
+
+    Sammenhengende slettede ord blir ett kutt. Kuttet går til midten av pausene
+    rundt ordene, så ingen stavelser fra nabo-ordene klippes bort.
+    """
+    gone = sorted({i for i in removed if 0 <= i < len(words)})
+    groups: list[list[int]] = []
+    for i in gone:
+        if groups and i == groups[-1][-1] + 1:
+            groups[-1].append(i)
+        else:
+            groups.append([i])
+    cuts: list[tuple[float, float]] = []
+    for g in groups:
+        first, last = words[g[0]], words[g[-1]]
+        start = (words[g[0] - 1].end + first.start) / 2 if g[0] > 0 else clip_start
+        end = (last.end + words[g[-1] + 1].start) / 2 if g[-1] + 1 < len(words) else clip_end
+        cuts.append((round(start, 3), round(end, 3)))
+    return cuts

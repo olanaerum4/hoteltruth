@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 
 from sqlalchemy import (
@@ -107,5 +108,16 @@ class Clip(Base):
     job: Mapped[Job] = relationship(back_populates="clips")
 
     @property
+    def cut_list(self) -> list[tuple[float, float]]:
+        if not self.cuts:
+            return []
+        try:
+            return [(float(a), float(b)) for a, b in json.loads(self.cuts)]
+        except (ValueError, TypeError):
+            return []
+
+    @property
     def duration(self) -> float:
-        return round(self.end - self.start, 3)
+        """Lengden etter eventuelle kutt fra tekstredigering."""
+        removed = sum(max(0.0, min(b, self.end) - max(a, self.start)) for a, b in self.cut_list)
+        return round(self.end - self.start - removed, 3)

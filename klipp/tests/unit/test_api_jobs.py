@@ -193,7 +193,7 @@ def test_job_with_clips_and_signed_download(client, migrated_settings):
     r = client.get(clip["download_url"])
     assert r.status_code == 200
     assert "attachment" in r.headers["content-disposition"]
-    assert "klipp-01.mp4" in r.headers["content-disposition"]
+    assert "snipt-01.mp4" in r.headers["content-disposition"]
     assert "attachment" not in client.get(clip["video_url"]).headers.get("content-disposition", "")
     q = parse_qs(urlparse(clip["video_url"]).query)
     tampered = f"/api/files?k={q['k'][0].replace('01', '02')}&e={q['e'][0]}&s={q['s'][0]}"
@@ -278,3 +278,58 @@ def test_config_broll_credit(client, migrated_settings):
     assert client.get("/api/config").json()["broll_credit"] is None
     migrated_settings.pexels_api_key = SecretStr("p")
     assert client.get("/api/config").json()["broll_credit"]["name"] == "Pexels"
+
+
+def _write_transcript(settings, job_id):
+    from core.transcribe.fake import fake_transcript
+
+    path = LocalStorage(settings.storage_root).job_dir(job_id) / "transcript.json"
+    path.write_text(fake_transcript(30).to_json())
+
+
+def test_text_editing_flow(client, dispatcher, migrated_settings):
+    job_id = _make_finished_job(migrated_settings)
+    r = client.get(f"/api/jobs/{job_id}/clips/1/transcript")
+    assert r.status_code == 410  # transkripsjonen mangler
+    _write_transcript(migrated_settings, job_id)
+
+    data = client.get(f"/api/jobs/{job_id}/clips/1/transcript").json()
+    words = data["words"]
+    assert words and data["removed"] == []
+    assert all(1.0 - 0.5 < w["start"] < 20.0 for w in words)
+
+    r = client.post(f"/api/jobs/{job_id}/clips/1/edit", json={"removed": [2, 3, 4, 10]})
+    assert r.status_code == 202, r.text
+    clip = r.json()["clips"][0]
+    assert clip["status"] == "rendering" and clip["edited"] is True
+    assert clip["duration"] < 19.0
+    assert dispatcher.rerenders[-1] == (job_id, 1, "bold")
+    with session_scope(migrated_settings.database_url) as s:
+        cuts = repo.get_clip(s, job_id, 1).cut_list
+    assert len(cuts) == 2
+
+    # Mens klippet rendres kan det ikke redigeres
+    assert client.post(f"/api/jobs/{job_id}/clips/1/edit", json={"removed": []}).status_code == 409
+    with session_scope(migrated_settings.database_url) as s:
+        repo.update_clip(s, job_id, 1, status=ClipStatus.READY)
+    assert client.get(f"/api/jobs/{job_id}/clips/1/transcript").json()["removed"] == [2, 3, 4, 10]
+
+    # Angre alt
+    r = client.post(
+        f"/api/jobs/{job_id}/clips/1/edit", json={"removed": [], "subtitle_style": "clean"}
+    )
+    assert r.json()["clips"][0]["edited"] is False
+    assert dispatcher.rerenders[-1] == (job_id, 1, "clean")
+
+
+def test_text_editing_rejects_bad_edits(client, migrated_settings):
+    job_id = _make_finished_job(migrated_settings)
+    _write_transcript(migrated_settings, job_id)
+    n = len(client.get(f"/api/jobs/{job_id}/clips/1/transcript").json()["words"])
+    r = client.post(f"/api/jobs/{job_id}/clips/1/edit", json={"removed": [9999]})
+    assert r.status_code == 400 and "Unknown word" in r.json()["error"]["message"]
+    r = client.post(f"/api/jobs/{job_id}/clips/1/edit", json={"removed": list(range(n))})
+    assert r.status_code == 400 and "every word" in r.json()["error"]["message"]
+    r = client.post(f"/api/jobs/{job_id}/clips/1/edit", json={"removed": list(range(n - 3))})
+    assert r.status_code == 400 and "3 seconds" in r.json()["error"]["message"]
+    assert client.get(f"/api/jobs/{job_id}/clips/7/transcript").status_code == 404

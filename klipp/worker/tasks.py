@@ -141,7 +141,13 @@ def rerender(job_id: str, index: int, style: str, settings: Settings) -> bool:
                 clip = repo.get_clip(s, job_id, index)
                 if clip is None:
                     return False
-                spec = ClipSpec(index=index, start=clip.start, end=clip.end, style=style)
+                spec = ClipSpec(
+                    index=index,
+                    start=clip.start,
+                    end=clip.end,
+                    style=style,
+                    cuts=tuple(clip.cut_list),
+                )
             info = probe(source)
             words = Transcript.load(transcript_path).words
             result = render_clip(

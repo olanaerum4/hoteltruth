@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 STEPS = [
     "queued",
@@ -35,6 +35,7 @@ class ClipOut(BaseModel):
     thumbnail_url: str | None
     download_url: str | None
     error: str | None = None
+    edited: bool = False
 
 
 class ErrorOut(BaseModel):
@@ -58,6 +59,22 @@ class JobOut(BaseModel):
     finished_at: datetime | None
     error: ErrorOut | None
     clips: list[ClipOut]
+
+
+class WordOut(BaseModel):
+    text: str
+    start: float
+    end: float
+
+
+class ClipTranscriptOut(BaseModel):
+    words: list[WordOut]
+    removed: list[int]
+
+
+class EditIn(BaseModel):
+    removed: list[int] = Field(default_factory=list, max_length=5000)
+    subtitle_style: Literal["bold", "clean", "karaoke"] | None = None
 
 
 class RerenderIn(BaseModel):
