@@ -134,3 +134,21 @@ create policy "eier har full tilgang" on public.timer
   for all to authenticated using (public.er_eier()) with check (public.er_eier());
 
 revoke all on public.kostnader, public.domener, public.timer from anon;
+
+-- ---------- Del 3: «Har gjort»-logg per prosjekt ----------
+create table if not exists public.gjort (
+  id uuid primary key default gen_random_uuid(),
+  prosjekt_id uuid not null references public.prosjekter (id) on delete cascade,
+  oppgave_id uuid references public.oppgaver (id) on delete set null,
+  tekst text not null,
+  dato date not null default current_date,
+  opprettet timestamptz not null default now()
+);
+create index if not exists gjort_prosjekt_idx on public.gjort (prosjekt_id);
+create index if not exists gjort_oppgave_idx on public.gjort (oppgave_id);
+create index if not exists gjort_dato_idx on public.gjort (dato);
+alter table public.gjort enable row level security;
+drop policy if exists "eier har full tilgang" on public.gjort;
+create policy "eier har full tilgang" on public.gjort
+  for all to authenticated using (public.er_eier()) with check (public.er_eier());
+revoke all on public.gjort from anon;
