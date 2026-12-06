@@ -99,3 +99,18 @@ def test_space_files_are_consistent():
     assert "redis-server" in docker and "scripts/space-start.sh" in docker
     start = (root / "scripts" / "space-start.sh").read_text()
     assert "railway-start.sh" in start and "7860" in start
+
+
+def test_editor_page_served(client):
+    import re
+
+    r = client.get("/editor.html")
+    assert r.status_code == 200 and 'id="stage"' in r.text and 'lang="en"' in r.text
+    assert 'src="/editor.js"' in r.text
+    # Streng CSP: ingen inline-stiler eller inline-skript.
+    assert not re.search(r"\sstyle=", r.text) and "<script>" not in r.text
+    js = client.get("/editor.js")
+    assert js.status_code == 200 and "/editor" in js.text
+    job = client.get("/job.html").text
+    assert "clip-edit" in job
+    assert "/editor.html?id=" in client.get("/app.js").text
