@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     # Ekstra nettsteder som får sende endrende forespørsler (f.eks. frontend på Vercel
     # som videresender /api hit). Kommaseparert: https://snipt.no,https://snipt.vercel.app
     allowed_origins: str = ""
+    # Nettsteder som får vise Snipt i en ramme, f.eks. https://huggingface.co for Spaces.
+    frame_ancestors: str = ""
     secret_key: SecretStr = Field(
         default=SecretStr("dev-insecure-change-me"),
         description="Brukes til å signere nedlastingslenker.",

@@ -32,15 +32,23 @@ DOCS_CSP = (
 
 
 class SecurityHeadersMiddleware:
-    def __init__(self, app: ASGIApp, *, hsts: bool = False) -> None:
+    def __init__(self, app: ASGIApp, *, hsts: bool = False, frame_ancestors: str = "") -> None:
         self.app = app
         self.hsts = hsts
+        # Nettsteder som får vise siden i en ramme (f.eks. https://huggingface.co).
+        # Tomt betyr ingen, som er det tryggeste.
+        self.frame_ancestors = " ".join(frame_ancestors.replace(",", " ").split())
+        self.page_csp = CSP
+        if self.frame_ancestors:
+            self.page_csp = CSP.replace(
+                "frame-ancestors 'none'", f"frame-ancestors 'self' {self.frame_ancestors}"
+            )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        csp = DOCS_CSP if scope.get("path", "").startswith("/api/docs") else CSP
+        csp = DOCS_CSP if scope.get("path", "").startswith("/api/docs") else self.page_csp
 
         async def wrapped(message: Message) -> None:
             if message["type"] == "http.response.start":
@@ -49,11 +57,12 @@ class SecurityHeadersMiddleware:
                 extra = {
                     b"content-security-policy": csp.encode(),
                     b"x-content-type-options": b"nosniff",
-                    b"x-frame-options": b"DENY",
                     b"referrer-policy": b"strict-origin-when-cross-origin",
                     b"permissions-policy": b"camera=(), microphone=(), geolocation=()",
                     b"cross-origin-opener-policy": b"same-origin",
                 }
+                if not self.frame_ancestors:
+                    extra[b"x-frame-options"] = b"DENY"
                 if self.hsts:
                     extra[b"strict-transport-security"] = b"max-age=31536000; includeSubDomains"
                 headers += [(k, v) for k, v in extra.items() if k not in present]
