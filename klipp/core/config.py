@@ -160,6 +160,17 @@ class Settings(BaseSettings):
     def _empty_to_none(cls, v: object) -> object:
         return None if v == "" else v
 
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _psycopg_driver(cls, v: object) -> object:
+        # Railway, Render, Heroku m.fl. gir «postgres://…» eller «postgresql://…».
+        # SQLAlchemy trenger driveren eksplisitt for psycopg 3.
+        if isinstance(v, str):
+            for prefix in ("postgres://", "postgresql://"):
+                if v.startswith(prefix):
+                    return "postgresql+psycopg://" + v[len(prefix) :]
+        return v
+
     @model_validator(mode="after")
     def _check(self) -> Settings:
         if self.clip_min_seconds >= self.clip_max_seconds:
