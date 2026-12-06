@@ -1,0 +1,92 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/kit.css">
+<style>
+*{transition:none!important;animation:none!important}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#fff6ea}
+#cam{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+#wrap{position:absolute;left:250px;top:120px;transform-origin:0 0;transform:scale(1.42)}
+#card{width:1000px;flex-direction:row!important}
+#card .clip-media{width:270px;flex:none;border-bottom:0;border-right:2.5px solid var(--line)}
+#card .clip-body{border-top:0;border-left:6px solid var(--pink);padding:1.4rem 1.6rem}
+#card .words{max-height:none;font-size:1.08rem}
+#card .clip-title{font-size:1.5rem}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;z-index:8;pointer-events:none}
+.k-cap span{margin:0 .06em}
+</style></head><body>
+<div class="k-stage" id="stage" style="position:absolute;left:0;top:0">
+  <div id="cam"><div id="wrap">
+    <div id="card" class="clip card">
+      <div class="clip-media" id="media"><div id="art"></div><div id="flash"></div>
+        <div class="clip-placeholder" id="ph" hidden><div class="spinner" aria-hidden="true"></div><span>Rendering …</span></div>
+        <span class="clip-duration" id="dur">0:41</span></div>
+      <div class="clip-body">
+        <div class="clip-head"><h3 class="clip-title">The real secret is consistency</h3><span class="score high">88</span></div>
+        <p class="clip-hook">The real secret is consistency. You show up every single day.</p>
+        <div class="clip-actions"><a class="btn primary small clip-download">Download</a>
+          <form class="restyle"><select class="restyle-select"><option>Bold</option></select><button type="button" class="btn secondary small">Re-render</button></form></div>
+        <details class="edit" id="det"><summary>Edit text</summary>
+          <p class="help">Click words to cut them out of the video. Click again to bring them back.</p>
+          <div class="words" id="words"></div>
+          <div class="edit-actions"><button type="button" class="btn primary small edit-apply" id="apply" disabled>Apply cuts</button><button type="button" class="link edit-reset">Restore all</button><span class="edit-info muted small" id="info"></span></div>
+        </details>
+      </div>
+    </div>
+  </div></div>
+</div>
+<script src="/kit.js"></script>
+<script>
+const {lin,eo,eio,back,mix,$,track,clamp}=K;
+const stage=$('stage'),cam=$('cam');let T,cur,clo,P={},dec;
+const W="So um, I think, like, the the real secret is consistency. Honestly, I wasn't sure about this part. You show up every single day.".split(' ');
+const SENT=[11,12,13,14,15,16,17];
+window.ready=(async()=>{
+  T=(await (await fetch('/timing.json')).json()).v3;
+  $('words').innerHTML=W.map((w,i)=>`<button type="button" class="word" data-i="${i}">${w}</button>`).join(' ');
+  K.clipArt($('art'),'#ff5ca8');
+  dec=K.decor(stage);cur=K.cursor(cam);clo=K.closer(stage,'Edit video like a <mark>doc</mark>.','Try it →','no timeline needed');
+  $('det').open=true;
+  await document.fonts.ready;
+  const r=el=>{const b=el.getBoundingClientRect();return{x:b.left+b.width/2,y:b.top+b.height/2}};
+  P.words=[...document.querySelectorAll('.word')].map(r);P.apply=r($('apply'));P.sum=r(document.querySelector('summary'));P.media=r($('media'));P.wordsBox=r($('words'));
+  window.render(0);
+})();
+function removedAt(t){const L=T.lines,s=new Map();
+  s.set(1,L[1].start+0.45);s.set(4,L[2].start+0.12);s.set(5,L[2].start+0.45);
+  SENT.forEach((w,j)=>s.set(w,L[2].start+1.05+j*0.16));
+  return s;}
+window.render=function(t){
+  const L=T.lines;K.decorAt(dec,t);
+  const RM=removedAt(t);const tApply=L[3].start+0.4,tDone=L[3].start+1.9,tC=L[4].start-0.2;
+  // words state
+  let n=0;document.querySelectorAll('.word').forEach((b,i)=>{const on=RM.has(i)&&t>=RM.get(i);b.classList.toggle('removed',on);if(on)n++;
+    const hv=RM.has(i)&&t>=RM.get(i)-0.25&&t<RM.get(i);b.style.background=hv?'var(--sun)':'';});
+  $('info').textContent=n?`${n} word${n===1?'':'s'} removed (about ${(n*0.34).toFixed(1)} s)`:'';
+  const ap=$('apply');ap.disabled=!(n>0&&t<tApply);ap.textContent=t>=tApply&&t<tDone?'Rendering …':'Apply cuts';
+  const pr=clamp(1-Math.abs(t-tApply-0.03)/0.1);ap.style.transform=`translate(${2*pr}px,${2*pr}px)`;
+  // media
+  const rendering=t>=tApply+0.05&&t<tDone;$('ph').hidden=!rendering;
+  $('dur').textContent=t>=tDone?'0:37':'0:41';
+  $('dur').style.background=t>=tDone&&t<tDone+0.8?'var(--lime)':'#fff';
+  K.speakerBob($('art'),t);
+  const keep=t>=tDone?W.filter((w,i)=>!RM.has(i)):W;
+  const groups=[];for(let i=0;i<keep.length;i+=3)groups.push(keep.slice(i,i+3).map(w=>w.replace(/[.,]/g,'')));
+  K.captionAt($('art'),groups,t,t>=tDone?tDone:0.2,0.26,'bold');
+  const f1=RM.get(1);const fl=Math.max(clamp(1-Math.abs(t-f1-0.06)/0.08),clamp(1-Math.abs(t-tDone)/0.1));$('flash').style.opacity=fl*0.85;
+  $('art').style.transform=`scale(${t>=f1&&t<f1+0.5?1.08:1})`;
+  // card entrance
+  const ci=back(lin(t,0,0.5));$('wrap').style.transform=`translateY(${(1-ci)*900}px) rotate(${(1-ci)*-6}deg) scale(1.42)`;
+  // camera
+  const wb=P.wordsBox,m=P.media;
+  const [cx,cy,s]=track([[0,960,540,1],[L[0].start+1.2,960,540,1],[L[1].start-0.1,wb.x,wb.y,1.45],[L[2].start+0.9,wb.x,wb.y,1.45],[L[2].start+1.2,wb.x+60,wb.y+30,1.6],[L[3].start,wb.x+60,wb.y+30,1.6],[L[3].start+0.25,P.apply.x+150,P.apply.y-40,1.5],[tApply+0.2,P.apply.x+150,P.apply.y-40,1.5],[tApply+0.55,960,400,1.12],[tC,960,400,1.12]],t);
+  cam.style.transform=`translate(${960-cx*s}px,${540-cy*s}px) scale(${s})`;
+  // cursor
+  const wp=i=>P.words[i];
+  const path=[[0,1500,1000],[L[0].start+1.2,1500,950]];
+  [...RM.entries()].forEach(([i,ct])=>{path.push([ct-0.14,wp(i).x,wp(i).y+4]);path.push([ct+0.02,wp(i).x,wp(i).y+4])});
+  path.push([tApply-0.15,P.apply.x,P.apply.y]);path.push([tC,P.apply.x+40,P.apply.y+60]);
+  K.moveCursor(cur,t,path,[...RM.values(),tApply],[L[0].start+1.0,tC]);
+  K.closerAt(clo,t,tC);
+};
+</script></body></html>

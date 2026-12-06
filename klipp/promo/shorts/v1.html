@@ -1,0 +1,148 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/kit.css">
+<style>
+@font-face{font-family:"Archivo";src:url("/fonts/archivo.woff2") format("woff2-variations");font-weight:100 900;font-stretch:62% 125%}
+@font-face{font-family:"Plex Mono";src:url("/fonts/plex-mono-500.woff2") format("woff2");font-weight:500}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#fff6ea}
+#cam{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+#browser{position:absolute;left:160px;top:62px;width:1600px;height:956px;border:6px solid #1d1534;border-radius:26px;box-shadow:14px 14px 0 #1d1534;background:#fff;overflow:hidden;box-sizing:content-box;margin:-6px}
+#bar{height:56px;display:flex;align-items:center;gap:12px;padding:0 22px;border-bottom:4px solid #1d1534;background:#ffe9d2;box-sizing:border-box}
+#bar i{width:18px;height:18px;border-radius:50%;border:3px solid #1d1534}
+#url{margin-left:24px;flex:1;max-width:760px;height:34px;border:3px solid #1d1534;border-radius:99px;background:#fff;display:flex;align-items:center;padding:0 18px;font:500 17px "Plex Mono",monospace;color:#1d1534}
+#screen{position:relative;width:1600px;height:900px;overflow:hidden}
+iframe{position:absolute;left:0;top:0;width:1280px;height:720px;border:0;transform:scale(1.25);transform-origin:0 0;background:#fff6ea}
+#hl{position:absolute;border:5px solid #ff5ca8;border-radius:22px;opacity:0;pointer-events:none;z-index:40}
+</style></head><body>
+<div class="k-stage" id="stage">
+  <div id="cam">
+    <div id="browser">
+      <div id="bar"><i style="background:#ff5ca8"></i><i style="background:#ffd84a"></i><i style="background:#c6f35e"></i><div id="url">snipt</div></div>
+      <div id="screen">
+        <iframe id="fa" src="/app-index.html"></iframe>
+        <iframe id="fb" src="/app-job.html"></iframe>
+      </div>
+    </div>
+    <div id="hl"></div>
+  </div>
+</div>
+<script src="/kit.js"></script>
+<script>
+const {lin,eo,eio,back,mix,$,track,clamp}=K;
+const stage=$('stage'),cam=$('cam');
+const cur=K.cursor(cam);
+let A,B,P={},T;
+const SCALE=1.25,OX=160,OY=62+56;
+const load=f=>new Promise(r=>{if(f.contentDocument&&f.contentDocument.readyState==='complete')r();else f.addEventListener('load',r)});
+function pos(doc,sel,ax=.5,ay=.5){const r=(typeof sel==='string'?doc.querySelector(sel):sel).getBoundingClientRect();return{x:OX+(r.left+r.width*ax)*SCALE,y:OY+(r.top+r.height*ay)*SCALE,w:r.width*SCALE,h:r.height*SCALE,l:OX+r.left*SCALE,t:OY+r.top*SCALE}}
+const STEPS=["download","probe","extract_audio","transcribe","select","enrich","render"];
+const LABEL={download:"Fetching video",probe:"Checking video",extract_audio:"Extracting audio",transcribe:"Transcribing",select:"Picking moments",enrich:"Emojis & B-roll",render:"Making clips"};
+const STATUS={download:"Downloading the video …",probe:"Checking that the video can be used …",extract_audio:"Extracting the audio track …",transcribe:"Transcribing speech with timestamps – this usually takes longest …",select:"The AI editor is looking for the best moments …",enrich:"Adding colors, emojis and B-roll …",render:"Cutting, cropping and burning in captions …"};
+const CLIPS=[
+ {title:"Nobody tells you this about launching",hook:"Nobody tells you this: the launch is the easy part.",score:92,dur:"0:37",tint:"#ff5ca8",cap:[["NOBODY","TELLS","YOU","THIS*"],["THE","LAUNCH","IS","EASY*"]]},
+ {title:"Taste as you go",hook:"Taste as you go, not at the end.",score:87,dur:"0:33",tint:"#ffd84a",cap:[["taste","as","you","go,"],["not","at","the","end"]]},
+ {title:"My first startup went bust",hook:"My first startup went bust in six weeks.",score:81,dur:"0:46",tint:"#c6f35e",cap:[["my","first","startup"],["went","bust*","in","six","weeks"]]}];
+const URL_TXT="https://youtube.com/watch?v=episode112";
+
+window.ready=(async()=>{
+  T=await (await fetch('/timing.json')).json(); T=T.v1;
+  A=$('fa');B=$('fb');await load(A);await load(B);
+  for(const f of [A,B]){const s=f.contentDocument.createElement('style');s.textContent='*{transition:none!important;animation:none!important;scroll-behavior:auto!important}html{scrollbar-width:none}::-webkit-scrollbar{display:none}';f.contentDocument.head.appendChild(s)}
+  const b=B.contentDocument;
+  b.getElementById('loading').hidden=true;b.getElementById('job').hidden=false;
+  b.getElementById('job-source').textContent='Source: '+URL_TXT;
+  b.getElementById('steps').innerHTML=STEPS.map(s=>`<li data-s="${s}">${LABEL[s]}</li>`).join('');
+  const tpl=b.getElementById('clip-template');
+  CLIPS.forEach((c,i)=>{const el=tpl.content.firstElementChild.cloneNode(true);b.getElementById('clips').append(el);
+    el.querySelector('.clip-title').textContent=c.title;el.querySelector('.clip-hook').textContent=c.hook;el.querySelector('.clip-duration').textContent=c.dur;
+    const sc=el.querySelector('.score');sc.textContent=c.score;sc.classList.toggle('high',c.score>=75);
+    el.querySelector('.clip-video').style.display='none';el.querySelector('.clip-placeholder').hidden=true;
+    const art=b.createElement('div');el.querySelector('.clip-media').prepend(art);
+    // clip art needs kit.css inside iframe
+    c.art=art;c.el=el;});
+  const l=b.createElement('link');l.rel='stylesheet';l.href='/kit.css';b.head.appendChild(l);await new Promise(r=>l.onload=r);
+  CLIPS.forEach(c=>K.clipArt(c.art,c.tint));
+  const words=CLIPS[0].el.querySelector('.words');
+  words.innerHTML="the launch is the easy part honestly".split(' ').map((w,i)=>`<button type="button" class="word" data-i="${i}">${w}</button>`).join(' ');
+  await A.contentDocument.fonts.ready;await b.fonts.ready;await document.fonts.ready;
+  window.render(0);
+})();
+
+window.render=function(t){
+  const a=A.contentDocument,b=B.contentDocument,L=T.lines;
+  const tB=L[3].start-0.1; // switch to job page
+  const tR=L[4].start-0.15; // results
+  const tC=L[6].start-0.25; // closer
+
+  /* ---------- landing interactions */
+  const n=Math.round(clamp(lin(t,L[1].start+0.35,L[1].start+1.7))*URL_TXT.length);
+  a.getElementById('source').value=URL_TXT.slice(0,n);
+  a.getElementById('source').style.background=t>L[1].start+0.3&&t<tB?'#fff':'';
+  const tKara=L[2].start+0.3,tRights=L[2].start+0.85,tGo=L[2].start+1.45;
+  a.querySelector('input[value=karaoke]').checked=t>=tKara;a.querySelector('input[value=bold]').checked=t<tKara;
+  a.getElementById('rights').checked=t>=tRights;
+  const sub=a.getElementById('submit');sub.textContent=t>=tGo+0.1?'Starting …':'Make shorts';
+  const pr=clamp(1-Math.abs(t-tGo-0.04)/0.12);sub.style.transform=`translate(${2*pr}px,${2*pr}px)`;sub.style.boxShadow=pr>0?`${3-2*pr}px ${3-2*pr}px 0 #1d1534`:'';
+
+  /* ---------- page switch */
+  const sw=eo(lin(t,tB,tB+0.35));
+  A.style.transform=`translateX(${-sw*1600}px) scale(1.25)`;B.style.transform=`translateX(${(1-sw)*1600}px) scale(1.25)`;
+  $('url').textContent=t<tB?'snipt':'snipt / job / 7f3c9e2a';
+
+  /* ---------- job progress */
+  const st=[0,.45,.75,1.15,2.75,3.75,4.45,5.3].map(x=>tB+0.3+x*(tR-tB-0.4)/5.3);
+  let idx=-1;for(let i=0;i<STEPS.length;i++)if(t>=st[i])idx=i;
+  const done=t>=tR;
+  const pct=done?100:Math.round(clamp(lin(t,st[0],st[7]))*100);
+  b.getElementById('progress-fill').style.width=pct+'%';b.getElementById('progress-pct').textContent=pct+'%';
+  b.querySelectorAll('#steps li').forEach((li,i)=>li.className=done||i<idx?'done':i===idx?'active':'todo');
+  b.getElementById('status-text').textContent=idx<0?'Waiting in queue …':STATUS[STEPS[idx]];
+  const badge=b.getElementById('job-badge');badge.className='badge '+(done?'succeeded':'running');badge.textContent=done?'Done':'Working';
+  b.getElementById('job-title').textContent=done?'Your shorts are ready':'Processing video';
+  b.getElementById('progress-card').hidden=done;b.getElementById('results').hidden=!done;
+  // results cascade in
+  CLIPS.forEach((c,i)=>{const k=back(lin(t,tR+0.1+i*0.15,tR+0.5+i*0.15));c.el.style.transform=`translateY(${(1-k)*120}px)`;c.el.style.opacity=lin(t,tR+0.1+i*0.15,tR+0.2+i*0.15)});
+  const sy=eio(lin(t,tR+0.4,tR+1.1))*215+eio(lin(t,L[5].start-0.15,L[5].start+0.3))*330+eio(lin(t,L[5].start+1.6,L[5].start+2.0))*260;B.contentWindow.scrollTo(0,done?sy:0);
+  // restyle on clip 1
+  const tRe=L[5].start+1.0, sel=CLIPS[0].el.querySelector('.restyle-select');sel.value=t>=tRe?'karaoke':'bold';
+  const tEdit=L[5].start+1.75, det=CLIPS[0].el.querySelector('.edit');det.open=t>=tEdit;
+  const tStrike=L[5].start+2.45; CLIPS[0].el.querySelectorAll('.word').forEach((w,i)=>w.classList.toggle('removed',i===6&&t>=tStrike));
+  {const ap=CLIPS[0].el.querySelector('.edit-apply');ap.disabled=t<tStrike;CLIPS[0].el.querySelector('.edit-info').textContent=t>=tStrike?'1 word removed (about 0.4 s)':'';}
+  CLIPS.forEach((c,i)=>{K.speakerBob(c.art,t+i);K.captionAt(c.art,c.cap,t,tR+0.3,0.28,i===0&&t>=tRe?'karaoke':['bold','clean','karaoke'][i])});
+
+  /* ---------- positions (layout is stable per state) */
+  const form=pos(a,'#job-form'),inp=pos(a,'#source',.15),kara=pos(a,'input[value=karaoke]'),rights=pos(a,'#rights'),go=pos(a,'#submit');
+  const card=pos(b,'#progress-card'),steps=pos(b,'#steps');
+  // results positions need the scrolled state: measure after scroll
+  const c0=CLIPS[0].el, score=pos(b,c0.querySelector('.score')), dl=pos(b,c0.querySelector('.clip-download')), rs=pos(b,c0.querySelector('.restyle-select')), sm=pos(b,c0.querySelector('.edit summary'),.2), media=pos(b,c0.querySelector('.clip-media'));
+  const xo=1600*(1-sw)-sw*0; // B offset while sliding
+  const fx=p=>({...p,x:p.x+(1-sw)*1600*0}); // B is fully in place once used
+
+  /* ---------- camera */
+  const camK=[
+    [0,960,640,.82],[0.9,960,540,1],
+    [L[1].start+0.05,960,540,1],[L[1].start+0.45,form.x,form.y-20,1.55],
+    [L[2].start+0.1,form.x,form.y-20,1.55],[L[2].start+0.4,form.x,form.y+60,1.7],
+    [tB-0.05,form.x,form.y+60,1.7],[tB+0.3,960,540,1],
+    [tB+0.9,card.x,card.y,1.35],[st[4]-0.1,card.x,card.y,1.35],[st[4]+0.3,steps.x,steps.y,1.9],
+    [tR-0.2,steps.x,steps.y,1.9],[tR+0.2,960,540,1],
+    [tR+1.3,960,540,1],[tR+1.7,score.x-150,score.y+80,2.1],
+    [L[5].start-0.05,score.x-150,score.y+80,2.1],[L[5].start+0.35,dl.x+120,dl.y+40,1.9],
+    [tEdit-0.1,dl.x+120,dl.y+40,1.9],[tEdit+0.3,sm.x+90,sm.y+70,1.9],[tC,sm.x+90,sm.y+70,1.9]];
+  const [cx,cy,s]=track(camK,t);
+  const intro=back(lin(t,0,0.7));
+  cam.style.transform=`translate(${960-cx*s}px,${540-cy*s+(1-intro)*500}px) scale(${s})`;
+  cam.style.opacity=lin(t,0,0.15);
+
+  /* ---------- cursor */
+  const word=pos(b,c0.querySelectorAll('.word')[6]);
+  const path=[[0,1400,900],[L[1].start+0.1,1400,900],[L[1].start+0.4,inp.x,inp.y+5],[L[2].start,inp.x,inp.y+5],[tKara-0.12,kara.x,kara.y],[tRights-0.12,rights.x,rights.y],[tGo-0.12,go.x,go.y],[tB,go.x,go.y],[tB+0.01,1300,700],
+    [tR+1.2,1300,700],[L[5].start+0.25,dl.x,dl.y],[tRe-0.15,rs.x,rs.y],[tEdit-0.12,sm.x,sm.y],[tStrike-0.12,word.x,word.y],[tC,word.x,word.y]];
+  K.moveCursor(cur,t,path,[L[1].start+0.42,tKara,tRights,tGo,L[5].start+0.4,tRe,tEdit,tStrike],[L[1].start,tC]);
+  const cvis=!(t>tB&&t<tR+1.2);if(!cvis)cur.style.opacity=0;
+
+  /* ---------- closer */
+  if(!window._closer){window._closer=K.closer(stage,'Long video in. <mark>Clips</mark> out.','Find your clips →','no editing skills needed')}
+  K.closerAt(window._closer,t,tC);
+};
+</script></body></html>

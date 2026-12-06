@@ -1,0 +1,94 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/kit.css">
+<style>
+@font-face{font-family:"Archivo";src:url("/fonts/archivo.woff2") format("woff2-variations");font-weight:100 900;font-stretch:62% 125%}
+@font-face{font-family:"Plex Mono";src:url("/fonts/plex-mono-500.woff2") format("woff2");font-weight:500}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden}
+.pod{position:absolute;overflow:hidden;background:#2a2438}
+.pod .cam{position:absolute;top:0;bottom:0;width:50%;filter:saturate(.35) brightness(.92)}
+.pod .cam.l{left:0}.pod .cam.r{right:0}
+.pod .table{position:absolute;left:0;right:0;bottom:0;height:14%;background:#5a5068;border-top:4px solid #1d1534;z-index:3}
+.pod .barw{position:absolute;left:3%;right:3%;bottom:4%;height:10px;background:rgba(255,255,255,.35);border-radius:9px;z-index:4}
+.pod .bar{position:absolute;left:0;top:0;bottom:0;background:#fff;border-radius:9px}
+.pod .tc{position:absolute;left:3%;bottom:8%;color:#fff;font:500 22px "Plex Mono",monospace;z-index:4}
+#big{left:320px;top:170px;width:1280px;height:720px;border:7px solid #1d1534;border-radius:26px;box-shadow:14px 14px 0 #1d1534}
+.lab{position:absolute;font:900 34px Archivo,sans-serif;border:5px solid #1d1534;border-radius:99px;padding:8px 26px;box-shadow:6px 6px 0 #1d1534;color:#1d1534;white-space:nowrap}
+#feed{position:absolute;inset:0;background:#1d1534}
+#mini{position:absolute;left:0;right:0;height:56.25%;top:22%}
+.meta{position:absolute;top:44px;left:22px;right:22px;display:flex;justify-content:space-between;font:500 22px "Plex Mono",monospace;color:#1d1534;z-index:4}
+.meta b{background:#1d1534;color:#fff;border-radius:99px;padding:1px 12px;font-weight:500}
+#crop{position:absolute;border:6px dashed #fff;border-radius:14px;z-index:6;opacity:0}
+.ghost{position:absolute;left:0;right:0;height:18%;background:rgba(255,255,255,.08);border-radius:12px}
+</style></head><body>
+<div class="k-stage" id="stage">
+  <div class="k-mono" id="fname" style="position:absolute;left:320px;top:110px;font-size:28px;background:#fff;border:4px solid #1d1534;border-radius:99px;padding:4px 20px">EPISODE_112.mp4 · 48:12</div>
+  <div class="pod" id="big"><div class="cam l" id="camL"></div><div class="cam r" id="camR"></div><div class="table"></div><div class="tc" id="tc">00:41 / 48:12</div><div class="barw"><div class="bar" id="bar"></div></div></div>
+
+  <div class="k-phone" id="pb" style="width:380px;height:676px"><div id="feed"><div class="ghost" style="top:4%"></div><div class="pod" id="mini"><div class="cam l" id="mL"></div><div class="cam r" id="mR"></div><div class="table"></div></div><div class="ghost" style="top:82%"></div></div></div>
+  <div class="k-phone" id="pa" style="width:380px;height:676px"><div id="art"></div><div class="meta"><b>92 pts</b><span>0:37</span></div><div id="crop"></div></div>
+
+  <div class="lab" id="lb" style="background:#fff">BEFORE</div>
+  <div class="lab" id="la" style="background:#ff5ca8">AFTER</div>
+  <div class="k-chip" id="c1" style="background:#ffd84a">Best moment first ★</div>
+  <div class="k-chip" id="c2" style="background:#7fd3ff">Cropped to the speaker</div>
+  <div class="k-chip" id="c3" style="background:#c6f35e">Captions that pop</div>
+  <div class="k-chip" id="tiny" style="background:#fff">tiny · silent · scrolled past</div>
+</div>
+<script src="/kit.js"></script>
+<script>
+const {lin,eo,eio,back,mix,$,track,clamp}=K;
+const stage=$('stage');let T,dec,clo;
+const CAP=[["NOBODY","TELLS","YOU","THIS*"],["THE","LAUNCH","IS","THE","EASY*","PART"]];
+window.ready=(async()=>{
+  T=(await (await fetch('/timing.json')).json()).v2;
+  [['camL','#e8b4cb'],['camR','#e9dca2'],['mL','#e8b4cb'],['mR','#e9dca2']].forEach(([id,c])=>{const d=document.createElement('div');$(id).style.background=c;$(id).appendChild(d);K.clipArt(d,c);$(id)._a=d});K.clipArt($('art'),'#ff5ca8');
+  dec=K.decor(stage);clo=K.closer(stage,'Made for the <mark>feed</mark>.','Try Snipt →','same video, more reach');
+  await document.fonts.ready;window.render(0);
+})();
+function place(id,x,y,r=0,s=1,o=1){const e=$(id);e.style.left=x+'px';e.style.top=y+'px';e.style.transform=`rotate(${r}deg) scale(${s})`;e.style.opacity=clamp(o)}
+window.render=function(t){
+  const L=T.lines;K.decorAt(dec,t);
+  const tShrink=L[1].start-0.1, tSplit=L[2].start-0.05, tC=L[4].start+1.15;
+  // 16:9 podcast
+  const sec=41+Math.floor(t*1);$('tc').textContent=`00:${String(sec).padStart(2,'0')} / 48:12`;$('bar').style.width=(1.4+t*0.035)+'%';
+  ['camL','camR','mL','mR'].forEach((id,i)=>K.speakerBob($(id)._a,t*0.6+i,0.6));
+  const ib=back(lin(t,0,0.5));
+  const sh=eio(lin(t,tShrink,tShrink+0.45));
+  // big frame morphs toward the phone's mini slot
+  const bx=mix(320,770+8,sh),by=mix(170,202+8+0.22*676,sh),bw=mix(1280,364,sh),bh=bw*9/16;
+  const big=$('big');Object.assign(big.style,{left:bx+'px',top:by+'px',width:bw+'px',height:bh+'px',opacity:sh>=1?0:1,borderWidth:mix(7,0,sh)+'px',borderRadius:mix(26,0,sh)+'px',transform:`translateY(${(1-ib)*700}px)`});
+  big.querySelector('.tc').style.opacity=1-sh;
+  $('fname').style.opacity=lin(t,0.3,0.5)*(1-lin(t,tShrink,tShrink+0.2));
+  // before phone
+  const pbIn=eo(lin(t,tShrink+0.1,tShrink+0.4));
+  const split=eio(lin(t,tSplit,tSplit+0.45));
+  const scroll=eio(lin(t,L[1].start+1.2,L[1].start+1.6))*-120*(1-split);
+  const pbx=mix(770,250,split);
+  place('pb',pbx,202,mix(0,-3,split),1,pbIn);$('feed').style.transform=`translateY(${scroll}px)`;
+  place('tiny',1180,330,4,back(lin(t,L[1].start+0.6,L[1].start+0.95)),lin(t,L[1].start+0.6,L[1].start+0.7)*(1-lin(t,tSplit,tSplit+0.2)));
+  // after phone
+  const pa=back(lin(t,tSplit+0.1,tSplit+0.6));
+  place('pa',820,202+(1-pa)*900,mix(15,3,pa),1,t>tSplit?1:0);
+  K.speakerBob($('art'),t);
+  const w=K.captionAt($('art'),CAP,t,tSplit+0.5,0.27,'bold');
+  // labels
+  place('lb',pbx+110,130,-5,back(lin(t,tSplit+0.2,tSplit+0.5)),lin(t,tSplit+0.2,tSplit+0.3));
+  place('la',820+130,130,5,back(lin(t,tSplit+0.4,tSplit+0.7)),lin(t,tSplit+0.4,tSplit+0.5));
+  // callouts on the three phrases of L3
+  const c=[L[3].start,L[3].start+1.15,L[3].start+2.3];
+  const cOut=1-lin(t,L[4].start+0.9,L[4].start+1.1);
+  place('c1',1300,300,-4,back(lin(t,c[0],c[0]+0.35)),lin(t,c[0],c[0]+0.08)*cOut);
+  place('c2',1300,520,3,back(lin(t,c[1],c[1]+0.35)),lin(t,c[1],c[1]+0.08)*cOut);
+  place('c3',1300,740,-3,back(lin(t,c[2],c[2]+0.35)),lin(t,c[2],c[2]+0.08)*cOut);
+  
+  // crop box flash on "cropped to the speaker"
+  const cr=lin(t,c[1],c[1]+0.7);const crop=$('crop');Object.assign(crop.style,{left:mix(-120,40,eo(cr))+'px',right:mix(-120,40,eo(cr))+'px',top:mix(40,120,eo(cr))+'px',bottom:mix(40,180,eo(cr))+'px',opacity:cr>0&&cr<1?Math.sin(cr*Math.PI):0});
+  // score pulse on "best moment first"
+  $('pa').querySelector('.meta b').style.transform=`scale(${1+0.35*Math.sin(clamp(lin(t,c[0],c[0]+0.4))*Math.PI)})`;
+  // "same video" bounce
+  const bo=Math.sin(clamp(lin(t,L[4].start,L[4].start+0.4))*Math.PI)*-30;
+  $('pb').style.top=(202+bo)+'px';$('pa').style.top=(202+(1-pa)*900+bo)+'px';
+  K.closerAt(clo,t,tC);
+};
+</script></body></html>

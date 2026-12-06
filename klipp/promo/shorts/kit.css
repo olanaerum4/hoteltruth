@@ -1,0 +1,41 @@
+.k-stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:#fff6ea;font-family:Archivo,sans-serif;color:#1d1534}
+.k-cursor{position:absolute;left:0;top:0;z-index:50;pointer-events:none;margin:-4px 0 0 -4px}
+.k-cursor svg{display:block;transform-origin:4px 4px;filter:drop-shadow(3px 3px 0 rgba(29,21,52,.25))}
+.k-ring{position:absolute;left:4px;top:4px;width:70px;height:70px;border-radius:50%;border:5px solid #ff5ca8;opacity:0}
+.k-dot{position:absolute;border-radius:50%;border:5px solid #1d1534}
+/* clip art */
+.k-clip{position:absolute;inset:0;overflow:hidden;container-type:size}
+.k-clip .k-bg{position:absolute;inset:0;background:var(--tint)}
+.k-clip .k-bg::after{content:"";position:absolute;left:-10%;right:-10%;bottom:-6%;height:42%;background:rgba(29,21,52,.18);border-radius:50% 50% 0 0}
+.k-spk{position:absolute;left:0;right:0;top:16%;bottom:0;transform-origin:50% 100%}
+.k-head{position:absolute;left:50%;top:0;width:46cqw;height:46cqw;margin-left:-23cqw;border-radius:50%;background:#ffd9b8;border:1.4cqw solid #1d1534}
+.k-head::before{content:"";position:absolute;left:-4%;right:-4%;top:-6%;height:46%;background:#1d1534;border-radius:50% 50% 20% 20%}
+.k-body{position:absolute;left:50%;top:40cqw;width:78cqw;height:80cqw;margin-left:-39cqw;border-radius:40cqw 40cqw 0 0;background:#fff6ea;border:1.4cqw solid #1d1534}
+.k-mic{position:absolute;left:62%;top:44cqw;width:9cqw;height:22cqw;border-radius:5cqw;background:#1d1534;transform:rotate(-18deg)}
+.k-emoji{position:absolute;right:9%;top:24%;font-size:16cqw;opacity:0}
+.k-cap{position:absolute;left:6%;right:6%;bottom:22%;text-align:center;line-height:1.12;font-family:Archivo,sans-serif;z-index:2}
+.k-cap span{display:inline-block;margin:0 .05em}
+.k-bold{font-weight:900;font-size:9.5cqw;color:#fff;text-transform:uppercase;text-shadow:0 0 .06em #1d1534,.09em .09em 0 #1d1534,-.05em -.05em 0 #1d1534,.05em -.05em 0 #1d1534,-.05em .05em 0 #1d1534}
+.k-bold .key{color:#ffd84a}
+.k-clean{font-weight:650;font-size:7cqw;color:#fff}
+.k-clean .box{display:inline-block;background:rgba(29,21,52,.86);padding:.3em .5em;border-radius:.4em}
+.k-karaoke{font-weight:900;font-size:9cqw;color:#fff;text-shadow:0 0 .06em #1d1534,.09em .09em 0 #1d1534,-.05em -.05em 0 #1d1534}
+.k-karaoke .hl{color:#1d1534;background:#fff;border-radius:.18em;padding:0 .15em;text-shadow:none}
+/* closer */
+.k-closer{position:absolute;inset:0;background:#1d1534;opacity:0;z-index:60}
+.k-cin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:52px}
+.k-logo{display:flex;align-items:center;gap:30px;font-weight:900;font-stretch:115%;letter-spacing:-.05em;color:#fff6ea;font-size:200px;line-height:1}
+.k-cut{position:relative;width:96px;height:134px;border-radius:22px;background:#ff5ca8;border:8px solid #fff6ea}
+.k-cut::after{content:"";position:absolute;left:10px;right:10px;bottom:14px;height:20px;border-radius:10px;background:#ffd84a}
+.k-tag{color:#fff6ea;font-size:88px;font-weight:900;font-stretch:108%;letter-spacing:-.03em;text-align:center;margin:0;line-height:1}
+.k-tag mark{background:#ff5ca8;color:#1d1534;padding:0 .12em;border-radius:.08em}
+.k-cta{font-weight:900;font-size:50px;border:6px solid #fff6ea;border-radius:999px;padding:24px 54px;box-shadow:9px 9px 0 #000;background:#ffd84a;color:#1d1534}
+.k-sticker{position:absolute;left:1290px;top:140px;font-weight:900;font-size:34px;border:5px solid #1d1534;border-radius:999px;padding:12px 28px;box-shadow:6px 6px 0 #000;background:#c6f35e;color:#1d1534;white-space:nowrap}
+.k-chip{position:absolute;font-family:Archivo,sans-serif;font-weight:900;font-size:40px;border:6px solid #1d1534;border-radius:999px;padding:16px 34px;box-shadow:8px 8px 0 #1d1534;white-space:nowrap;color:#1d1534}
+.k-h{position:absolute;font-family:Archivo,sans-serif;font-weight:900;font-stretch:108%;letter-spacing:-.03em;line-height:1;margin:0}
+.k-h mark{background:#ff5ca8;color:#1d1534;padding:0 .12em;border-radius:.08em}
+.k-phone{position:absolute;border:8px solid #1d1534;border-radius:48px;box-shadow:14px 14px 0 #1d1534;overflow:hidden;background:#1d1534}
+.k-phone::after{content:"";position:absolute;top:16px;left:50%;width:110px;height:14px;margin-left:-55px;border-radius:99px;background:#1d1534;z-index:5}
+.k-mono{font-family:"Plex Mono",monospace;font-weight:500}
+:root{--bg:#fff6ea;--ink:#1d1534;--pink:#ff5ca8;--lime:#c6f35e;--sky:#7fd3ff;--sun:#ffd84a;--orange:#ff8a4c}
+.cam .k-clip{left:18%;right:18%;top:10%;bottom:0;inset:auto;position:absolute;width:64%;height:90%}

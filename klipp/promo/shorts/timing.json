@@ -1,0 +1,102 @@
+{
+ "v1": {
+  "lines": [
+   {
+    "start": 0.35,
+    "dur": 1.095,
+    "text": "Here's Snipt in action."
+   },
+   {
+    "start": 1.625,
+    "dur": 2.609,
+    "text": "Paste a link to any long video, or drop in a file."
+   },
+   {
+    "start": 4.414,
+    "dur": 1.981,
+    "text": "Pick a caption style, hit Make shorts\u2026"
+   },
+   {
+    "start": 6.575,
+    "dur": 5.477,
+    "text": "\u2026and Snipt gets to work. It transcribes every word, finds the strongest moments, and cuts them to vertical."
+   },
+   {
+    "start": 12.232,
+    "dur": 4.108,
+    "text": "Minutes later, your shorts are ready. Each one scored, so you know what to post first."
+   },
+   {
+    "start": 16.521,
+    "dur": 3.155,
+    "text": "Download it, restyle it, or tweak the text. Done."
+   },
+   {
+    "start": 19.856,
+    "dur": 1.698,
+    "text": "Snipt. Long video in. Clips out."
+   }
+  ],
+  "total": 23.13
+ },
+ "v2": {
+  "lines": [
+   {
+    "start": 0.35,
+    "dur": 1.757,
+    "text": "This is a forty-eight minute podcast."
+   },
+   {
+    "start": 2.287,
+    "dur": 1.955,
+    "text": "Nobody is watching all of that on their phone."
+   },
+   {
+    "start": 4.422,
+    "dur": 1.758,
+    "text": "This is the same episode, after Snipt."
+   },
+   {
+    "start": 6.36,
+    "dur": 3.412,
+    "text": "Best moment first. Cropped to the speaker. Captions that pop."
+   },
+   {
+    "start": 9.952,
+    "dur": 2.477,
+    "text": "Same video. Made for the feed. Try Snipt."
+   }
+  ],
+  "total": 14.01
+ },
+ "v3": {
+  "lines": [
+   {
+    "start": 0.35,
+    "dur": 2.064,
+    "text": "Editing video? Just edit the text."
+   },
+   {
+    "start": 2.594,
+    "dur": 1.683,
+    "text": "Click a word, and it's cut from the clip."
+   },
+   {
+    "start": 4.457,
+    "dur": 2.987,
+    "text": "Ums, likes, even a whole sentence. Gone."
+   },
+   {
+    "start": 7.624,
+    "dur": 2.66,
+    "text": "Hit apply, and Snipt re-renders the clip for you."
+   },
+   {
+    "start": 10.463,
+    "dur": 1.782,
+    "text": "Snipt. Edit video like a doc."
+   }
+  ],
+  "total": 13.83
+ }
+}
