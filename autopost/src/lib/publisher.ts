@@ -1,5 +1,6 @@
 import path from "node:path";
 import { db } from "@/lib/db";
+import { reportError } from "@/lib/monitoring";
 import { getPlatform, PublishError, type PublishMedia } from "@/lib/platforms";
 import { simulatePublish } from "@/lib/platforms/simulated";
 import { mediaUrl, readMedia } from "@/lib/storage";
@@ -84,7 +85,10 @@ export async function publishPost(postId: string, opts: { force?: boolean } = {}
           where: { id: target.id },
           data: { status: "FAILED", error: message.slice(0, 1000), attempts },
         });
-        return { ok: false, retry: retryable && attempts < MAX_ATTEMPTS, attempts };
+        const retry = retryable && attempts < MAX_ATTEMPTS;
+        // Only alert once a delivery has definitively failed (not on each retry).
+        if (!retry) await reportError(err, { postId: post.id, platform: target.platform, attempts });
+        return { ok: false, retry, attempts };
       }
     })
   );
@@ -130,7 +134,7 @@ export async function processDuePosts(limit = 10) {
     try {
       results.push({ id, ...(await publishPost(id)) });
     } catch (e) {
-      console.error("[publisher] failed", id, e);
+      await reportError(e, { postId: id, stage: "processDuePosts" });
       results.push({ id, error: (e as Error).message });
     }
   }

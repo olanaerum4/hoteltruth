@@ -36,7 +36,8 @@ function Cell({ ok }: { ok: boolean }) {
   return ok ? <Check className="mx-auto size-4 text-slate-900" /> : <Minus className="mx-auto size-4 text-slate-300" />;
 }
 
-export default async function LandingPage() {
+export default async function LandingPage({ searchParams }: PageProps<"/">) {
+  const { deleted } = await searchParams;
   const session = await getSession();
   const signedIn = !!session?.user;
   const cta = signedIn ? { href: "/posts/new", label: "Create a post" } : { href: "/register", label: "Start for free" };
@@ -68,6 +69,12 @@ export default async function LandingPage() {
           </div>
         </div>
       </header>
+
+      {deleted === "1" && (
+        <p className="border-b border-emerald-100 bg-emerald-50 px-6 py-3 text-center text-sm text-emerald-800">
+          Your account and all its data have been deleted. Thanks for trying Postkite.
+        </p>
+      )}
 
       {/* Hero */}
       <section className="mx-auto grid w-full max-w-6xl items-center gap-14 px-6 pt-16 pb-20 md:pt-24 lg:grid-cols-[1fr_1.05fr]">
@@ -187,6 +194,7 @@ export default async function LandingPage() {
           <div className="flex gap-6">
             <Link href="/privacy" className="hover:text-slate-900">Privacy</Link>
             <Link href="/terms" className="hover:text-slate-900">Terms</Link>
+            <Link href="/data-deletion" className="hover:text-slate-900">Data deletion</Link>
           </div>
           <span>© {new Date().getFullYear()} Postkite</span>
         </div>
