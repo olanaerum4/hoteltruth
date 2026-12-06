@@ -1,7 +1,8 @@
 """Ansiktssentrert 9:16-beskjæring.
 
-1. Henter små bilder fra klippet (2 per sekund, 320 px brede) med ffmpeg.
-2. Finner ansikter med MediaPipe Face Detector (BlazeFace). Største ansikt vinner.
+1. Henter små bilder fra klippet (2 per sekund, 480 px brede) med ffmpeg, ett om gangen.
+2. Finner ansikter med MediaPipe Face Detector (BlazeFace). Største ansikt vinner,
+   men ansiktet vi fulgte sist foretrekkes når to er omtrent like store.
 3. Glatter posisjonene og lager «kameraposisjoner»: utsnittet står stille og
    hopper bare når ansiktet har flyttet seg tydelig i over ett sekund (som et
    klipp mellom to talere). Det ser roligere ut enn en kontinuerlig panorering.
@@ -17,7 +18,7 @@ import statistics
 import subprocess
 import threading
 import urllib.request
-from collections.abc import Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -33,7 +34,12 @@ FACE_MODEL_URL = (
     "blaze_face_short_range/float16/1/blaze_face_short_range.tflite"
 )
 SAMPLE_FPS = 2.0
-SAMPLE_WIDTH = 320
+SAMPLE_WIDTH = 480
+# Under denne andelen bilder med ansikt stoler vi ikke på treffene (kan være feil), og
+# bruker senter i stedet.
+MIN_HIT_RATIO = 0.2
+# Utsnittet flyttes når ansiktet har drevet så stor andel av *utsnittets* bredde.
+JUMP_OF_CROP = 0.15
 
 
 @dataclass(frozen=True)
@@ -130,8 +136,8 @@ def sample_frames(
     fps: float = SAMPLE_FPS,
     width: int = SAMPLE_WIDTH,
     src_size: tuple[int, int],
-) -> list[tuple[float, Any]]:
-    """Små RGB-bilder (numpy) med tidspunkt i kildetid."""
+) -> Iterator[tuple[float, Any]]:
+    """Små RGB-bilder (numpy) med tidspunkt i kildetid, ett om gangen (lite minne)."""
     import numpy as np
 
     sw, sh = src_size
@@ -155,26 +161,52 @@ def sample_frames(
         "rgb24",
         "-",
     ]
-    try:
-        proc = subprocess.run(cmd, capture_output=True, timeout=max(120.0, (end - start) * 4))
-    except subprocess.TimeoutExpired as exc:
-        raise RenderError("ffmpeg brukte for lang tid på bildeuttrekk") from exc
-    if proc.returncode != 0:
-        raise RenderError(f"bildeuttrekk feilet: {proc.stderr.decode(errors='replace')[-500:]}")
     size = width * height * 3
-    n = len(proc.stdout) // size
-    frames = np.frombuffer(proc.stdout[: n * size], dtype=np.uint8).reshape(n, height, width, 3)
-    return [(start + i / fps, frames[i]) for i in range(n)]
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert proc.stdout is not None and proc.stderr is not None
+    i = 0
+    try:
+        while True:
+            buf = proc.stdout.read(size)
+            if len(buf) < size:
+                break
+            yield start + i / fps, np.frombuffer(buf, dtype=np.uint8).reshape(height, width, 3)
+            i += 1
+        try:
+            code = proc.wait(timeout=max(120.0, (end - start) * 4))
+        except subprocess.TimeoutExpired as exc:
+            raise RenderError("ffmpeg brukte for lang tid på bildeuttrekk") from exc
+        if code != 0:
+            err = proc.stderr.read().decode(errors="replace")[-500:]
+            raise RenderError(f"bildeuttrekk feilet: {err}")
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+        proc.stdout.close()
+        proc.stderr.close()
 
 
 def track_faces(
-    frames: Sequence[tuple[float, Any]], detector: FaceDetector
+    frames: Iterable[tuple[float, Any]], detector: FaceDetector
 ) -> list[tuple[float, float | None]]:
-    """(tid, ansiktssenter x 0–1) per bilde. Største ansikt teller."""
+    """(tid, ansiktssenter x 0–1) per bilde.
+
+    Største ansikt teller, men ansiktet nærmest det forrige får et lite fortrinn, så
+    utsnittet ikke hopper fram og tilbake mellom to omtrent like store ansikter.
+    """
     out: list[tuple[float, float | None]] = []
+    prev: float | None = None
     for t, rgb in frames:
         faces = detector.detect(rgb)
-        best = max(faces, key=lambda f: f.w * f.score, default=None)
+
+        def weight(f: Face, prev: float | None = prev) -> float:
+            near = 1.0 if prev is None else 1.0 + 0.3 * max(0.0, 1.0 - abs(f.cx - prev) / 0.15)
+            return f.w * f.score * near
+
+        best = max(faces, key=weight, default=None)
+        if best is not None:
+            prev = best.cx
         out.append((t, best.cx if best else None))
     return out
 
@@ -184,17 +216,20 @@ def plan_keyframes(
     *,
     src_w: int,
     crop_w: int,
-    jump_threshold: float = 0.08,
+    jump_threshold: float | None = None,
     hold_seconds: float = 1.0,
     min_shot_seconds: float = 1.5,
 ) -> list[tuple[float, int]]:
     """Gjør ansiktsposisjoner om til (kildetid, crop-x) der utsnittet står stille mellom hopp.
 
-    Tom liste betyr «ingen ansikter funnet» (bruk senter).
+    Tom liste betyr «ingen (sikre) ansikter funnet» (bruk senter). `jump_threshold` er
+    andel av kildebredden; standard er `JUMP_OF_CROP` av utsnittets bredde.
     """
     known = [(t, x) for t, x in positions if x is not None]
-    if not known or crop_w >= src_w:
+    if not known or crop_w >= src_w or len(known) < MIN_HIT_RATIO * len(positions):
         return []
+    if jump_threshold is None:
+        jump_threshold = JUMP_OF_CROP * crop_w / src_w
     # Fyll hull med nærmeste kjente posisjon, og median-glatt (fjerner enkeltfeil).
     filled: list[tuple[float, float]] = []
     for t, x in positions:

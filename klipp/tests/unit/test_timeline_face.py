@@ -181,3 +181,30 @@ def test_cuts_for_removed_words():
     assert cuts_for_removed_words(ws, [0], clip_start=-0.5, clip_end=6) == [(-0.5, 0.9)]
     assert cuts_for_removed_words(ws, [5], clip_start=0, clip_end=6.2) == [(4.9, 6.2)]
     assert cuts_for_removed_words(ws, [], clip_start=0, clip_end=6) == []
+
+
+def test_keyframes_follow_drift_relative_to_crop():
+    # Ansiktet driver 6 % av kildebredden: nok til å flytte et smalt 9:16-utsnitt.
+    kf = plan_keyframes(_pos([(4, 0.40), (4, 0.46)]), src_w=1920, crop_w=606)
+    assert len(kf) == 2
+
+
+def test_keyframes_need_enough_hits():
+    pos = _pos([(10, None)])
+    pos[3] = (pos[3][0], 0.9)  # ett enslig treff (kanskje et bilde på veggen)
+    assert plan_keyframes(pos, src_w=1920, crop_w=606) == []
+
+
+def test_track_faces_sticks_to_previous_face():
+    class Det:
+        def __init__(self):
+            self.n = 0
+
+        def detect(self, rgb):
+            self.n += 1
+            # To nesten like store ansikter; det høyre er så vidt størst annenhver gang.
+            right = 0.31 if self.n % 2 else 0.29
+            return [Face(0.25, 0.5, 0.3, 0.9), Face(0.75, 0.5, right, 0.9)]
+
+    xs = [x for _, x in track_faces([(i * 0.5, "img") for i in range(6)], Det())]
+    assert len(set(xs)) == 1

@@ -33,6 +33,8 @@ from core.transcribe.base import Word
 
 log = logging.getLogger("klipp.render")
 
+FACE_CACHE_VERSION = 2  # øk når sporingen endres, så gamle utsnitt beregnes på nytt
+
 
 @dataclass(frozen=True)
 class ClipSpec:
@@ -265,7 +267,11 @@ def plan_crop(
     keyframes: list[tuple[float, int]] | None = None
     if cache.exists():
         data = json.loads(cache.read_text(encoding="utf-8"))
-        if data.get("range") == [spec.start, spec.end] and data.get("crop_w") == crop.width:
+        if (
+            data.get("v") == FACE_CACHE_VERSION
+            and data.get("range") == [spec.start, spec.end]
+            and data.get("crop_w") == crop.width
+        ):
             keyframes = [(float(t), int(x)) for t, x in data["keyframes"]]
     if keyframes is None:
         detector = get_detector(settings.face_model_path)
@@ -273,19 +279,33 @@ def plan_crop(
             return crop
         try:
             frames = sample_frames(source, spec.start, spec.end, src_size=src_size)
-            keyframes = plan_keyframes(
-                track_faces(frames, detector), src_w=src_size[0], crop_w=crop.width
-            )
+            positions = track_faces(frames, detector)
+            keyframes = plan_keyframes(positions, src_w=src_size[0], crop_w=crop.width)
         except KlippError as exc:
             log.warning("face tracking failed", extra={"clip": spec.index, "detail": exc.detail})
             return crop
         atomic_write_text(
             cache,
             json.dumps(
-                {"range": [spec.start, spec.end], "crop_w": crop.width, "keyframes": keyframes}
+                {
+                    "v": FACE_CACHE_VERSION,
+                    "range": [spec.start, spec.end],
+                    "crop_w": crop.width,
+                    "keyframes": keyframes,
+                }
             ),
         )
-        log.info("face keyframes", extra={"clip": spec.index, "keyframes": len(keyframes)})
+        hits = sum(1 for _, x in positions if x is not None)
+        log.info(
+            "face keyframes",
+            extra={
+                "clip": spec.index,
+                "keyframes": len(keyframes),
+                "frames": len(positions),
+                "hits": hits,
+                "src": f"{src_size[0]}x{src_size[1]}",
+            },
+        )
     if not keyframes:
         return crop
     out: list[tuple[float, int]] = []
