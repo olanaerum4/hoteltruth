@@ -1,0 +1,19 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size {$MAX_UPLOAD_MB}MB
+	}
+	# /metrics er kun for intern overvåking.
+	@metrics path /metrics
+	respond @metrics 404
+	reverse_proxy api:8000 {
+		transport http {
+			read_timeout 30m
+			write_timeout 30m
+		}
+	}
+}

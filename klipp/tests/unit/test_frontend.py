@@ -23,5 +23,37 @@ def test_images_have_alt_or_are_decorative(client):
         html = client.get(page).text
         for img in re.findall(r"<img[^>]*>", html):
             assert "alt=" in img
-        assert 'lang="nb"' in html
+        assert 'lang="en"' in html
         assert 'class="skip"' in html
+
+
+def test_security_headers(client):
+    r = client.get("/")
+    csp = r.headers["content-security-policy"]
+    assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp
+    assert "unsafe-inline" not in csp
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert "strict-transport-security" not in r.headers  # bare med https
+    api = client.get("/api/config")
+    assert api.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert "cdn.jsdelivr.net" in client.get("/api/docs").headers["content-security-policy"]
+
+
+def test_hsts_when_https(settings):
+    from fastapi.testclient import TestClient
+
+    from api.main import create_app
+
+    app = create_app(settings.model_copy(update={"public_base_url": "https://snipt.example"}))
+    r = TestClient(app).get("/healthz")
+    assert r.headers["strict-transport-security"].startswith("max-age=")
+
+
+def test_legal_pages_linked(client):
+    for page in ("/terms.html", "/privacy.html"):
+        r = client.get(page)
+        assert r.status_code == 200 and 'lang="en"' in r.text
+    for page in ("/", "/job.html"):
+        html = client.get(page).text
+        assert 'href="/terms.html"' in html and 'href="/privacy.html"' in html

@@ -83,7 +83,7 @@ class FasterWhisperTranscriber:
         if not segments:
             raise TranscriptionError(
                 "ingen tale funnet",
-                user_message="Fant ingen tale i videoen, så det er ingenting å klippe ut.",
+                user_message="No speech was found in the video, so there is nothing to clip.",
             )
         return Transcript(
             language=str(info.language), duration=float(info.duration), segments=segments

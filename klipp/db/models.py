@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 
 from sqlalchemy import (
@@ -15,6 +16,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.sql.expression import false
 
 
 def utcnow() -> datetime:
@@ -61,6 +63,8 @@ class Job(Base):
     llm_output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     client_ip: Mapped[str | None] = mapped_column(String(64))
     rights_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Valgfri visuell modus: Gemini ser også videoen når øyeblikkene velges
+    visual_mode: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True
     )
@@ -94,6 +98,8 @@ class Clip(Base):
     width: Mapped[int | None] = mapped_column(Integer)
     height: Mapped[int | None] = mapped_column(Integer)
     error_message: Mapped[str | None] = mapped_column(Text)
+    # Tekstredigering: JSON-liste med [start, slutt] (kildetid) som er klippet bort
+    cuts: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
@@ -102,5 +108,16 @@ class Clip(Base):
     job: Mapped[Job] = relationship(back_populates="clips")
 
     @property
+    def cut_list(self) -> list[tuple[float, float]]:
+        if not self.cuts:
+            return []
+        try:
+            return [(float(a), float(b)) for a, b in json.loads(self.cuts)]
+        except (ValueError, TypeError):
+            return []
+
+    @property
     def duration(self) -> float:
-        return round(self.end - self.start, 3)
+        """Lengden etter eventuelle kutt fra tekstredigering."""
+        removed = sum(max(0.0, min(b, self.end) - max(a, self.start)) for a, b in self.cut_list)
+        return round(self.end - self.start - removed, 3)

@@ -32,15 +32,18 @@ def test_create_job_from_url(client, dispatcher):
 def test_create_job_requires_rights(client):
     r = client.post("/api/jobs", data={"url": "https://example.com/v"})
     assert r.status_code == 400
-    assert "rettigheter" in r.json()["error"]["message"]
+    assert "rights" in r.json()["error"]["message"]
 
 
 @pytest.mark.parametrize(
     "data,msg",
     [
-        ({"rights_confirmed": "on"}, "enten en lenke eller en fil"),
+        ({"rights_confirmed": "on"}, "either a link or a file"),
         ({"rights_confirmed": "on", "url": "ftp://x"}, "http"),
-        ({"rights_confirmed": "on", "url": "https://e.com/v", "subtitle_style": "comic"}, "stil"),
+        (
+            {"rights_confirmed": "on", "url": "https://e.com/v", "subtitle_style": "comic"},
+            "caption style",
+        ),
     ],
 )
 def test_create_job_bad_input(client, data, msg):
@@ -73,7 +76,7 @@ def test_upload_rejects_fake_video(client, tmp_path, migrated_settings):
             "/api/jobs", data={"rights_confirmed": "1"}, files={"file": ("x.mp4", fh, "video/mp4")}
         )
     assert r.status_code == 400
-    assert "Filtypen" in r.json()["error"]["message"]
+    assert "Unsupported file type" in r.json()["error"]["message"]
     assert not any((migrated_settings.storage_root / "jobs").iterdir())
 
 
@@ -86,7 +89,7 @@ def test_upload_rejects_video_without_audio(client, tmp_path):
             "/api/jobs", data={"rights_confirmed": "1"}, files={"file": ("s.mp4", fh, "video/mp4")}
         )
     assert r.status_code == 400
-    assert "lydspor" in r.json()["error"]["message"]
+    assert "audio track" in r.json()["error"]["message"]
 
 
 def test_request_size_limit(migrated_settings, dispatcher):
@@ -97,7 +100,7 @@ def test_request_size_limit(migrated_settings, dispatcher):
         "/api/jobs", data={"rights_confirmed": "1"}, files={"file": ("a.mp4", big, "video/mp4")}
     )
     assert r.status_code == 413
-    assert "for stor" in r.json()["error"]["message"]
+    assert "too large" in r.json()["error"]["message"]
 
 
 def test_streaming_size_limit_without_content_length(migrated_settings, dispatcher):
@@ -145,7 +148,7 @@ def test_rate_limit(migrated_settings, dispatcher):
 def test_unknown_job_404(client):
     r = client.get("/api/jobs/" + "f" * 32)
     assert r.status_code == 404
-    assert r.json()["error"]["message"] == "Fant ikke jobben."
+    assert r.json()["error"]["message"] == "Job not found."
     assert client.get("/api/jobs/../../etc").status_code == 404
 
 
@@ -190,7 +193,7 @@ def test_job_with_clips_and_signed_download(client, migrated_settings):
     r = client.get(clip["download_url"])
     assert r.status_code == 200
     assert "attachment" in r.headers["content-disposition"]
-    assert "klipp-01.mp4" in r.headers["content-disposition"]
+    assert "snipt-01.mp4" in r.headers["content-disposition"]
     assert "attachment" not in client.get(clip["video_url"]).headers.get("content-disposition", "")
     q = parse_qs(urlparse(clip["video_url"]).query)
     tampered = f"/api/files?k={q['k'][0].replace('01', '02')}&e={q['e'][0]}&s={q['s'][0]}"
@@ -249,3 +252,84 @@ def test_unhandled_errors_are_hidden(migrated_settings):
     r = c.post("/api/jobs", data={"url": "https://example.com/v", "rights_confirmed": "1"})
     assert r.status_code == 500
     assert "secret" not in r.text and r.json()["error"]["code"] == "internal_error"
+
+
+def test_visual_mode_only_when_available(client, migrated_settings, dispatcher):
+    data = {"url": "https://example.com/v", "rights_confirmed": "true", "visual_mode": "true"}
+    r = client.post("/api/jobs", data=data)
+    assert r.status_code == 400 and "Visual mode" in r.json()["error"]["message"]
+    assert client.get("/api/config").json()["visual_mode"] is False
+
+    from pydantic import SecretStr
+
+    migrated_settings.gemini_api_key = SecretStr("g-key")
+    cfg = client.get("/api/config").json()
+    assert cfg["visual_mode"] is True and cfg["visual_max_minutes"] == 45
+    r = client.post("/api/jobs", data=data)
+    assert r.status_code == 202, r.text
+    assert r.json()["visual_mode"] is True
+    with session_scope(migrated_settings.database_url) as s:
+        assert repo.get_job(s, r.json()["id"]).visual_mode is True
+
+
+def test_config_broll_credit(client, migrated_settings):
+    from pydantic import SecretStr
+
+    assert client.get("/api/config").json()["broll_credit"] is None
+    migrated_settings.pexels_api_key = SecretStr("p")
+    assert client.get("/api/config").json()["broll_credit"]["name"] == "Pexels"
+
+
+def _write_transcript(settings, job_id):
+    from core.transcribe.fake import fake_transcript
+
+    path = LocalStorage(settings.storage_root).job_dir(job_id) / "transcript.json"
+    path.write_text(fake_transcript(30).to_json())
+
+
+def test_text_editing_flow(client, dispatcher, migrated_settings):
+    job_id = _make_finished_job(migrated_settings)
+    r = client.get(f"/api/jobs/{job_id}/clips/1/transcript")
+    assert r.status_code == 410  # transkripsjonen mangler
+    _write_transcript(migrated_settings, job_id)
+
+    data = client.get(f"/api/jobs/{job_id}/clips/1/transcript").json()
+    words = data["words"]
+    assert words and data["removed"] == []
+    assert all(1.0 - 0.5 < w["start"] < 20.0 for w in words)
+
+    r = client.post(f"/api/jobs/{job_id}/clips/1/edit", json={"removed": [2, 3, 4, 10]})
+    assert r.status_code == 202, r.text
+    clip = r.json()["clips"][0]
+    assert clip["status"] == "rendering" and clip["edited"] is True
+    assert clip["duration"] < 19.0
+    assert dispatcher.rerenders[-1] == (job_id, 1, "bold")
+    with session_scope(migrated_settings.database_url) as s:
+        cuts = repo.get_clip(s, job_id, 1).cut_list
+    assert len(cuts) == 2
+
+    # Mens klippet rendres kan det ikke redigeres
+    assert client.post(f"/api/jobs/{job_id}/clips/1/edit", json={"removed": []}).status_code == 409
+    with session_scope(migrated_settings.database_url) as s:
+        repo.update_clip(s, job_id, 1, status=ClipStatus.READY)
+    assert client.get(f"/api/jobs/{job_id}/clips/1/transcript").json()["removed"] == [2, 3, 4, 10]
+
+    # Angre alt
+    r = client.post(
+        f"/api/jobs/{job_id}/clips/1/edit", json={"removed": [], "subtitle_style": "clean"}
+    )
+    assert r.json()["clips"][0]["edited"] is False
+    assert dispatcher.rerenders[-1] == (job_id, 1, "clean")
+
+
+def test_text_editing_rejects_bad_edits(client, migrated_settings):
+    job_id = _make_finished_job(migrated_settings)
+    _write_transcript(migrated_settings, job_id)
+    n = len(client.get(f"/api/jobs/{job_id}/clips/1/transcript").json()["words"])
+    r = client.post(f"/api/jobs/{job_id}/clips/1/edit", json={"removed": [9999]})
+    assert r.status_code == 400 and "Unknown word" in r.json()["error"]["message"]
+    r = client.post(f"/api/jobs/{job_id}/clips/1/edit", json={"removed": list(range(n))})
+    assert r.status_code == 400 and "every word" in r.json()["error"]["message"]
+    r = client.post(f"/api/jobs/{job_id}/clips/1/edit", json={"removed": list(range(n - 3))})
+    assert r.status_code == 400 and "3 seconds" in r.json()["error"]["message"]
+    assert client.get(f"/api/jobs/{job_id}/clips/7/transcript").status_code == 404

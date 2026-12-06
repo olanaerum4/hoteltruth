@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -15,15 +16,26 @@ from starlette.concurrency import run_in_threadpool
 
 from api.dispatch import Dispatcher
 from api.ratelimit import SlidingWindowRateLimiter
-from api.schemas import ClipOut, ErrorOut, JobOut, RerenderIn
+from api.schemas import (
+    ClipOut,
+    ClipTranscriptOut,
+    EditIn,
+    ErrorOut,
+    JobOut,
+    RerenderIn,
+    WordOut,
+)
 from core import metrics
+from core.broll import CREDITS, provider_name
 from core.config import Settings
 from core.errors import InputValidationError
 from core.ingest import save_stream, sniff_mime, upload_extension, validate_url
 from core.logging import job_context
 from core.probe import probe, validate_media
+from core.render.timeline import Timeline, cuts_for_removed_words
 from core.security import sanitize_filename, sign_key, verify_signature
 from core.storage import LocalStorage, get_storage
+from core.transcribe.base import Transcript, Word
 from db import repo
 from db.models import Clip, ClipStatus, Job, JobStatus
 from db.session import get_sessionmaker
@@ -95,11 +107,12 @@ def serialize_job(job: Job, settings: Settings) -> JobOut:
                 video_url=_signed_url(settings, c.video_key) if ready else None,
                 thumbnail_url=_signed_url(settings, c.thumb_key) if ready else None,
                 download_url=_signed_url(
-                    settings, c.video_key, download_name=f"klipp-{c.index:02d}.mp4"
+                    settings, c.video_key, download_name=f"snipt-{c.index:02d}.mp4"
                 )
                 if ready
                 else None,
                 error=c.error_message,
+                edited=bool(c.cut_list),
             )
         )
     error = (
@@ -115,6 +128,7 @@ def serialize_job(job: Job, settings: Settings) -> JobOut:
         title=job.title,
         duration_seconds=job.duration_seconds,
         subtitle_style=job.subtitle_style,
+        visual_mode=bool(job.visual_mode),
         created_at=job.created_at,
         finished_at=job.finished_at,
         error=error,
@@ -136,18 +150,24 @@ async def create_job(
     file: UploadFile | None = None,
     rights_confirmed: Annotated[str | None, Form()] = None,
     subtitle_style: Annotated[str | None, Form()] = None,
+    visual_mode: Annotated[str | None, Form()] = None,
 ) -> JobOut:
     if not _parse_bool(rights_confirmed):
         raise InputValidationError(
             "rettigheter ikke bekreftet",
-            user_message="Du må bekrefte at du har rettigheter til å bruke videoen.",
+            user_message="Please confirm that you have the rights to use this video.",
         )
     has_file = file is not None and bool(file.filename)
     if bool(url and url.strip()) == has_file:
-        raise InputValidationError("url xor fil", user_message="Oppgi enten en lenke eller en fil.")
+        raise InputValidationError("url xor fil", user_message="Provide either a link or a file.")
     style = subtitle_style or settings.default_subtitle_style
     if style not in {"bold", "clean", "karaoke"}:
-        raise InputValidationError("ugyldig stil", user_message="Ukjent undertekststil.")
+        raise InputValidationError("ugyldig stil", user_message="Unknown caption style.")
+    visual = _parse_bool(visual_mode)
+    if visual and not settings.visual_mode_available:
+        raise InputValidationError(
+            "visuell modus ikke tilgjengelig", user_message="Visual mode is not available."
+        )
 
     limiter: SlidingWindowRateLimiter = request.app.state.rate_limiter
     ip = client_ip(request)
@@ -157,7 +177,10 @@ async def create_job(
             status_code=429,
             headers={"Retry-After": str(int(retry_after) + 1)},
             content={
-                "error": {"code": "rate_limited", "message": "For mange jobber. Prøv igjen senere."}
+                "error": {
+                    "code": "rate_limited",
+                    "message": "Too many jobs. Please try again later.",
+                }
             },
         )
 
@@ -183,6 +206,7 @@ async def create_job(
             subtitle_style=style,
             client_ip=ip,
             rights_confirmed=True,
+            visual_mode=visual,
         )
         db.commit()
         metrics.JOBS_CREATED.labels(source=source_type).inc()
@@ -219,10 +243,10 @@ async def _save_upload(
 
 def _load_job(db: Session, job_id: str) -> Job:
     if not job_id.isalnum() or len(job_id) != 32:
-        raise HTTPException(status_code=404, detail="Fant ikke jobben.")
+        raise HTTPException(status_code=404, detail="Job not found.")
     job = repo.get_job(db, job_id, with_clips=True)
     if job is None:
-        raise HTTPException(status_code=404, detail="Fant ikke jobben.")
+        raise HTTPException(status_code=404, detail="Job not found.")
     return job
 
 
@@ -237,7 +261,18 @@ def public_config(settings: SettingsDep) -> dict[str, object]:
         "clip_max_seconds": settings.clip_max_seconds,
         "subtitle_styles": ["bold", "clean", "karaoke"],
         "default_subtitle_style": settings.default_subtitle_style,
+        "broll_credit": _broll_credit(settings),
+        "visual_mode": settings.visual_mode_available,
+        "visual_max_minutes": int(settings.visual_max_minutes),
     }
+
+
+def _broll_credit(settings: Settings) -> dict[str, str] | None:
+    name = provider_name(settings)
+    if name is None:
+        return None
+    label, url = CREDITS[name]
+    return {"name": label, "url": url}
 
 
 @router.get("/jobs/{job_id}", response_model=JobOut)
@@ -256,16 +291,88 @@ def rerender(
 ) -> JobOut:
     job = _load_job(db, job_id)
     if job.status != JobStatus.SUCCEEDED:
-        raise HTTPException(status_code=409, detail="Jobben er ikke ferdig ennå.")
+        raise HTTPException(status_code=409, detail="The job isn't finished yet.")
     clip: Clip | None = next((c for c in job.clips if c.index == index), None)
     if clip is None:
-        raise HTTPException(status_code=404, detail="Fant ikke klippet.")
+        raise HTTPException(status_code=404, detail="Clip not found.")
     if clip.status == ClipStatus.RENDERING:
-        raise HTTPException(status_code=409, detail="Klippet rendres allerede.")
+        raise HTTPException(status_code=409, detail="The clip is already being rendered.")
     clip.status = ClipStatus.RENDERING
     clip.subtitle_style = body.subtitle_style
     db.commit()
     dispatcher.rerender_clip(job_id, index, body.subtitle_style)
+    db.refresh(job)
+    return serialize_job(job, settings)
+
+
+def _clip_words(settings: Settings, job_id: str, clip: Clip) -> list[Word]:
+    path = get_storage(settings).job_dir(job_id) / "transcript.json"
+    if not path.is_file():
+        raise HTTPException(
+            status_code=410, detail="The source files have been deleted after the retention period."
+        )
+    words = Transcript.load(path).words
+    return [w for w in words if w.end > clip.start and w.start < clip.end and w.text.strip()]
+
+
+def _finished_clip(db: Session, job_id: str, index: int) -> tuple[Job, Clip]:
+    job = _load_job(db, job_id)
+    if job.status != JobStatus.SUCCEEDED:
+        raise HTTPException(status_code=409, detail="The job isn't finished yet.")
+    clip: Clip | None = next((c for c in job.clips if c.index == index), None)
+    if clip is None:
+        raise HTTPException(status_code=404, detail="Clip not found.")
+    return job, clip
+
+
+@router.get("/jobs/{job_id}/clips/{index}/transcript", response_model=ClipTranscriptOut)
+def clip_transcript(job_id: str, index: int, settings: SettingsDep, db: DbDep) -> ClipTranscriptOut:
+    """Ordene i klippet, og hvilke som er slettet (for tekstredigering)."""
+    _, clip = _finished_clip(db, job_id, index)
+    words = _clip_words(settings, job_id, clip)
+    cuts = clip.cut_list
+    removed = [
+        i for i, w in enumerate(words) if any(a <= (w.start + w.end) / 2 <= b for a, b in cuts)
+    ]
+    return ClipTranscriptOut(
+        words=[WordOut(text=w.text.strip(), start=w.start, end=w.end) for w in words],
+        removed=removed,
+    )
+
+
+@router.post("/jobs/{job_id}/clips/{index}/edit", status_code=202, response_model=JobOut)
+def edit_clip(
+    job_id: str,
+    index: int,
+    body: EditIn,
+    settings: SettingsDep,
+    db: DbDep,
+    dispatcher: DispatcherDep,
+) -> JobOut:
+    """Tekstbasert redigering: slettede ord kuttes ut av videoen, og klippet rendres på nytt."""
+    job, clip = _finished_clip(db, job_id, index)
+    if clip.status == ClipStatus.RENDERING:
+        raise HTTPException(status_code=409, detail="The clip is already being rendered.")
+    words = _clip_words(settings, job_id, clip)
+    if any(not 0 <= i < len(words) for i in body.removed):
+        raise InputValidationError("ugyldig ordindeks", user_message="Unknown word in the edit.")
+    if words and len(set(body.removed)) >= len(words):
+        raise InputValidationError("alt slettet", user_message="You can't remove every word.")
+    cuts = cuts_for_removed_words(words, body.removed, clip_start=clip.start, clip_end=clip.end)
+    try:
+        remaining = Timeline.with_cuts(clip.start, clip.end, cuts).duration
+    except ValueError:
+        remaining = 0.0
+    if remaining < 3:
+        raise InputValidationError(
+            "for kort etter kutt", user_message="The clip would be shorter than 3 seconds."
+        )
+    style = body.subtitle_style or clip.subtitle_style
+    clip.cuts = json.dumps(cuts) if cuts else None
+    clip.status = ClipStatus.RENDERING
+    clip.subtitle_style = style
+    db.commit()
+    dispatcher.rerender_clip(job_id, index, style)
     db.refresh(job)
     return serialize_job(job, settings)
 
@@ -275,10 +382,10 @@ def serve_file(
     k: str, e: str, s: str, settings: SettingsDep, dl: str | None = None
 ) -> FileResponse:
     if not verify_signature(settings.secret_key.get_secret_value(), k, e, s):
-        raise HTTPException(status_code=403, detail="Lenken er ugyldig eller utløpt.")
+        raise HTTPException(status_code=403, detail="The link is invalid or has expired.")
     path: Path = get_storage(settings).path(k)
     if not path.is_file():
-        raise HTTPException(status_code=404, detail="Filen finnes ikke lenger.")
+        raise HTTPException(status_code=404, detail="The file no longer exists.")
     media = "video/mp4" if path.suffix == ".mp4" else "image/jpeg"
     filename = sanitize_filename(dl) if dl else None
     return FileResponse(

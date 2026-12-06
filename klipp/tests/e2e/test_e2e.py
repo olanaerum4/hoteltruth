@@ -100,9 +100,7 @@ def test_failed_job_shows_friendly_error(migrated_settings, monkeypatch):
     def no_video(url, dest_dir, settings):
         from core.errors import DownloadError
 
-        raise DownloadError(
-            "ERROR: Unsupported URL", user_message="Fant ingen video på denne lenken."
-        )
+        raise DownloadError("ERROR: Unsupported URL", user_message="No video found at this link.")
 
     monkeypatch.setattr("core.pipeline.download_url", no_video)
     client = TestClient(create_app(s, dispatcher=ThreadDispatcher(s)))
@@ -113,5 +111,5 @@ def test_failed_job_shows_friendly_error(migrated_settings, monkeypatch):
     assert job["status"] == "failed"
     assert job["error"] == {
         "code": "download_failed",
-        "message": "Fant ingen video på denne lenken.",
+        "message": "No video found at this link.",
     }

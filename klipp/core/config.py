@@ -34,10 +34,23 @@ class Settings(BaseSettings):
 
     # LLM
     anthropic_api_key: SecretStr | None = None
-    anthropic_model: str = "claude-opus-5-5"
+    anthropic_model: str = "claude-haiku-5-5"
     anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
     anthropic_fallbacks: bool = True
-    llm_backend: Literal["anthropic", "fake"] = "anthropic"
+    openai_api_key: SecretStr | None = None
+    openai_model: str = "gpt-6-luna"
+    openai_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] = "low"
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_thinking_level: Literal["minimal", "low", "medium", "high"] = "low"
+    # Visuell modus: Gemini ser en nedskalert versjon av videoen (1 bilde/s) når klipp velges.
+    # auto = tilgjengelig som valg i skjemaet når GEMINI_API_KEY er satt.
+    visual_mode: Literal["auto", "off"] = "auto"
+    visual_max_minutes: float = Field(default=45, gt=0)
+    visual_max_tokens_per_job: int = Field(default=800_000, ge=10_000)
+    llm_backend: Literal["anthropic", "openai", "gemini", "fake"] = "anthropic"
+    # Reserve ved forbigående feil (nedetid, rate limit) hos hovedleverandøren
+    llm_fallback_backend: Literal["anthropic", "openai", "gemini"] | None = None
     llm_max_calls_per_job: int = Field(default=8, ge=1)
     llm_max_tokens_per_job: int = Field(default=200_000, ge=1000)
     llm_max_output_tokens: int = Field(default=8000, ge=256)
@@ -65,6 +78,17 @@ class Settings(BaseSettings):
     output_width: int = Field(default=1080, ge=144)
     output_height: int = Field(default=1920, ge=256)
     default_subtitle_style: SubtitleStyleName = "bold"
+    # face = følg ansiktet (MediaPipe), center = alltid midt i bildet
+    crop_mode: Literal["face", "center"] = "face"
+    face_model_path: Path = Path("./data/models/blaze_face_short_range.tflite")
+    # Fargede nøkkelord og emojier valgt av AI-redaktøren (ett ekstra, billig LLM-kall)
+    caption_extras: bool = True
+    emoji_font_path: Path = Path("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf")
+    # B-roll fra stockvideo: auto = Pexels hvis nøkkel finnes, ellers Pixabay, ellers av
+    broll_provider: Literal["auto", "pexels", "pixabay", "none"] = "auto"
+    broll_max_per_clip: int = Field(default=2, ge=0, le=5)
+    pexels_api_key: SecretStr | None = None
+    pixabay_api_key: SecretStr | None = None
     subtitle_font: str = "DejaVu Sans"
 
     # Lagring
@@ -88,7 +112,17 @@ class Settings(BaseSettings):
     def _upper(cls, v: str) -> str:
         return v.upper()
 
-    @field_validator("whisper_language", "max_request_mb", "anthropic_api_key", mode="before")
+    @field_validator(
+        "whisper_language",
+        "max_request_mb",
+        "anthropic_api_key",
+        "openai_api_key",
+        "gemini_api_key",
+        "pexels_api_key",
+        "pixabay_api_key",
+        "llm_fallback_backend",
+        mode="before",
+    )
     @classmethod
     def _empty_to_none(cls, v: object) -> object:
         return None if v == "" else v
@@ -104,7 +138,13 @@ class Settings(BaseSettings):
             and self.secret_key.get_secret_value() == "dev-insecure-change-me"
         ):
             raise ValueError("SECRET_KEY må settes i produksjon")
+        if self.llm_fallback_backend is not None and self.llm_fallback_backend == self.llm_backend:
+            raise ValueError("LLM_FALLBACK_BACKEND må være en annen leverandør enn LLM_BACKEND")
         return self
+
+    @property
+    def visual_mode_available(self) -> bool:
+        return self.visual_mode == "auto" and self.gemini_api_key is not None
 
     @property
     def max_upload_bytes(self) -> int:

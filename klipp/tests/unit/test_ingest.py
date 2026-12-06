@@ -151,11 +151,11 @@ def test_download_ok(tmp_path, s):
 @pytest.mark.parametrize(
     "behaviour,exc,msg",
     [
-        ("long", DownloadError, "for lang"),
-        ("live", DownloadError, "Direktesending"),
-        ("timeout", TransientDownloadError, "laste ned"),
-        ("404", DownloadError, "laste ned"),
-        ("none", DownloadError, "laste ned"),
+        ("long", DownloadError, "too long"),
+        ("live", DownloadError, "Live streams"),
+        ("timeout", TransientDownloadError, "download"),
+        ("404", DownloadError, "download"),
+        ("none", DownloadError, "download"),
     ],
 )
 def test_download_errors(tmp_path, s, behaviour, exc, msg):

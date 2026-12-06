@@ -63,7 +63,8 @@ def test_build_lines_breaks_on_sentences_gaps_and_length():
     assert lines[1].text == "Four five"
     assert lines[2].text == "Six seven."
     assert all(len(line.words) <= 14 for line in lines)
-    assert lines[0].render() == "[0.00-1.40] One two three."
+    assert lines[0].render() == "[L1 0.00-1.40] One two three."
+    assert [line.id for line in lines] == list(range(1, len(lines) + 1))
     for line in lines:
         assert line.start == line.words[0].start and line.end == line.words[-1].end
 
@@ -141,10 +142,11 @@ def _ws():
     return words_from(" ".join(toks))  # 0 .. 39.9
 
 
-def _clip(start, end, **kw):
+def _clip(start_line, end_line, **kw):
+    # _ws(): linje n dekker n*5-5 .. n*5-0.1 sekunder (10 ord à 0,5 s)
     base = {
-        "start": start,
-        "end": end,
+        "start_line": start_line,
+        "end_line": end_line,
         "title": "Tittel",
         "hook": "Krok",
         "score": 80,
@@ -156,15 +158,15 @@ def _clip(start, end, **kw):
 
 def _validate(payload, **kw):
     text = payload if isinstance(payload, str) else json.dumps(payload)
-    args = dict(words=_ws(), window_start=0, window_end=39.9, min_seconds=5, max_seconds=20)
+    args = dict(lines=build_lines(transcript_from(_ws())), min_seconds=5, max_seconds=20)
     args.update(kw)
     return validate_response(text, **args)
 
 
 def test_valid_response():
-    moments, errors = _validate({"clips": [_clip(0, 9.9), _clip(10, 19.9, score=60)]})
+    moments, errors = _validate({"clips": [_clip(1, 2), _clip(3, 4, score=60)]})
     assert errors == []
-    assert [m.start for m in moments] == [0.0, 10.0]
+    assert [(m.start, m.end) for m in moments] == [(0.0, 9.9), (10.0, 19.9)]
 
 
 @pytest.mark.parametrize(
@@ -186,36 +188,34 @@ def test_json_extraction_variants():
 def test_out_of_bounds_and_bad_fields():
     payload = {
         "clips": [
-            _clip(-5, 9.9),
-            _clip(30, 55),
+            _clip(0, 2),  # L0 finnes ikke (ugyldig felt)
+            _clip(7, 12),  # utenfor transkripsjonen
             _clip(5, 3),
-            _clip(0, 9.9, score=150),
-            {"start": "x"},
-            _clip(0, 9.9),
-            _clip(0.5, 9.9),  # overlapper
-            _clip(20, 22),  # for kort
+            _clip(1, 2, score=150),
+            {"start_line": "x"},
+            _clip(1, 2),
+            _clip(1, 2),  # overlapper
+            _clip(5, 5),  # for kort
         ]
     }
     moments, errors = _validate(payload)
     assert len(moments) == 1
     joined = " ".join(errors)
-    assert "outside the transcript" in joined
-    assert "must be greater than start" in joined
+    assert "not in the transcript (use L1-L8)" in joined
+    assert "comes before start_line" in joined
     assert "invalid fields" in joined
     assert "overlaps" in joined
     assert "at least" in joined
 
 
 def test_title_truncated_and_whitespace_normalized():
-    moments, _ = _validate(
-        {"clips": [_clip(0, 9.9, title="  A   " + "x" * 100, hook=" hei \n du ")]}
-    )
+    moments, _ = _validate({"clips": [_clip(1, 2, title="  A   " + "x" * 100, hook=" hei \n du ")]})
     assert len(moments[0].title) == 80 and moments[0].title.endswith("…")
     assert moments[0].hook == "hei du"
 
 
 def test_no_words():
-    _, errors = _validate({"clips": [_clip(0, 10)]}, words=[])
+    _, errors = _validate({"clips": [_clip(1, 2)]}, lines=[])
     assert errors
 
 
@@ -273,12 +273,13 @@ def test_prompt_renders():
     assert "$" not in system
     assert "Up to 4" in system or "up to 4 clips" in system
     user = render_user(chunk, count=4, min_seconds=15, max_seconds=60, language="no")
-    assert "[0.00-" in user and "Transcript language: no" in user
+    assert "[L1 0.00-" in user and "Transcript language: no" in user
+    assert "between L1 and L8" in system
 
 
 def test_select_happy_path_with_revision():
-    bad = json.dumps({"clips": [_clip(0, 9.9), _clip(10.3, 100)]})
-    good = json.dumps({"clips": [_clip(0, 9.9, score=70), _clip(10, 19.9, score=95)]})
+    bad = json.dumps({"clips": [_clip(1, 2), _clip(3, 99)]})
+    good = json.dumps({"clips": [_clip(1, 2, score=70), _clip(3, 4, score=95)]})
     client = ScriptedLLMClient([bad, good])
     budget = LLMBudget(10, 10**6)
     moments = _select(client, budget=budget)
@@ -287,13 +288,12 @@ def test_select_happy_path_with_revision():
     # revisjonen inneholder forrige svar og feilene
     second = client.calls[1]
     assert second[1]["role"] == "assistant" and second[1]["content"] == bad
-    assert (
-        "outside the transcript" in second[2]["content"] or "does not match" in second[2]["content"]
-    )
+    assert "L99 is not in the transcript" in second[2]["content"]
+    assert "line IDs" in second[2]["content"]
 
 
 def test_select_keeps_best_partial_after_revisions():
-    partial = json.dumps({"clips": [_clip(0, 9.9), _clip(50, 60)]})
+    partial = json.dumps({"clips": [_clip(1, 2), _clip(11, 12)]})
     client = ScriptedLLMClient([partial, "garbage", "garbage"])
     moments = _select(client)
     assert len(moments) == 1 and moments[0].start == 0
@@ -303,7 +303,7 @@ def test_select_all_invalid_raises_user_friendly():
     client = ScriptedLLMClient(["nope", "nope", "nope"])
     with pytest.raises(LLMError) as ei:
         _select(client)
-    assert "Fant ingen øyeblikk" in ei.value.user_message
+    assert "couldn't find any moments" in ei.value.user_message
     assert len(client.calls) == 3
 
 
@@ -337,7 +337,7 @@ def test_select_max_tokens_hint():
             r.stop_reason = "max_tokens"
             return r
 
-    client = Cut(['{"clips": [', json.dumps({"clips": [_clip(0, 9.9)]})])
+    client = Cut(['{"clips": [', json.dumps({"clips": [_clip(1, 2)]})])
     _select(client)
     assert "cut off" in client.calls[1][2]["content"]
 
@@ -421,6 +421,12 @@ def test_anthropic_client_request_shape():
     )
     assert "fallbacks" not in sdk2.kwargs and "format" not in sdk2.kwargs["output_config"]
 
+    sdk3 = FakeSDK(_resp())
+    AnthropicClient(
+        api_key=None, model="claude-haiku-5-5", fallbacks=True, sdk_client=sdk3
+    ).complete(system="s", messages=[], max_tokens=1)
+    assert "fallbacks" not in sdk3.kwargs and "betas" not in sdk3.kwargs
+
 
 def test_anthropic_client_refusal():
     c = AnthropicClient(api_key=None, model="m", sdk_client=FakeSDK(_resp(stop="refusal")))
@@ -470,15 +476,21 @@ def test_scripted_client_exhausted():
 
 
 @pytest.mark.real_models
-def test_real_anthropic_selects_moments():
+@pytest.mark.parametrize(
+    ("backend", "env"),
+    [
+        ("anthropic", "ANTHROPIC_API_KEY"),
+        ("openai", "OPENAI_API_KEY"),
+        ("gemini", "GEMINI_API_KEY"),
+    ],
+)
+def test_real_provider_selects_moments(backend, env):
     import os
 
-    s = Settings(_env_file=None)
-    if not (s.anthropic_api_key or os.environ.get("ANTHROPIC_API_KEY")):
-        pytest.skip("ingen ANTHROPIC_API_KEY")
-    client = get_llm_client(
-        Settings(_env_file=None, anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY"))
-    )
+    key = os.environ.get(env)
+    if not key:
+        pytest.skip(f"ingen {env}")
+    client = get_llm_client(Settings(_env_file=None, llm_backend=backend, **{env.lower(): key}))
     moments = _select(
         client, transcript=fake_transcript(120), min_seconds=10, max_seconds=40, count=2
     )
