@@ -22,6 +22,8 @@
       <a href="#slik">How it works</a>
       <a href="#hvem">Who it's for</a>
       <a href="#faq">FAQ</a>
+      <a href="#pricing" id="nav-pricing" hidden>Pricing</a>
+      <a href="/login.html" id="nav-account" hidden>Log in</a>
       <a class="btn primary small" href="#lag">Try it</a>
     </nav>
   </header>
@@ -48,6 +50,10 @@
 
     <section id="lag" class="container narrow make" aria-labelledby="make-title">
       <h2 id="make-title">Make your first shorts</h2>
+      <p id="quota-line" class="quota-line" hidden></p>
+      <div id="offline" class="alert warning" role="status" hidden>
+        <strong>Snipt is opening soon.</strong> The video engine isn't connected yet – check back shortly.
+      </div>
       <form id="job-form" class="card" novalidate>
         <div id="dropzone" class="dropzone">
           <label for="source" class="label">Link or file</label>
@@ -76,7 +82,7 @@
 
         <label class="check" id="visual-option" hidden>
           <input id="visual" name="visual_mode" type="checkbox" value="true">
-          <span><strong>Visual mode</strong> – the AI also watches the video. Best for gaming, vlogs and anything where the action is on screen. Videos up to <span id="visual-max">45</span> minutes.</span>
+          <span><strong>Visual mode</strong> <span id="visual-pro" class="badge pro" hidden>Pro</span> – the AI also watches the video. Best for gaming, vlogs and anything where the action is on screen. Videos up to <span id="visual-max">45</span> minutes.</span>
         </label>
 
         <label class="check">
@@ -135,6 +141,11 @@
         <li><strong>YouTubers</strong> reaching new viewers on Shorts, Reels and TikTok.</li>
         <li><strong>Courses and training</strong> where the best tips get lost in long recordings.</li>
       </ul>
+    </section>
+
+    <section id="pricing" class="container section" aria-labelledby="pricing-title" hidden>
+      <h2 id="pricing-title">Pricing</h2>
+      <div id="plans" class="plans"></div>
     </section>
 
     <section id="faq" class="container narrow section" aria-labelledby="faq-title">

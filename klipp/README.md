@@ -14,6 +14,8 @@ Snipt gjør en lang video om til 3–5 vertikale kortklipp (1080×1920) med innb
 
 Etterpå kan brukeren bytte tekststil og **redigere med tekst**: klikk bort ord i transkripsjonen, så kuttes de ut av videoen.
 
+Med `ACCOUNTS_ENABLED=true` får tjenesten **kontoer, månedlige minuttkvoter og Pro-abonnement via Stripe**, med kontoside, prisseksjon og «glemt passord». Av gir en åpen tjeneste uten innlogging.
+
 ## Hurtigstart
 
 ```bash
@@ -75,6 +77,10 @@ Alle innstillinger leses fra miljøvariabler (se `.env.example`, som dokumentere
 | `BROLL_PROVIDER` / `BROLL_MAX_PER_CLIP` | `auto` / 2 | B-roll fra `pexels` eller `pixabay` (`auto` velger den som har nøkkel; `none` slår av) |
 | `PEXELS_API_KEY` / `PIXABAY_API_KEY` | – | Gratis nøkler til stockvideo |
 | `CROP_MODE` | `face` | `face` følger ansiktet med MediaPipe, `center` beskjærer alltid midt i bildet |
+| `ACCOUNTS_ENABLED` | `false` | Innlogging, kvoter og betaling |
+| `PLAN_FREE_MINUTES` / `PLAN_PRO_MINUTES` | 30 / 600 | Minutter video per måned per plan |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_PRO` | – | Stripe. Uten dem er betaling av og alle får Free |
+| `SMTP_HOST` m.fl. | – | E-post for «glemt passord». Uten SMTP logges lenken |
 | `WHISPER_MODEL` / `WHISPER_DEVICE` | `small` / `auto` | Modellstørrelse og enhet (`cpu`/`cuda`) |
 | `CLIP_COUNT`, `CLIP_MIN_SECONDS`, `CLIP_MAX_SECONDS` | 4, 15, 60 | Antall klipp og grenser for klipplengde |
 | `OUTPUT_WIDTH` × `OUTPUT_HEIGHT` | 1080 × 1920 | Utdataoppløsning |
@@ -141,6 +147,9 @@ Rapporten viser klippene fra hver modell som «Modell A/B/C» i tilfeldig rekkef
 - Opprettelse av jobber er rate-limitet per IP (minnebasert i v1, så grensen gjelder per API-prosess).
 - Sikkerhetshoder på alle svar: streng Content-Security-Policy (ingen inline-skript), `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, og HSTS når `PUBLIC_BASE_URL` er https.
 - B-roll lastes bare ned over https fra Pexels/Pixabay/Vimeo (maks 80 MB).
+- Kontoer: passord hashes med scrypt. Økten ligger i en HttpOnly-, Secure- og SameSite=Lax-cookie, og bare en SHA-256-hash av tokenet lagres. Innlogging er rate-limitet per IP og per e-post, og «glemt passord» avslører ikke om en e-post har konto. Tilbakestillingslenker er signerte og slutter å virke når passordet byttes.
+- CSRF: endrende forespørsler fra andre nettsteder avvises (Origin/Sec-Fetch-Site). Stripe-webhooks verifiseres med signatur og tidsstempel.
+- Jobber som tilhører en konto er bare synlige for eieren.
 - API-nøkler leses bare fra miljøet. `make setup` skriver dem til `.env` med `chmod 600`, og de skrives aldri ut eller logges.
 
 ## Juridisk ansvar

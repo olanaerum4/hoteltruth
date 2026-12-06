@@ -12,6 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from api.auth import CsrfMiddleware
+from api.auth import router as auth_router
 from api.dispatch import CeleryDispatcher, Dispatcher
 from api.limits import BodyTooLarge, MaxBodySizeMiddleware
 from api.ratelimit import SlidingWindowRateLimiter
@@ -42,7 +44,9 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
         SecurityHeadersMiddleware,
         hsts=settings.public_base_url.startswith("https://"),
     )
+    app.add_middleware(CsrfMiddleware, trusted_hosts=settings.trusted_origin_hosts)
     app.include_router(router)
+    app.include_router(auth_router)
 
     @app.exception_handler(BodyTooLarge)
     async def _too_large(_: Request, __: BodyTooLarge) -> JSONResponse:
@@ -70,7 +74,7 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
     @app.exception_handler(KlippError)
     async def _klipp_error(_: Request, exc: KlippError) -> JSONResponse:
         log.warning("request failed", extra={"code": exc.code, "detail": exc.detail})
-        status = 400 if exc.code == "invalid_input" else 500
+        status = {"invalid_input": 400, "billing_error": 503}.get(exc.code, 500)
         return JSONResponse(
             status_code=status, content={"error": {"code": exc.code, "message": exc.user_message}}
         )

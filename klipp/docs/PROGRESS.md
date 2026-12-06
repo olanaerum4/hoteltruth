@@ -96,3 +96,14 @@
 ### Ikke verifisert i dette miljøet
 - Docker-bygget: daemonen kjører her, men debian-pakkebrønnen er blokkert av nettverksproxyen. CI-jobben `docker` bygger og røyktester imaget på GitHub. `docker compose -f docker-compose.prod.yml config` validerer.
 - Ekte kall til OpenAI, Gemini, Pexels og Pixabay: ingen nøkler her. Klientene er testet mot mockede SDK-er og svarformater. `make doctor` gir ekte svar så snart nøklene er lagt inn.
+
+## M13 – Kontoer, kvoter og betaling ✅
+- `ACCOUNTS_ENABLED`: registrering og innlogging med e-post og passord (scrypt), økter i HttpOnly-cookie, «glemt passord» via SMTP og sletting av konto.
+- Planer: Free og Pro med minutter per måned, maks videolengde, visuell modus for Pro og grense for samtidige jobber. Sjekkes ved opplasting og på nytt i workeren når lengden på en URL-video er kjent.
+- Stripe Checkout, kundeportal og signerte webhooks via REST-API-et (ingen SDK).
+- Frontend: innlogging/registrering, kontoside med forbruk og videoliste, prisseksjon, kvotelinje i skjemaet. Verifisert i nettleser (desktop og mobil) med ekte jobb.
+- `make setup` spør om Stripe og SMTP, og `make doctor` sjekker Stripe-nøkkelen og pris-ID-en.
+
+### Ikke verifisert i dette miljøet
+- Ekte Stripe-kall og -webhooks (ingen nøkler her). Formatene er testet med mockede svar og signaturer laget etter Stripes oppskrift. Test kjøpet i Stripe-testmodus før lansering (se LAUNCH.md).
+- Ekte SMTP-utsending.

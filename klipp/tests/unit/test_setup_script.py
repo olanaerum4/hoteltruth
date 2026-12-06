@@ -38,7 +38,7 @@ def test_env_example_matches_settings(setup_mod):
 
 
 def test_local_setup_writes_env(setup_mod, monkeypatch, capsys):
-    _answers(monkeypatch, ["", "sk-openai", "", "px-key", ""], [])
+    _answers(monkeypatch, ["", "sk-openai", "", "px-key", ""], ["n"])
     assert setup_mod.setup(production=False) == 0
     env = setup_mod.read_env(setup_mod.ENV)
     assert env["OPENAI_API_KEY"] == "sk-openai" and env["PEXELS_API_KEY"] == "px-key"
@@ -54,10 +54,10 @@ def test_local_setup_writes_env(setup_mod, monkeypatch, capsys):
 
 
 def test_rerun_keeps_existing_values(setup_mod, monkeypatch):
-    _answers(monkeypatch, ["sk-ant", "", "", "", ""], [])
+    _answers(monkeypatch, ["sk-ant", "", "", "", ""], ["n"])
     setup_mod.setup(production=False)
     first = setup_mod.read_env(setup_mod.ENV)
-    _answers(monkeypatch, ["", "sk-oai", "", "", ""], [])
+    _answers(monkeypatch, ["", "sk-oai", "", "", ""], ["n"])
     setup_mod.setup(production=False)
     env = setup_mod.read_env(setup_mod.ENV)
     assert env["ANTHROPIC_API_KEY"] == "sk-ant" and env["SECRET_KEY"] == first["SECRET_KEY"]
@@ -65,7 +65,7 @@ def test_rerun_keeps_existing_values(setup_mod, monkeypatch):
 
 
 def test_production_setup(setup_mod, monkeypatch):
-    _answers(monkeypatch, ["sk-ant", "", "", "", ""], ["snipt.no", "ops@snipt.no"])
+    _answers(monkeypatch, ["sk-ant", "", "", "", ""], ["snipt.no", "ops@snipt.no", "n"])
     setup_mod.setup(production=True)
     env = setup_mod.read_env(setup_mod.ENV)
     assert env["ENVIRONMENT"] == "production" and env["DOMAIN"] == "snipt.no"
@@ -76,7 +76,7 @@ def test_production_setup(setup_mod, monkeypatch):
 
 
 def test_no_keys_means_demo_mode(setup_mod, monkeypatch):
-    _answers(monkeypatch, [""] * 5, [])
+    _answers(monkeypatch, [""] * 5, ["n"])
     setup_mod.setup(production=False)
     assert setup_mod.read_env(setup_mod.ENV)["LLM_BACKEND"] == "fake"
 
@@ -114,3 +114,37 @@ def test_invalid_key_400_is_reported_as_rejected(setup_mod, monkeypatch):
     monkeypatch.setattr(setup_mod, "_get", lambda url, headers=None: (400, "API key not valid"))
     ok, msg = setup_mod.check_key("GEMINI_API_KEY", "x", {})
     assert not ok and "avvist" in msg
+
+
+def test_setup_with_accounts_and_stripe(setup_mod, monkeypatch, capsys):
+    _answers(
+        monkeypatch,
+        ["sk-ant", "", "", "", "", "sk_test_123", "whsec_abc", "smtp-pass"],
+        ["j", "price_pro", "", "smtp.resend.com", "465", "resend", "Snipt <hei@snipt.no>"],
+    )
+    setup_mod.setup(production=False)
+    env = setup_mod.read_env(setup_mod.ENV)
+    assert env["ACCOUNTS_ENABLED"] == "true" and env["STRIPE_SECRET_KEY"] == "sk_test_123"
+    assert env["STRIPE_WEBHOOK_SECRET"] == "whsec_abc" and env["STRIPE_PRICE_PRO"] == "price_pro"
+    assert env["PLAN_PRO_PRICE_LABEL"] == "$19 / month"
+    assert env["SMTP_HOST"] == "smtp.resend.com" and env["SMTP_PASSWORD"] == "smtp-pass"
+    out = capsys.readouterr().out
+    assert "sk_test_123" not in out and "smtp-pass" not in out
+    assert "PLAN_PRO_PRICE_LABEL='$19 / month'" in setup_mod.ENV.read_text()
+    s = Settings(_env_file=setup_mod.ENV)  # type: ignore[call-arg]
+    assert s.billing_enabled and s.smtp_port == 465
+    assert s.plan_pro_price_label == "$19 / month" and s.mail_from == "Snipt <hei@snipt.no>"
+
+
+def test_check_stripe(setup_mod, monkeypatch, capsys):
+    setup_mod.ENV.write_text(
+        "LLM_BACKEND=fake\nACCOUNTS_ENABLED=true\nSTRIPE_SECRET_KEY=sk_test_1\n"
+        "STRIPE_PRICE_PRO=price_missing\n"
+    )
+    monkeypatch.setattr(setup_mod, "_get", lambda url, headers=None: (404, "{}"))
+    assert setup_mod.check() == 1
+    out = capsys.readouterr().out
+    assert "fant ikke prisen price_missing" in out and "SMTP er ikke satt" in out
+    monkeypatch.setattr(setup_mod, "_get", lambda url, headers=None: (200, "{}"))
+    ok, msg = setup_mod.check_key("STRIPE_SECRET_KEY", "sk_test_1", {"STRIPE_PRICE_PRO": "p"})
+    assert ok and "testmodus" in msg

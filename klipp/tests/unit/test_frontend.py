@@ -57,3 +57,18 @@ def test_legal_pages_linked(client):
     for page in ("/", "/job.html"):
         html = client.get(page).text
         assert 'href="/terms.html"' in html and 'href="/privacy.html"' in html
+
+
+def test_account_pages_served(client):
+    for page, marker in (
+        ("/login.html", 'id="auth-form"'),
+        ("/reset.html", 'id="forgot-form"'),
+        ("/account.html", 'id="job-list"'),
+    ):
+        r = client.get(page)
+        assert r.status_code == 200 and marker in r.text and 'lang="en"' in r.text
+        assert 'href="/privacy.html"' in r.text
+    js = client.get("/app.js").text
+    assert "/api/auth/register" in js and "/api/billing/checkout" in js
+    # next-parameteren godtar bare lokale stier (ingen åpen omdirigering)
+    assert 'startsWith("//")' in js

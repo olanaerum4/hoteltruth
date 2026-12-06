@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your account – Snipt</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Snipt, home"><svg class="brand-mark" aria-hidden="true" viewBox="0 0 32 32"><rect x="6" y="1" width="20" height="30" rx="5" fill="#4b2ee0"/><rect x="10" y="19" width="12" height="2.6" rx="1.3" fill="#fff"/><rect x="10" y="23.5" width="5" height="2.6" rx="1.3" fill="#FFE600"/><rect x="16.5" y="23.5" width="5.5" height="2.6" rx="1.3" fill="#fff"/></svg> Snipt</a>
+    <nav aria-label="Account" class="nav"><a class="btn secondary small" href="/">New video</a></nav>
+  </header>
+
+  <main id="main" class="container narrow">
+    <section id="account-loading" class="state" aria-busy="true">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Loading …</p>
+    </section>
+
+    <section id="account" hidden>
+      <h1>Your account</h1>
+      <p class="muted"><span id="acc-email"></span> · <button type="button" id="logout" class="link">Log out</button></p>
+      <div id="upgraded" class="alert ok" role="status" hidden>Welcome to Pro! 🎉 It can take a few seconds before your new plan shows up here.</div>
+
+      <div class="card plan-card">
+        <div class="plan-head">
+          <div>
+            <p class="label">Plan</p>
+            <p class="plan-name"><span id="acc-plan"></span> <span id="acc-status" class="badge" hidden></span></p>
+          </div>
+          <div class="plan-actions">
+            <button type="button" id="upgrade" class="btn primary" hidden>Upgrade to Pro</button>
+            <button type="button" id="manage" class="btn secondary" hidden>Manage billing</button>
+          </div>
+        </div>
+        <p class="label" id="usage-label">Minutes this month</p>
+        <div class="usage" role="progressbar" aria-labelledby="usage-label" aria-valuemin="0" id="usage-bar"><span id="usage-fill"></span></div>
+        <p class="small muted"><span id="acc-used"></span> of <span id="acc-total"></span> minutes used · resets on the 1st. Videos up to <span id="acc-max"></span> min<span id="acc-renews"></span>.</p>
+        <div id="billing-error" class="alert error" role="alert" hidden></div>
+      </div>
+
+      <h2>Your videos</h2>
+      <p id="no-jobs" class="muted" hidden>No videos yet. <a href="/#lag">Make your first shorts</a>.</p>
+      <ul id="job-list" class="job-list"></ul>
+
+      <details class="danger">
+        <summary>Delete account</summary>
+        <form id="delete-form" novalidate>
+          <p>This deletes your account, your videos and all clips. It can't be undone.</p>
+          <label class="label" for="delete-password">Confirm with your password</label>
+          <input id="delete-password" type="password" autocomplete="current-password" required>
+          <div id="delete-error" class="alert error" role="alert" hidden></div>
+          <div class="actions"><button type="submit" class="btn danger">Delete my account</button></div>
+        </form>
+      </details>
+    </section>
+  </main>
+  <footer class="site-footer container">
+    <p class="small"><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></p>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

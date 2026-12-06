@@ -290,3 +290,40 @@ details p { margin: .6rem 0 0; color: var(--muted); }
 .legal { max-width: 46rem; padding-top: 1rem; }
 .legal h2 { font-size: 1.15rem; margin-top: 1.8rem; }
 .legal li { margin: .3rem 0; }
+
+/* Accounts */
+.auth { margin-top: 2rem; }
+.auth input[type=email], .auth input[type=password], .danger input[type=password] {
+  width: 100%; font: inherit; padding: .7rem .85rem; border: 1px solid var(--border);
+  border-radius: 10px; background: var(--surface); color: var(--text); margin-bottom: .8rem;
+}
+.auth .actions { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.tabs { display: flex; gap: .3rem; margin-bottom: 1.2rem; border-bottom: 1px solid var(--border); }
+.tabs button { font: inherit; font-weight: 600; background: none; border: 0; padding: .5rem .8rem; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; }
+.tabs button[aria-selected=true] { color: var(--text); border-color: var(--accent); }
+.alert.ok { background: var(--ok-soft); color: var(--ok); }
+.badge.pro { background: var(--accent); color: var(--accent-ink); font-size: .72rem; padding: .1rem .45rem; border-radius: 999px; vertical-align: middle; }
+.quota-line { color: var(--muted); margin-top: -.3rem; }
+.plan-card { margin: 1.2rem 0 2rem; }
+.plan-head { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: flex-start; }
+.plan-name { font-size: 1.4rem; font-weight: 800; margin: 0 0 1rem; }
+.plan-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+.usage { height: .7rem; background: var(--accent-soft); border-radius: 999px; overflow: hidden; margin: .3rem 0 .5rem; }
+.usage span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.usage.full span { background: var(--err); }
+.job-list { list-style: none; padding: 0; margin: 0 0 2rem; display: grid; gap: .6rem; }
+.job-list a { display: flex; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; color: var(--text); text-decoration: none; }
+.job-list a:hover { border-color: var(--accent); }
+.job-list .meta { color: var(--muted); font-size: .9rem; white-space: nowrap; }
+.danger { margin: 2rem 0; }
+.danger summary { cursor: pointer; color: var(--err); font-weight: 600; }
+.btn.danger { background: var(--err); color: #fff; border-color: var(--err); }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.plans .card h3 { font-size: 1.2rem; }
+.plans .price { font-size: 1.6rem; font-weight: 800; margin: .2rem 0 .8rem; }
+.plans ul { padding-left: 1.1rem; margin: 0 0 1rem; }
+.plans .featured { border: 2px solid var(--accent); }
+.small { font-size: .88rem; }
+@media (max-width: 720px) { .nav a#nav-account { display: inline; } }
+#account > h1, .auth { margin-top: 1.5rem; }
+#offline { margin: 0 0 1rem; }
