@@ -29,6 +29,7 @@ jobs:
           docker run --rm snipt:ci python -c "import api.main, worker.tasks, worker.celery_app, core.billing, core.mail, core.broll; print('app imports ok')"
           # Transkriberingsmodellen skal ligge i bildet, ikke lastes ned ved første jobb.
           docker run --rm --network none snipt:ci python -c "from faster_whisper import download_model; download_model('small', local_files_only=True); print('whisper model ok')"
+          docker run --rm --network none snipt:ci python scripts/smoke_whisper.py
           docker run --rm snipt:ci sh -c "ffmpeg -hide_banner -filters | grep -q subtitles && fc-list | grep -qi 'Noto Color Emoji' && echo 'ffmpeg+fonts ok'"
       - name: Validate production compose file
         working-directory: klipp

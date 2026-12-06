@@ -50,6 +50,18 @@ def _seg(text, words):
     )
 
 
+def _silent_wav(tmp_path):
+    import wave
+
+    path = tmp_path / "a.wav"
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(b"\x00\x00" * 1600)
+    return path
+
+
 def test_faster_whisper_mapping(tmp_path):
     model = FakeModel(
         [
@@ -60,7 +72,7 @@ def test_faster_whisper_mapping(tmp_path):
         language="no",
     )
     tr = FasterWhisperTranscriber(model="tiny", language="no", loader=lambda *a: model)
-    t = tr.transcribe(tmp_path / "a.wav")
+    t = tr.transcribe(_silent_wav(tmp_path))
     assert t.language == "no"
     assert [s.text for s in t.segments] == ["Hello world.", "Again."]
     assert t.words[0] == Word("Hello", 0.1, 0.5, 0.9)
@@ -71,7 +83,7 @@ def test_faster_whisper_mapping(tmp_path):
 def test_faster_whisper_no_speech(tmp_path):
     tr = FasterWhisperTranscriber(loader=lambda *a: FakeModel([]))
     with pytest.raises(TranscriptionError, match="ingen tale"):
-        tr.transcribe(tmp_path / "a.wav")
+        tr.transcribe(_silent_wav(tmp_path))
 
 
 def test_faster_whisper_crash(tmp_path):
@@ -79,7 +91,7 @@ def test_faster_whisper_crash(tmp_path):
         loader=lambda *a: FakeModel([], raise_exc=RuntimeError("cuda oom"))
     )
     with pytest.raises(TranscriptionError, match="cuda oom"):
-        tr.transcribe(tmp_path / "a.wav")
+        tr.transcribe(_silent_wav(tmp_path))
 
 
 def test_model_cache(monkeypatch):
@@ -106,3 +118,54 @@ def test_get_transcriber():
     )
     t = get_transcriber(Settings(_env_file=None, whisper_model="base", whisper_language="nb"))
     assert isinstance(t, FasterWhisperTranscriber) and t.model_name == "base" and t.language == "nb"
+
+
+def test_whisper_gets_decoded_audio_not_a_path(tmp_path):
+    # PyAV 19 brøt faster-whisper sin egen fil-lesing; vi gir lyden direkte.
+    import wave
+
+    import numpy as np
+
+    from core.errors import TranscriptionError
+    from core.transcribe.whisper import FasterWhisperTranscriber, load_wav_16k_mono
+
+    wav = tmp_path / "audio.wav"
+    samples = (np.sin(np.linspace(0, 200, 16000)) * 16000).astype("<i2")
+    with wave.open(str(wav), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(samples.tobytes())
+
+    audio = load_wav_16k_mono(wav)
+    assert audio.dtype == np.float32 and audio.shape == (16000,)
+    assert audio.min() >= -1.0 and audio.max() <= 1.0
+
+    seen = {}
+
+    class Model:
+        def transcribe(self, audio, **kw):
+            seen["audio"] = audio
+            return iter([]), type("Info", (), {"language": "en", "duration": 1.0})()
+
+    t = FasterWhisperTranscriber(loader=lambda *a: Model())
+    # Ingen tale i testlyden, så transkriberingen feiler; vi sjekker bare hva modellen fikk.
+    with pytest.raises(TranscriptionError):
+        t.transcribe(wav)
+    assert isinstance(seen["audio"], np.ndarray)
+
+
+def test_wrong_wav_format_is_reported(tmp_path):
+    import wave
+
+    from core.errors import TranscriptionError
+    from core.transcribe.whisper import load_wav_16k_mono
+
+    wav = tmp_path / "stereo.wav"
+    with wave.open(str(wav), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(44100)
+        w.writeframes(b"\x00" * 400)
+    with pytest.raises(TranscriptionError):
+        load_wav_16k_mono(wav)
