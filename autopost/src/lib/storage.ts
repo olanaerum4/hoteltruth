@@ -46,13 +46,13 @@ export async function saveLocalUpload(file: File): Promise<string> {
   const ext = path.extname(file.name).toLowerCase().replace(/[^.a-z0-9]/g, "").slice(0, 6) || ".bin";
   const key = `${randomUUID()}${ext}`;
   await mkdir(UPLOAD_DIR, { recursive: true });
-  await writeFile(path.join(UPLOAD_DIR, key), Buffer.from(await file.arrayBuffer()));
+  await writeFile(path.join(/* turbopackIgnore: true */ UPLOAD_DIR, key), Buffer.from(await file.arrayBuffer()));
   return key;
 }
 
 /** basename() strips any "../" so keys can never escape the upload dir. */
 function localPath(key: string) {
-  return path.join(UPLOAD_DIR, path.basename(key));
+  return path.join(/* turbopackIgnore: true */ UPLOAD_DIR, path.basename(key));
 }
 
 export async function readMedia(ref: string): Promise<Buffer> {

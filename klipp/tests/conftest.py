@@ -46,6 +46,8 @@ def settings(tmp_path: Path):  # type: ignore[no-untyped-def]
         min_video_seconds=5,
         render_concurrency=3,
         ffmpeg_preset="ultrafast",
+        crop_mode="center",
+        face_model_path=tmp_path / "models" / "face.tflite",
         output_width=1080,
         output_height=1920,
     )

@@ -1,6 +1,6 @@
-# AutoPost 🚀
+# Postkite
 
-Last opp video/bilde + caption én gang, velg plattformer, sett tidspunkt – AutoPost publiserer automatisk til
+Last opp video/bilde + caption én gang, velg plattformer, sett tidspunkt – Postkite publiserer automatisk til
 **TikTok, Instagram, YouTube, Facebook, X, LinkedIn, Discord, Telegram, Bluesky og Mastodon**.
 
 **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind v4 · shadcn/ui · NextAuth · Prisma + Postgres · Vercel Blob

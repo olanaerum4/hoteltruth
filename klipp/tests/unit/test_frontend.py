@@ -23,5 +23,79 @@ def test_images_have_alt_or_are_decorative(client):
         html = client.get(page).text
         for img in re.findall(r"<img[^>]*>", html):
             assert "alt=" in img
-        assert 'lang="nb"' in html
+        assert 'lang="en"' in html
         assert 'class="skip"' in html
+
+
+def test_security_headers(client):
+    r = client.get("/")
+    csp = r.headers["content-security-policy"]
+    assert "default-src 'self'" in csp and "frame-ancestors 'none'" in csp
+    assert "unsafe-inline" not in csp
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert "strict-transport-security" not in r.headers  # bare med https
+    api = client.get("/api/config")
+    assert api.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert "cdn.jsdelivr.net" in client.get("/api/docs").headers["content-security-policy"]
+
+
+def test_hsts_when_https(settings):
+    from fastapi.testclient import TestClient
+
+    from api.main import create_app
+
+    app = create_app(settings.model_copy(update={"public_base_url": "https://snipt.example"}))
+    r = TestClient(app).get("/healthz")
+    assert r.headers["strict-transport-security"].startswith("max-age=")
+
+
+def test_legal_pages_linked(client):
+    for page in ("/terms.html", "/privacy.html"):
+        r = client.get(page)
+        assert r.status_code == 200 and 'lang="en"' in r.text
+    for page in ("/", "/job.html"):
+        html = client.get(page).text
+        assert 'href="/terms.html"' in html and 'href="/privacy.html"' in html
+
+
+def test_account_pages_served(client):
+    for page, marker in (
+        ("/login.html", 'id="auth-form"'),
+        ("/reset.html", 'id="forgot-form"'),
+        ("/account.html", 'id="job-list"'),
+    ):
+        r = client.get(page)
+        assert r.status_code == 200 and marker in r.text and 'lang="en"' in r.text
+        assert 'href="/privacy.html"' in r.text
+    js = client.get("/app.js").text
+    assert "/api/auth/register" in js and "/api/billing/checkout" in js
+    # next-parameteren godtar bare lokale stier (ingen åpen omdirigering)
+    assert 'startsWith("//")' in js
+
+
+def test_frame_ancestors_opt_in():
+    # Hugging Face Spaces viser appen i en ramme på huggingface.co.
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from api.security import SecurityHeadersMiddleware
+
+    app = FastAPI()
+    app.get("/")(lambda: {"ok": True})
+    app.add_middleware(SecurityHeadersMiddleware, frame_ancestors="https://huggingface.co")
+    r = TestClient(app).get("/")
+    assert "frame-ancestors 'self' https://huggingface.co" in r.headers["content-security-policy"]
+    assert "x-frame-options" not in r.headers
+
+
+def test_space_files_are_consistent():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    readme = (root / "deploy" / "huggingface" / "README.md").read_text()
+    assert "sdk: docker" in readme and "app_port: 7860" in readme
+    docker = (root / "deploy" / "huggingface" / "Dockerfile").read_text()
+    assert "redis-server" in docker and "scripts/space-start.sh" in docker
+    start = (root / "scripts" / "space-start.sh").read_text()
+    assert "railway-start.sh" in start and "7860" in start

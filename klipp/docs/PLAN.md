@@ -14,7 +14,7 @@ Klipp gjør en lang video (offentlig URL eller opplastet fil) om til 3–5 verti
 | Kø | Celery + Redis, Celery beat for opprydding | Kravet nevner Celery |
 | DB | PostgreSQL i Docker, SQLite i tester. SQLAlchemy 2 + Alembic | Kravet nevner migreringer |
 | Transkribering | `faster-whisper` med `word_timestamps=True`, `small` som standard | Raskt på CPU, ordtidsstempler |
-| LLM | Anthropic Python SDK, standardmodell `claude-opus-5-5` (konfigurerbar), effort `low` og server-side fallback | Gode valg til lav pris per jobb; modellen byttes med `ANTHROPIC_MODEL` |
+| LLM | Anthropic Python SDK, standardmodell `claude-haiku-5-5` (konfigurerbar), effort `low` | Lavest pris per jobb; modellen byttes med `ANTHROPIC_MODEL` |
 | LLM-output | Ren JSON etter et skjema i prompten, validert med Pydantic og egen revisjonsløkke (feil sendes tilbake til modellen) | Kravet ber eksplisitt om validering og revisjon |
 | Rendering | ffmpeg via `subprocess` med argumentlister, `ThreadPoolExecutor` med `RENDER_CONCURRENCY` | Parallelt og trygt |
 | Undertekster | Egen ASS-generator med ordvis utheving og tre stiler (`bold`, `clean`, `karaoke`) | Full kontroll og testbart |

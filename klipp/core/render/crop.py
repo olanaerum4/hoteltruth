@@ -1,8 +1,9 @@
-"""Beregning av 9:16 senterbeskjæring."""
+"""Beregning av 9:16-beskjæring: senter, eller ansiktssentrert med faste kameraposisjoner."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -11,9 +12,27 @@ class Crop:
     height: int
     x: int
     y: int
+    # (utdatatid, x) – utsnittet står på x fra tidspunktet og til neste nøkkelbilde
+    keyframes: tuple[tuple[float, int], ...] = ()
+
+    def x_expr(self) -> str:
+        if len(self.keyframes) < 2:
+            return str(self.keyframes[0][1] if self.keyframes else self.x)
+        expr = str(self.keyframes[-1][1])
+        for (_, x), (t_next, _) in zip(
+            reversed(self.keyframes[:-1]), reversed(self.keyframes[1:]), strict=True
+        ):
+            expr = f"if(lt(t,{t_next:.3f}),{x},{expr})"
+        return expr
 
     def filter(self) -> str:
-        return f"crop={self.width}:{self.height}:{self.x}:{self.y}"
+        x = self.x_expr()
+        if "," in x:
+            x = f"'{x}'"
+        return f"crop=w={self.width}:h={self.height}:x={x}:y={self.y}"
+
+    def with_keyframes(self, keyframes: Sequence[tuple[float, int]]) -> Crop:
+        return replace(self, keyframes=tuple(keyframes))
 
 
 def _even(v: float) -> int:

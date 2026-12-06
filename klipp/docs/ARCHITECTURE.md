@@ -24,6 +24,8 @@
 | `worker/` | Celery-oppgaver som binder `core.pipeline` til DB via `DbReporter`, retry og opprydding | `core`, `db` |
 | `web/` | Statisk frontend (HTML/CSS/vanilla JS) | API-et |
 
+**Kontoer (valgfritt):** `core/accounts.py` (passord, tilbakestillingstokens og planer), `core/billing.py` (Stripe via REST og webhook-signaturer), `core/mail.py` (SMTP), `api/auth.py` (innlogging, konto, betaling og CSRF-mellomvare) og `api/deps.py` (DB-økt og innlogget bruker). Tabellene `users` og `auth_sessions`, pluss `jobs.user_id`. Forbruk regnes som summen av `duration_seconds` for brukerens jobber denne måneden, minus mislykkede jobber.
+
 `core.pipeline.Pipeline` vet ingenting om databasen. Den rapporterer gjennom `Reporter`-protokollen (`step`, `source_info`, `moments`, `clip_rendered`, `llm_usage`), og `worker.reporter.DbReporter` skriver dette til databasen.
 
 ## Dataflyt for en jobb
@@ -34,8 +36,10 @@
    - **probe:** ffprobe og validering → `meta.json`.
    - **extract_audio:** 16 kHz mono WAV → `audio.wav`.
    - **transcribe:** faster-whisper med `word_timestamps=True` → `transcript.json`.
-   - **select:** fraselinjer → vinduer → Claude → validering, snapping og revisjon → dedup og rangering → `moments.json`. Klipp upsertes i DB.
-   - **render:** parallelt per klipp: ASS-fil → `ffmpeg -ss … -t … -vf crop,scale,setsar,subtitles,format` → `clips/clip_NN.mp4` og `thumbs/clip_NN.jpg`.
+   - **select:** fraselinjer med ID-er (`[L12 63.2-66.8] …`) → vinduer → LLM (`LLM_BACKEND`, med valgfri reserve) → validering, linje-ID-er oversatt til eksakte ordgrenser, og revisjon → dedup og rangering → `moments.json`. I visuell modus (`core/visual.py`) lastes en 360p-proxy med 1 bilde/s opp til Gemini, og hele videoen vurderes i ett kall. Klipp upsertes i DB.
+   - **enrich:** ett kall for alle klipp gir fargede nøkkelord, emojier og B-roll-søk (`core/llm/enrich.py`). Reglene for avstand og plassering valideres i kode. B-roll hentes fra Pexels/Pixabay (`core/broll.py`) → `enrich.json` og `broll/`. Steget er best effort: feiler det, renderes klippene uten pynt.
+   - **render:** parallelt per klipp. Ansiktssporing (MediaPipe, 2 bilder/s, glattet til nøkkelbilder) gir en beskjæring som følger ansiktet (`core/render/face.py`, `crop.py`). En `Timeline` holder rede på kutt fra tekstredigering og oversetter kildetid til klipptid. Alt rendres i én `filter_complex`: segmenter (trim + concat) → crop → scale → B-roll-overlegg → ASS-undertekster → emoji-PNG-er → `clips/clip_NN.mp4` og `thumbs/clip_NN.jpg`.
+   - **tekstredigering:** `POST /api/jobs/{id}/clips/{n}/edit` med indeksene til fjernede ord → kuttlisten lagres på klippet (`Clip.cuts`) og klippet rendres på nytt med samme pynt.
 3. Frontend poller `GET /api/jobs/{id}` og får signerte lenker når klippene er klare.
 
 ## Idempotens

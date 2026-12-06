@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
     public_base_url: str = "http://localhost:8000"
+    # Ekstra nettsteder som får sende endrende forespørsler (f.eks. frontend på Vercel
+    # som videresender /api hit). Kommaseparert: https://snipt.no,https://snipt.vercel.app
+    allowed_origins: str = ""
+    # Nettsteder som får vise Snipt i en ramme, f.eks. https://huggingface.co for Spaces.
+    frame_ancestors: str = ""
     secret_key: SecretStr = Field(
         default=SecretStr("dev-insecure-change-me"),
         description="Brukes til å signere nedlastingslenker.",
@@ -34,10 +39,23 @@ class Settings(BaseSettings):
 
     # LLM
     anthropic_api_key: SecretStr | None = None
-    anthropic_model: str = "claude-opus-5-5"
+    anthropic_model: str = "claude-haiku-5-5"
     anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
     anthropic_fallbacks: bool = True
-    llm_backend: Literal["anthropic", "fake"] = "anthropic"
+    openai_api_key: SecretStr | None = None
+    openai_model: str = "gpt-6-luna"
+    openai_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] = "low"
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_thinking_level: Literal["minimal", "low", "medium", "high"] = "low"
+    # Visuell modus: Gemini ser en nedskalert versjon av videoen (1 bilde/s) når klipp velges.
+    # auto = tilgjengelig som valg i skjemaet når GEMINI_API_KEY er satt.
+    visual_mode: Literal["auto", "off"] = "auto"
+    visual_max_minutes: float = Field(default=45, gt=0)
+    visual_max_tokens_per_job: int = Field(default=800_000, ge=10_000)
+    llm_backend: Literal["anthropic", "openai", "gemini", "fake"] = "anthropic"
+    # Reserve ved forbigående feil (nedetid, rate limit) hos hovedleverandøren
+    llm_fallback_backend: Literal["anthropic", "openai", "gemini"] | None = None
     llm_max_calls_per_job: int = Field(default=8, ge=1)
     llm_max_tokens_per_job: int = Field(default=200_000, ge=1000)
     llm_max_output_tokens: int = Field(default=8000, ge=256)
@@ -65,6 +83,17 @@ class Settings(BaseSettings):
     output_width: int = Field(default=1080, ge=144)
     output_height: int = Field(default=1920, ge=256)
     default_subtitle_style: SubtitleStyleName = "bold"
+    # face = følg ansiktet (MediaPipe), center = alltid midt i bildet
+    crop_mode: Literal["face", "center"] = "face"
+    face_model_path: Path = Path("./data/models/blaze_face_short_range.tflite")
+    # Fargede nøkkelord og emojier valgt av AI-redaktøren (ett ekstra, billig LLM-kall)
+    caption_extras: bool = True
+    emoji_font_path: Path = Path("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf")
+    # B-roll fra stockvideo: auto = Pexels hvis nøkkel finnes, ellers Pixabay, ellers av
+    broll_provider: Literal["auto", "pexels", "pixabay", "none"] = "auto"
+    broll_max_per_clip: int = Field(default=2, ge=0, le=5)
+    pexels_api_key: SecretStr | None = None
+    pixabay_api_key: SecretStr | None = None
     subtitle_font: str = "DejaVu Sans"
 
     # Lagring
@@ -78,6 +107,30 @@ class Settings(BaseSettings):
     ffmpeg_threads: int = Field(default=0, ge=0, description="0 = la ffmpeg velge")
     ffmpeg_preset: str = "veryfast"
 
+    # Kontoer og planer. Av = åpen tjeneste uten innlogging (som før).
+    accounts_enabled: bool = False
+    session_days: int = Field(default=30, ge=1)
+    # Minutter video per kalendermåned og maks lengde per video, per plan
+    plan_free_minutes: int = Field(default=30, ge=0)
+    plan_free_max_video_minutes: int = Field(default=30, ge=1)
+    plan_pro_minutes: int = Field(default=600, ge=1)
+    plan_pro_max_video_minutes: int = Field(default=180, ge=1)
+    # Vises på pris-siden; selve prisen styres av Stripe-prisen
+    plan_pro_price_label: str = "$19 / month"
+
+    # Stripe (betaling)
+    stripe_secret_key: SecretStr | None = None
+    stripe_webhook_secret: SecretStr | None = None
+    stripe_price_pro: str | None = None
+
+    # E-post (tilbakestilling av passord). Uten SMTP_HOST logges lenken i stedet.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = True
+    mail_from: str = "Snipt <no-reply@localhost>"
+
     # API-beskyttelse
     rate_limit_jobs_per_window: int = Field(default=5, ge=1)
     rate_limit_window_seconds: int = Field(default=3600, ge=1)
@@ -88,10 +141,37 @@ class Settings(BaseSettings):
     def _upper(cls, v: str) -> str:
         return v.upper()
 
-    @field_validator("whisper_language", "max_request_mb", "anthropic_api_key", mode="before")
+    @field_validator(
+        "whisper_language",
+        "max_request_mb",
+        "anthropic_api_key",
+        "openai_api_key",
+        "gemini_api_key",
+        "pexels_api_key",
+        "pixabay_api_key",
+        "llm_fallback_backend",
+        "stripe_secret_key",
+        "stripe_webhook_secret",
+        "stripe_price_pro",
+        "smtp_host",
+        "smtp_user",
+        "smtp_password",
+        mode="before",
+    )
     @classmethod
     def _empty_to_none(cls, v: object) -> object:
         return None if v == "" else v
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _psycopg_driver(cls, v: object) -> object:
+        # Railway, Render, Heroku m.fl. gir «postgres://…» eller «postgresql://…».
+        # SQLAlchemy trenger driveren eksplisitt for psycopg 3.
+        if isinstance(v, str):
+            for prefix in ("postgres://", "postgresql://"):
+                if v.startswith(prefix):
+                    return "postgresql+psycopg://" + v[len(prefix) :]
+        return v
 
     @model_validator(mode="after")
     def _check(self) -> Settings:
@@ -104,7 +184,33 @@ class Settings(BaseSettings):
             and self.secret_key.get_secret_value() == "dev-insecure-change-me"
         ):
             raise ValueError("SECRET_KEY må settes i produksjon")
+        if self.llm_fallback_backend is not None and self.llm_fallback_backend == self.llm_backend:
+            raise ValueError("LLM_FALLBACK_BACKEND må være en annen leverandør enn LLM_BACKEND")
         return self
+
+    @property
+    def billing_enabled(self) -> bool:
+        return (
+            self.accounts_enabled
+            and self.stripe_secret_key is not None
+            and self.stripe_webhook_secret is not None
+            and bool(self.stripe_price_pro)
+        )
+
+    @property
+    def trusted_origin_hosts(self) -> frozenset[str]:
+        from urllib.parse import urlparse
+
+        urls = [self.public_base_url, *self.allowed_origins.split(",")]
+        return frozenset(urlparse(u.strip()).netloc for u in urls if u.strip())
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.public_base_url.startswith("https://")
+
+    @property
+    def visual_mode_available(self) -> bool:
+        return self.visual_mode == "auto" and self.gemini_api_key is not None
 
     @property
     def max_upload_bytes(self) -> int:

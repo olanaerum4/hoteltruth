@@ -29,14 +29,15 @@ const details = [
 const steps = [
   ["Upload", "Drop in a video or image and write your caption."],
   ["Choose", "Tick the platforms and pick a time – or post right away."],
-  ["Done", "AutoPost publishes and links you to every live post."],
+  ["Done", "Postkite publishes and links you to every live post."],
 ];
 
 function Cell({ ok }: { ok: boolean }) {
   return ok ? <Check className="mx-auto size-4 text-slate-900" /> : <Minus className="mx-auto size-4 text-slate-300" />;
 }
 
-export default async function LandingPage() {
+export default async function LandingPage({ searchParams }: PageProps<"/">) {
+  const { deleted } = await searchParams;
   const session = await getSession();
   const signedIn = !!session?.user;
   const cta = signedIn ? { href: "/posts/new", label: "Create a post" } : { href: "/register", label: "Start for free" };
@@ -69,6 +70,12 @@ export default async function LandingPage() {
         </div>
       </header>
 
+      {deleted === "1" && (
+        <p className="border-b border-emerald-100 bg-emerald-50 px-6 py-3 text-center text-sm text-emerald-800">
+          Your account and all its data have been deleted. Thanks for trying Postkite.
+        </p>
+      )}
+
       {/* Hero */}
       <section className="mx-auto grid w-full max-w-6xl items-center gap-14 px-6 pt-16 pb-20 md:pt-24 lg:grid-cols-[1fr_1.05fr]">
         <div>
@@ -78,7 +85,7 @@ export default async function LandingPage() {
             Post it <span className="text-brand">everywhere.</span>
           </h1>
           <p className="mt-6 max-w-md text-lg leading-relaxed text-slate-600">
-            Upload a video or photo, write the caption, pick a time. AutoPost publishes it to TikTok, Instagram, YouTube and
+            Upload a video or photo, write the caption, pick a time. Postkite publishes it to TikTok, Instagram, YouTube and
             seven other networks for you.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -121,7 +128,7 @@ export default async function LandingPage() {
         <div className="mx-auto max-w-6xl px-6 py-24">
           <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
             <h2 className="text-3xl font-semibold md:text-4xl">Ten networks, one form</h2>
-            <p className="max-w-sm text-slate-600">What each platform accepts – AutoPost checks this for you before anything is sent.</p>
+            <p className="max-w-sm text-slate-600">What each platform accepts – Postkite checks this for you before anything is sent.</p>
           </div>
           <div className="overflow-x-auto rounded-xl border bg-white">
             <table className="w-full min-w-[560px] text-sm">
@@ -187,8 +194,9 @@ export default async function LandingPage() {
           <div className="flex gap-6">
             <Link href="/privacy" className="hover:text-slate-900">Privacy</Link>
             <Link href="/terms" className="hover:text-slate-900">Terms</Link>
+            <Link href="/data-deletion" className="hover:text-slate-900">Data deletion</Link>
           </div>
-          <span>© {new Date().getFullYear()} AutoPost</span>
+          <span>© {new Date().getFullYear()} Postkite</span>
         </div>
       </footer>
     </div>

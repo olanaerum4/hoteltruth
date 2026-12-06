@@ -4,6 +4,7 @@ Standard: whisper og LLM mockes (fake-backends). Med --run-real-models brukes
 faster-whisper (tiny) og Anthropic (krever ANTHROPIC_API_KEY).
 """
 
+import json
 import os
 import shutil
 from datetime import UTC, datetime, timedelta
@@ -74,8 +75,16 @@ def test_full_pipeline(pipeline_settings, sample_video):
         assert info.duration == pytest.approx(clip.duration, abs=0.25)
         assert storage.path(clip.thumb_key).stat().st_size > 0
     job_dir = storage.job_dir(job_id)
-    for name in ("audio.wav", "transcript.json", "moments.json", "meta.json"):
+    for name in ("audio.wav", "transcript.json", "moments.json", "meta.json", "enrich.json"):
         assert (job_dir / name).exists()
+    # Berikelsen (fake LLM) ga fargede ord i undertekstene, og emojier hvis fonten finnes
+    enrich = json.loads((job_dir / "enrich.json").read_text())
+    assert any(c["highlights"] for c in enrich.values())
+    ass = next((job_dir / "subs").glob("*.ass")).read_text()
+    assert "\\c&H006EFF3D}" in ass  # grønt nøkkelord
+    if s.emoji_font_path.is_file():
+        assert list((job_dir / "emoji").glob("*.png"))
+    assert job.llm_calls >= 2  # valg + berikelse
 
 
 def test_rerun_is_idempotent(pipeline_settings, sample_video, monkeypatch):
@@ -145,14 +154,14 @@ def test_retries_exhausted_and_permanent_errors(migrated_settings, monkeypatch):
     monkeypatch.setattr("core.pipeline.download_url", flaky)
     assert tasks.run_job(a, s, attempt=3, max_retries=3) == JobStatus.FAILED
     job = _job(s, a)
-    assert job.error_code == "download_failed" and "laste ned" in job.error_message
+    assert job.error_code == "download_failed" and "download" in job.error_message
 
     def gone(url, dest_dir, settings):
-        raise DownloadError("404", user_message="Videoen finnes ikke.")
+        raise DownloadError("404", user_message="The video does not exist.")
 
     monkeypatch.setattr("core.pipeline.download_url", gone)
     assert tasks.run_job(b, s) == JobStatus.FAILED
-    assert _job(s, b).error_message == "Videoen finnes ikke."
+    assert _job(s, b).error_message == "The video does not exist."
 
 
 def test_unexpected_error_is_hidden(migrated_settings, sample_video, monkeypatch):
@@ -173,7 +182,7 @@ def test_missing_upload_and_missing_job(migrated_settings):
     with session_scope(s.database_url) as ses:
         job_id = repo.create_job(ses, source_type="upload", subtitle_style="bold").id
     assert tasks.run_job(job_id, s) == JobStatus.FAILED
-    assert "finnes ikke" in _job(s, job_id).error_message
+    assert "no longer exists" in _job(s, job_id).error_message
     assert tasks.run_job("0" * 32, s) == "missing"
 
 
@@ -185,12 +194,22 @@ def test_rerender_task(pipeline_settings, sample_video):
     clip = _job(s, job_id).clips[0]
     assert clip.status == ClipStatus.READY and clip.subtitle_style == "karaoke"
     assert (LocalStorage(s.storage_root).job_dir(job_id) / "subs" / "clip_01_karaoke.ass").exists()
+    # Tekstredigering: et kutt på 2 s gjør klippet 2 s kortere
+    with session_scope(s.database_url) as ses:
+        c = repo.get_clip(ses, job_id, 1)
+        cut = (c.start + 2.0, c.start + 4.0)
+        repo.update_clip(ses, job_id, 1, cuts=json.dumps([cut]))
+    assert tasks.rerender(job_id, 1, "karaoke", s) is True
+    clip = _job(s, job_id).clips[0]
+    info = probe(LocalStorage(s.storage_root).path(clip.video_key))
+    assert info.duration == pytest.approx(clip.end - clip.start - 2.0, abs=0.25)
+    assert clip.duration == pytest.approx(clip.end - clip.start - 2.0, abs=0.01)
     assert tasks.rerender(job_id, 99, "bold", s) is False
     # Kildefil slettet -> tydelig feil på klippet
     (LocalStorage(s.storage_root).job_dir(job_id) / "source.mp4").unlink()
     assert tasks.rerender(job_id, 1, "bold", s) is False
     clip = _job(s, job_id).clips[0]
-    assert clip.status == ClipStatus.FAILED and "slettet" in clip.error_message
+    assert clip.status == ClipStatus.FAILED and "deleted" in clip.error_message
 
 
 def test_cleanup(migrated_settings, sample_video):
@@ -204,12 +223,12 @@ def test_cleanup(migrated_settings, sample_video):
     with session_scope(s.database_url) as ses:
         repo.update_job(ses, old, created_at=past)
     summary = tasks.cleanup(s)
-    assert summary == {"expired": 1, "orphans": 1}
+    assert summary == {"expired": 1, "orphans": 1, "sessions": 0}
     assert _job(s, old).status == JobStatus.EXPIRED
     assert not (s.storage_root / "jobs" / old).exists()
     assert (s.storage_root / "jobs" / fresh).exists()
     assert not orphan.exists()
-    assert tasks.cleanup(s) == {"expired": 0, "orphans": 0}
+    assert tasks.cleanup(s) == {"expired": 0, "orphans": 0, "sessions": 0}
 
 
 def test_celery_tasks_eager(pipeline_settings, sample_video, monkeypatch):
@@ -244,3 +263,63 @@ def test_celery_tasks_eager(pipeline_settings, sample_video, monkeypatch):
         assert _job(s, url_job).status == JobStatus.SUCCEEDED
     finally:
         tasks.celery_app.conf.task_always_eager = False
+
+
+def test_pipeline_with_broll(pipeline_settings, sample_video, monkeypatch):
+    """B-roll-forslaget fra (fake) LLM søkes opp, lastes ned og legges inn i klippet."""
+    from core import broll, pipeline
+
+    class Stub:
+        name = "stub"
+
+        def search(self, query):
+            assert query == "city skyline"
+            return [broll.StockVideo("https://videos.pexels.com/x.mp4", 1080, 1920, 20, "stub")]
+
+    def fake_download(url, dest, client):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(sample_video, dest)
+        return dest
+
+    monkeypatch.setattr(pipeline, "get_provider", lambda s: Stub())
+    monkeypatch.setattr(broll, "download", fake_download)
+    s = pipeline_settings
+    job_id = _upload_job(s, sample_video)
+    assert tasks.run_job(job_id, s) == JobStatus.SUCCEEDED
+    job_dir = LocalStorage(s.storage_root).job_dir(job_id)
+    enrich = json.loads((job_dir / "enrich.json").read_text())
+    files = [b["file"] for c in enrich.values() for b in c["broll"] if b["file"]]
+    assert files and all((job_dir / f).is_file() for f in files)
+    assert all(c.status == ClipStatus.READY for c in _job(s, job_id).clips)
+
+
+def test_visual_job_uses_visual_selection(pipeline_settings, sample_video, monkeypatch):
+    from pydantic import SecretStr
+
+    from core import pipeline
+    from core.llm.validate import Moment
+
+    calls = []
+
+    def fake_visual(transcript, source, job_dir, settings, budget):
+        calls.append((source, budget.max_tokens))
+        return [Moment(5.0, 20.0, "Visual pick", "hook", 88, "Something happens on screen.")]
+
+    monkeypatch.setattr(pipeline, "select_moments_visual", fake_visual)
+    s = pipeline_settings
+    s.gemini_api_key = SecretStr("g")
+    job_id = _upload_job(s, sample_video)
+    with session_scope(s.database_url) as ses:
+        repo.update_job(ses, job_id, visual_mode=True)
+    assert tasks.run_job(job_id, s) == JobStatus.SUCCEEDED
+    assert len(calls) == 1 and calls[0][1] == s.visual_max_tokens_per_job
+    job = _job(s, job_id)
+    assert [c.title for c in job.clips] == ["Visual pick"]
+
+    # For lang video → tekstmodus
+    s.visual_max_minutes = 0.5
+    job2 = _upload_job(s, sample_video)
+    with session_scope(s.database_url) as ses:
+        repo.update_job(ses, job2, visual_mode=True)
+    assert tasks.run_job(job2, s) == JobStatus.SUCCEEDED
+    assert len(calls) == 1

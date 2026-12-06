@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable, Sequence
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
-from db.models import Clip, ClipStatus, Job, JobStatus, utcnow
+from db.models import AuthSession, Clip, ClipStatus, Job, JobStatus, User, utcnow
 
 
 def new_job_id() -> str:
@@ -95,6 +95,98 @@ def update_clip(session: Session, job_id: str, index: int, **fields: Any) -> Non
 def jobs_created_before(session: Session, cutoff: datetime) -> Sequence[Job]:
     return (
         session.execute(select(Job).where(Job.created_at < cutoff, Job.status != JobStatus.EXPIRED))
+        .scalars()
+        .all()
+    )
+
+
+# --- Brukere, økter og forbruk ----------------------------------------------
+
+
+def month_start(now: datetime | None = None) -> datetime:
+    now = now or utcnow()
+    return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+def get_user_by_email(session: Session, email: str) -> User | None:
+    return session.execute(select(User).where(User.email == email)).scalar_one_or_none()
+
+
+def get_user_by_customer(session: Session, customer_id: str) -> User | None:
+    return session.execute(
+        select(User).where(User.stripe_customer_id == customer_id)
+    ).scalar_one_or_none()
+
+
+def create_session(session: Session, user_id: int, token_hash: str, days: int) -> AuthSession:
+    auth = AuthSession(
+        token_hash=token_hash, user_id=user_id, expires_at=utcnow() + timedelta(days=days)
+    )
+    session.add(auth)
+    session.flush()
+    return auth
+
+
+def user_for_session(session: Session, token_hash: str) -> User | None:
+    auth = session.get(AuthSession, token_hash)
+    if auth is None:
+        return None
+    expires = auth.expires_at if auth.expires_at.tzinfo else auth.expires_at.replace(tzinfo=UTC)
+    if expires < utcnow():
+        session.delete(auth)
+        return None
+    return session.get(User, auth.user_id)
+
+
+def delete_session(session: Session, token_hash: str) -> None:
+    session.execute(delete(AuthSession).where(AuthSession.token_hash == token_hash))
+
+
+def delete_user_sessions(session: Session, user_id: int) -> None:
+    session.execute(delete(AuthSession).where(AuthSession.user_id == user_id))
+
+
+def delete_expired_sessions(session: Session) -> int:
+    result = session.execute(delete(AuthSession).where(AuthSession.expires_at < utcnow()))
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
+def _counted_jobs(user_id: int, since: datetime) -> Any:
+    return (
+        Job.user_id == user_id,
+        Job.created_at >= since,
+        Job.status != JobStatus.FAILED,
+    )
+
+
+def used_seconds(
+    session: Session, user_id: int, *, exclude_job: str | None = None, now: datetime | None = None
+) -> float:
+    """Sekunder video brukt denne kalendermåneden. Mislykkede jobber teller ikke."""
+    stmt = select(func.coalesce(func.sum(Job.duration_seconds), 0.0)).where(
+        *_counted_jobs(user_id, month_start(now))
+    )
+    if exclude_job:
+        stmt = stmt.where(Job.id != exclude_job)
+    return float(session.execute(stmt).scalar_one())
+
+
+def active_jobs(session: Session, user_id: int) -> int:
+    stmt = select(func.count()).where(
+        Job.user_id == user_id, Job.status.in_([JobStatus.QUEUED, JobStatus.RUNNING])
+    )
+    return int(session.execute(stmt).scalar_one())
+
+
+def jobs_for_user(session: Session, user_id: int, limit: int = 50) -> Sequence[Job]:
+    return (
+        session.execute(
+            select(Job)
+            .where(Job.user_id == user_id)
+            .order_by(Job.created_at.desc())
+            .limit(limit)
+            .options(selectinload(Job.clips))
+        )
         .scalars()
         .all()
     )

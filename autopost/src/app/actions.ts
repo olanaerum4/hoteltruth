@@ -7,6 +7,8 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { getPlatform } from "@/lib/platforms";
 import { encryptJson } from "@/lib/crypto";
+import { rateLimit, clientIp } from "@/lib/rate-limit";
+import { sendVerificationEmail } from "@/lib/account-emails";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -22,10 +24,12 @@ export async function registerUser(_prev: ActionState, form: FormData): Promise<
   if (signup === "off" || (signup === "first" && (await db.user.count()) > 0)) return { error: "Sign-ups are closed" };
   const parsed = registerSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!(await rateLimit(`signup:ip:${await clientIp()}`, 5, 3600))) return { error: "Too many sign-ups from your network. Try again in an hour." };
   const { email, password, name } = parsed.data;
   if (await db.user.findUnique({ where: { email } })) return { error: "That email is already registered" };
-  await db.user.create({ data: { email, name: name || null, passwordHash: await bcrypt.hash(password, 10) } });
-  return { ok: "Konto opprettet" };
+  const user = await db.user.create({ data: { email, name: name || null, passwordHash: await bcrypt.hash(password, 12) } });
+  await sendVerificationEmail(user).catch((e) => console.error("[signup] verification email failed", e));
+  return { ok: "Account created" };
 }
 
 export async function connectAccount(_prev: ActionState, form: FormData): Promise<ActionState> {

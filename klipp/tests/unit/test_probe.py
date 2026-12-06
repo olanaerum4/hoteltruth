@@ -44,10 +44,10 @@ def test_rotate_tag():
     [
         (
             lambda d: d.update(streams=[s for s in d["streams"] if s["codec_type"] != "video"]),
-            "ingen video",
+            "no video",
         ),
-        (lambda d: (d["format"].pop("duration"), d["streams"][0].pop("duration")), "lengde"),
-        (lambda d: d["streams"][0].update(width=0), "oppløsning"),
+        (lambda d: (d["format"].pop("duration"), d["streams"][0].pop("duration")), "duration"),
+        (lambda d: d["streams"][0].update(width=0), "resolution"),
     ],
 )
 def test_parse_errors(mutate, msg):
@@ -90,7 +90,7 @@ def test_validate_media():
         validate_media(_info(has_audio=False), min_seconds=10, max_seconds=200)
     with pytest.raises(InputValidationError) as e:
         validate_media(_info(duration=5), min_seconds=10, max_seconds=200)
-    assert "for kort" in e.value.user_message
+    assert "too short" in e.value.user_message
     with pytest.raises(InputValidationError) as e:
         validate_media(_info(duration=500), min_seconds=10, max_seconds=200)
-    assert "for lang" in e.value.user_message
+    assert "too long" in e.value.user_message

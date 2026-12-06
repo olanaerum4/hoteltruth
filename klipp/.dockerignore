@@ -6,3 +6,8 @@ data
 .mypy_cache
 .ruff_cache
 .env
+compare-report
+tests
+docs/screenshots
+.env.*
+!.env.example

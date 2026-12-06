@@ -5,12 +5,13 @@ from __future__ import annotations
 import bisect
 import json
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
-from core.llm.chunking import ends_sentence
+from core.llm.chunking import Line, ends_sentence
 from core.transcribe.base import Word
 
 RESPONSE_SCHEMA: dict[str, Any] = {
@@ -21,14 +22,14 @@ RESPONSE_SCHEMA: dict[str, Any] = {
             "items": {
                 "type": "object",
                 "properties": {
-                    "start": {"type": "number"},
-                    "end": {"type": "number"},
+                    "start_line": {"type": "integer"},
+                    "end_line": {"type": "integer"},
                     "title": {"type": "string"},
                     "hook": {"type": "string"},
                     "score": {"type": "number"},
                     "reason": {"type": "string"},
                 },
-                "required": ["start", "end", "title", "hook", "score", "reason"],
+                "required": ["start_line", "end_line", "title", "hook", "score", "reason"],
                 "additionalProperties": False,
             },
         }
@@ -39,8 +40,8 @@ RESPONSE_SCHEMA: dict[str, Any] = {
 
 
 class ClipCandidate(BaseModel):
-    start: float = Field(ge=0)
-    end: float = Field(gt=0)
+    start_line: int = Field(ge=1)
+    end_line: int = Field(ge=1)
     title: str = Field(min_length=1)
     hook: str = Field(min_length=1)
     score: float = Field(ge=0, le=100)
@@ -166,13 +167,14 @@ def snap_moment(
 def validate_response(
     text: str,
     *,
-    words: list[Word],
-    window_start: float,
-    window_end: float,
+    lines: Sequence[Line],
     min_seconds: float,
     max_seconds: float,
 ) -> tuple[list[Moment], list[str]]:
-    """Returnerer gyldige øyeblikk og en liste med feil (tom hvis alt var gyldig)."""
+    """Returnerer gyldige øyeblikk og en liste med feil (tom hvis alt var gyldig).
+
+    Modellen svarer med linje-ID-er. De slås opp her og blir til eksakte ordgrenser.
+    """
     errors: list[str] = []
     try:
         raw = extract_json(text)
@@ -184,9 +186,12 @@ def validate_response(
         parsed = ClipList.model_validate(raw)
     except ValidationError:
         return [], ['The JSON must be an object with a "clips" field containing a list.']
-    index = WordIndex(words)
+    words = [w for line in lines for w in line.words]
     if not words:
         return [], ["The transcript contains no words."]
+    by_id = {line.id: line for line in lines}
+    first, last = lines[0].id, lines[-1].id
+    index = WordIndex(words)
     moments: list[Moment] = []
     for i, item in enumerate(parsed.clips, start=1):
         try:
@@ -195,19 +200,21 @@ def validate_response(
             fields = ", ".join(".".join(str(p) for p in e["loc"]) or "clip" for e in exc.errors())
             errors.append(f"Clip {i}: invalid fields ({fields}).")
             continue
-        if c.end <= c.start:
-            errors.append(f"Clip {i}: end ({c.end}) must be greater than start ({c.start}).")
-            continue
-        if c.start < window_start - 0.5 or c.end > window_end + 0.5:
+        if c.end_line < c.start_line:
             errors.append(
-                f"Clip {i}: {c.start:.2f}-{c.end:.2f} is outside the transcript ({window_start:.2f}-{window_end:.2f})."
+                f"Clip {i}: end_line (L{c.end_line}) comes before start_line (L{c.start_line})."
             )
             continue
-        snapped = snap_moment(
-            c.start, c.end, index, min_seconds=min_seconds, max_seconds=max_seconds
-        )
+        missing = [n for n in (c.start_line, c.end_line) if n not in by_id]
+        if missing:
+            errors.append(
+                f"Clip {i}: line L{missing[0]} is not in the transcript (use L{first}-L{last})."
+            )
+            continue
+        start, end = by_id[c.start_line].start, by_id[c.end_line].end
+        snapped = snap_moment(start, end, index, min_seconds=min_seconds, max_seconds=max_seconds)
         if isinstance(snapped, str):
-            errors.append(f"Clip {i}: {snapped}.")
+            errors.append(f"Clip {i} (L{c.start_line}-L{c.end_line}): {snapped}.")
             continue
         s, e = snapped
         moment = Moment(start=s, end=e, title=c.title, hook=c.hook, score=c.score, reason=c.reason)

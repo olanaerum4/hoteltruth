@@ -5,7 +5,7 @@ from __future__ import annotations
 
 class KlippError(Exception):
     code = "internal_error"
-    user_message = "Noe gikk galt under behandlingen. Prøv igjen senere."
+    user_message = "Something went wrong while processing. Please try again later."
     retryable = False
 
     def __init__(self, detail: str = "", *, user_message: str | None = None) -> None:
@@ -17,12 +17,12 @@ class KlippError(Exception):
 
 class InputValidationError(KlippError):
     code = "invalid_input"
-    user_message = "Filen eller lenken kunne ikke brukes."
+    user_message = "The file or link could not be used."
 
 
 class DownloadError(KlippError):
     code = "download_failed"
-    user_message = "Kunne ikke laste ned videoen. Sjekk at lenken er offentlig og gyldig."
+    user_message = "Couldn't download the video. Check that the link is public and valid."
 
 
 class TransientDownloadError(DownloadError):
@@ -31,12 +31,12 @@ class TransientDownloadError(DownloadError):
 
 class TranscriptionError(KlippError):
     code = "transcription_failed"
-    user_message = "Transkriberingen feilet. Har videoen et tydelig lydspor?"
+    user_message = "Transcription failed. Does the video have clear speech?"
 
 
 class LLMError(KlippError):
     code = "llm_failed"
-    user_message = "Klarte ikke å velge gode øyeblikk fra videoen."
+    user_message = "Couldn't pick good moments from the video."
 
 
 class TransientLLMError(LLMError):
@@ -45,12 +45,12 @@ class TransientLLMError(LLMError):
 
 class LLMBudgetExceeded(LLMError):
     code = "llm_budget_exceeded"
-    user_message = "Jobben brukte opp kvoten for AI-analyse. Prøv en kortere video."
+    user_message = "This job used up its AI analysis quota. Try a shorter video."
 
 
 class RenderError(KlippError):
     code = "render_failed"
-    user_message = "Renderingen av klippene feilet."
+    user_message = "Rendering the clips failed."
 
 
 class StorageError(KlippError):

@@ -64,3 +64,38 @@ def test_get_settings_cached():
     get_settings.cache_clear()
     assert get_settings() is get_settings()
     get_settings.cache_clear()
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        ("postgres://u:p@h:5432/d", "postgresql+psycopg://u:p@h:5432/d"),
+        ("postgresql://u:p@h:5432/d", "postgresql+psycopg://u:p@h:5432/d"),
+        ("postgresql+psycopg://u:p@h/d", "postgresql+psycopg://u:p@h/d"),
+        ("sqlite:///./data/klipp.db", "sqlite:///./data/klipp.db"),
+    ],
+)
+def test_database_url_gets_psycopg_driver(monkeypatch, given, expected):
+    # Railway og lignende plattformer gir adressen uten driver.
+    monkeypatch.setenv("DATABASE_URL", given)
+    assert Settings(_env_file=None).database_url == expected
+
+
+def test_railway_files_are_consistent():
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    cfg = json.loads((root / "railway.json").read_text())
+    start = cfg["deploy"]["startCommand"]
+    assert start == "bash scripts/railway-start.sh"
+    assert cfg["deploy"]["healthcheckPath"] == "/healthz"
+    script = (root / "scripts" / "railway-start.sh").read_text()
+    for needed in (
+        "alembic upgrade head",
+        "celery -A worker.celery_app worker",
+        "--beat",
+        "uvicorn",
+        "${PORT",
+    ):
+        assert needed in script

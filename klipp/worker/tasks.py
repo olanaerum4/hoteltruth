@@ -10,19 +10,20 @@ from typing import Any
 from celery import Task
 
 from core import metrics
+from core.accounts import allowed_seconds, plan_limits
 from core.config import Settings, get_settings
 from core.errors import KlippError, RenderError
 from core.ingest import find_source
 from core.llm.client import get_llm_client
 from core.logging import job_context, step_context
-from core.pipeline import JobInput, Pipeline
+from core.pipeline import JobInput, Pipeline, load_job_extras
 from core.probe import probe
 from core.render.render import ClipSpec, render_clip
 from core.storage import get_storage
 from core.transcribe import get_transcriber
 from core.transcribe.base import Transcript
 from db import repo
-from db.models import ClipStatus, Job, JobStatus
+from db.models import ClipStatus, Job, JobStatus, User
 from db.session import session_scope
 from worker.celery_app import celery_app
 from worker.reporter import DbReporter
@@ -41,6 +42,22 @@ def _fail(settings: Settings, job_id: str, code: str, message: str) -> None:
     metrics.JOBS_FINISHED.labels(status="failed").inc()
 
 
+def _settings_for_user(s: Any, settings: Settings, job: Job) -> Settings:
+    """Med kontoer: begrens videolengden til det brukeren har igjen av kvoten."""
+    if not settings.accounts_enabled or job.user_id is None:
+        return settings
+    user = s.get(User, job.user_id)
+    if user is None:
+        return settings
+    limits = plan_limits(settings, user.plan)
+    allowed = allowed_seconds(settings, limits, repo.used_seconds(s, user.id, exclude_job=job.id))
+    # Aldri under minimumslengden, ellers blir feilmeldingen misvisende.
+    allowed = max(allowed, settings.min_video_seconds)
+    if allowed >= settings.max_video_seconds:
+        return settings
+    return settings.model_copy(update={"max_video_seconds": allowed})
+
+
 def run_job(
     job_id: str, settings: Settings, *, attempt: int = 0, max_retries: int = MAX_RETRIES
 ) -> str:
@@ -55,10 +72,17 @@ def run_job(
                 log.info("job already finished", extra={"status": job.status})
                 return job.status
             job.status = JobStatus.RUNNING
-            job_input = JobInput(job.id, job.source_type, job.source_url, job.subtitle_style)
+            job_input = JobInput(
+                job.id,
+                job.source_type,
+                job.source_url,
+                job.subtitle_style,
+                visual_mode=bool(job.visual_mode),
+            )
+            job_settings = _settings_for_user(s, settings, job)
 
         pipeline = Pipeline(
-            settings,
+            job_settings,
             get_storage(settings),
             DbReporter(settings.database_url, job_id, job_input.subtitle_style),
             transcriber_factory=lambda: get_transcriber(settings),
@@ -82,7 +106,7 @@ def run_job(
                 settings,
                 job_id,
                 "internal_error",
-                "Noe gikk galt under behandlingen. Prøv igjen senere.",
+                "Something went wrong while processing. Please try again later.",
             )
             return JobStatus.FAILED
 
@@ -95,7 +119,7 @@ def run_job(
                 step="done",
                 progress=1.0,
                 error_code="partial_render" if failed else None,
-                error_message=f"{len(failed)} av {len(results)} klipp kunne ikke rendres."
+                error_message=f"{len(failed)} of {len(results)} clips could not be rendered."
                 if failed
                 else None,
             )
@@ -129,17 +153,30 @@ def rerender(job_id: str, index: int, style: str, settings: Settings) -> bool:
             if source is None or not transcript_path.is_file():
                 raise RenderError(
                     "kildefiler mangler",
-                    user_message="Kildefilene er slettet, så klippet kan ikke rendres på nytt.",
+                    user_message="The source files have been deleted, so the clip can't be re-rendered.",
                 )
             with session_scope(settings.database_url) as s:
                 clip = repo.get_clip(s, job_id, index)
                 if clip is None:
                     return False
-                spec = ClipSpec(index=index, start=clip.start, end=clip.end, style=style)
+                spec = ClipSpec(
+                    index=index,
+                    start=clip.start,
+                    end=clip.end,
+                    style=style,
+                    cuts=tuple(clip.cut_list),
+                )
             info = probe(source)
             words = Transcript.load(transcript_path).words
             result = render_clip(
-                source, job_dir, spec, words, src_size=info.display_size, settings=settings
+                source,
+                job_dir,
+                spec,
+                words,
+                src_size=info.display_size,
+                settings=settings,
+                has_audio=info.has_audio,
+                extras=load_job_extras(job_dir).get(index),
             )
         except KlippError as exc:
             log.error("rerender failed", extra={"detail": exc.detail})
@@ -187,12 +224,13 @@ def cleanup(settings: Settings, *, now: datetime | None = None) -> dict[str, Any
             storage.delete_job(job.id)
             job.status = JobStatus.EXPIRED
             job.error_code = "expired"
-            job.error_message = "Jobben er slettet etter oppbevaringstiden."
+            job.error_message = "This job was deleted after the retention period."
             for clip in job.clips:
                 clip.video_key = None
                 clip.thumb_key = None
             expired.append(job.id)
         known = {j for (j,) in s.query(Job.id).all()}
+        sessions = repo.delete_expired_sessions(s)
     orphans = 0
     jobs_root = storage.root / "jobs"
     if jobs_root.is_dir():
@@ -204,7 +242,7 @@ def cleanup(settings: Settings, *, now: datetime | None = None) -> dict[str, Any
             ):
                 storage.delete_job(d.name)
                 orphans += 1
-    summary = {"expired": len(expired), "orphans": orphans}
+    summary = {"expired": len(expired), "orphans": orphans, "sessions": sessions}
     log.info("cleanup finished", extra=summary)
     return summary
 

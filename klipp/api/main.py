@@ -12,10 +12,13 @@ from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from api.auth import CsrfMiddleware
+from api.auth import router as auth_router
 from api.dispatch import CeleryDispatcher, Dispatcher
 from api.limits import BodyTooLarge, MaxBodySizeMiddleware
 from api.ratelimit import SlidingWindowRateLimiter
 from api.routes import router
+from api.security import SecurityHeadersMiddleware
 from core import metrics as _metrics  # noqa: F401  (registrerer metrikkene)
 from core.config import Settings, get_settings
 from core.errors import KlippError
@@ -29,7 +32,7 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
     settings = settings or get_settings()
     configure_logging(settings.log_level)
     app = FastAPI(
-        title="Klipp", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json"
+        title="Snipt", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json"
     )
     app.state.settings = settings
     app.state.dispatcher = dispatcher or CeleryDispatcher()
@@ -37,7 +40,14 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
         settings.rate_limit_jobs_per_window, settings.rate_limit_window_seconds
     )
     app.add_middleware(MaxBodySizeMiddleware, max_bytes=settings.max_request_bytes)
+    app.add_middleware(
+        SecurityHeadersMiddleware,
+        hsts=settings.public_base_url.startswith("https://"),
+        frame_ancestors=settings.frame_ancestors,
+    )
+    app.add_middleware(CsrfMiddleware, trusted_hosts=settings.trusted_origin_hosts)
     app.include_router(router)
+    app.include_router(auth_router)
 
     @app.exception_handler(BodyTooLarge)
     async def _too_large(_: Request, __: BodyTooLarge) -> JSONResponse:
@@ -47,7 +57,7 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
             content={
                 "error": {
                     "code": "payload_too_large",
-                    "message": f"Filen er for stor (maks {mb} MB).",
+                    "message": f"The file is too large (maximum {mb} MB).",
                 }
             },
         )
@@ -55,7 +65,7 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
         if exc.status_code == 404 and not isinstance(exc.detail, str):
-            exc.detail = "Fant ikke ressursen."
+            exc.detail = "Not found."
         return JSONResponse(
             status_code=exc.status_code,
             content={"error": {"code": f"http_{exc.status_code}", "message": str(exc.detail)}},
@@ -65,7 +75,7 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
     @app.exception_handler(KlippError)
     async def _klipp_error(_: Request, exc: KlippError) -> JSONResponse:
         log.warning("request failed", extra={"code": exc.code, "detail": exc.detail})
-        status = 400 if exc.code == "invalid_input" else 500
+        status = {"invalid_input": 400, "billing_error": 503}.get(exc.code, 500)
         return JSONResponse(
             status_code=status, content={"error": {"code": exc.code, "message": exc.user_message}}
         )
@@ -77,9 +87,7 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
         )
         return JSONResponse(
             status_code=422,
-            content={
-                "error": {"code": "invalid_request", "message": msgs or "Ugyldig forespørsel."}
-            },
+            content={"error": {"code": "invalid_request", "message": msgs or "Invalid request."}},
         )
 
     @app.exception_handler(Exception)
@@ -88,7 +96,10 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
         return JSONResponse(
             status_code=500,
             content={
-                "error": {"code": "internal_error", "message": "Intern feil. Prøv igjen senere."}
+                "error": {
+                    "code": "internal_error",
+                    "message": "Internal error. Please try again later.",
+                }
             },
         )
 

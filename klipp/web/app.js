@@ -1,26 +1,28 @@
-// Klipp frontend – ingen byggesteg, ingen avhengigheter.
+// Snipt frontend – no build step, no dependencies.
 
 const STEP_LABELS = {
-  queued: "I kø",
-  download: "Henter video",
-  probe: "Sjekker video",
-  extract_audio: "Henter lyd",
-  transcribe: "Transkriberer",
-  select: "Velger øyeblikk",
-  render: "Lager klipp",
-  done: "Ferdig",
+  queued: "Queued",
+  download: "Fetching video",
+  probe: "Checking video",
+  extract_audio: "Extracting audio",
+  transcribe: "Transcribing",
+  select: "Picking moments",
+  enrich: "Emojis & B-roll",
+  render: "Making clips",
+  done: "Done",
 };
 const STATUS_TEXT = {
-  queued: "Venter i kø …",
-  download: "Laster ned videoen …",
-  probe: "Sjekker at videoen kan brukes …",
-  extract_audio: "Henter ut lydsporet …",
-  transcribe: "Transkriberer tale med tidsstempler – dette tar ofte lengst …",
-  select: "AI-redaktøren leter etter de beste øyeblikkene …",
-  render: "Klipper, beskjærer og brenner inn undertekster …",
-  done: "Ferdig!",
+  queued: "Waiting in queue …",
+  download: "Downloading the video …",
+  probe: "Checking that the video can be used …",
+  extract_audio: "Extracting the audio track …",
+  transcribe: "Transcribing speech with timestamps – this usually takes longest …",
+  select: "The AI editor is looking for the best moments …",
+  enrich: "Adding colors, emojis and B-roll …",
+  render: "Cutting, cropping and burning in captions …",
+  done: "Done!",
 };
-const STYLE_NAMES = { bold: "Fet", clean: "Ren", karaoke: "Karaoke" };
+const STYLE_NAMES = { bold: "Bold", clean: "Clean", karaoke: "Karaoke" };
 const TERMINAL = new Set(["succeeded", "failed", "expired"]);
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -34,11 +36,25 @@ async function api(path, options = {}) {
   let body = null;
   try { body = await res.json(); } catch { /* tomt svar */ }
   if (!res.ok) {
-    const err = new Error(errorMessage(body, `Feil ${res.status}`));
+    const err = new Error(errorMessage(body, `Error ${res.status}`));
     err.status = res.status;
     throw err;
   }
   return body;
+}
+
+let configPromise = null;
+let mePromise = null;
+const getConfig = () => (configPromise ??= api("/api/config"));
+// null = ikke innlogget (eller kontoer er av)
+const getMe = () => (mePromise ??= getConfig().then((cfg) => (cfg.accounts ? api("/api/me").catch(() => null) : null)));
+
+function postJSON(path, body) {
+  return api(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
 }
 
 function formatDuration(sec) {
@@ -46,7 +62,7 @@ function formatDuration(sec) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-/* ---------------------------------------------------------------- Landingsside */
+/* ---------------------------------------------------------------- Landing page */
 
 function initLanding() {
   const form = $("#job-form");
@@ -59,12 +75,33 @@ function initLanding() {
   let file = null;
   let maxBytes = 2048 * 1024 * 1024;
 
-  api("/api/config").then((cfg) => {
+  let needsLogin = false;
+  getConfig().then(async (cfg) => {
+    if (cfg.accounts) {
+      const me = await getMe();
+      needsLogin = !me;
+      showQuota(cfg, me);
+      renderPlans(cfg, me);
+      if (me && !me.plan.visual_mode) {
+        $("#visual-pro").hidden = false;
+        $("#visual").disabled = true;
+      }
+    }
     maxBytes = cfg.max_upload_mb * 1024 * 1024;
     $("#max-mb").textContent = cfg.max_upload_mb;
     const def = form.querySelector(`input[name=subtitle_style][value="${cfg.default_subtitle_style}"]`);
     if (def) def.checked = true;
-  }).catch(() => {});
+    if (cfg.visual_mode) {
+      $("#visual-option").hidden = false;
+      $("#visual-max").textContent = cfg.visual_max_minutes;
+    }
+  }).catch((err) => {
+    // Ingen backend (f.eks. bare frontenden er publisert): vis «kommer snart».
+    if (err.status === undefined || err.status === 404 || err.status >= 500) {
+      $("#offline").hidden = false;
+      form.querySelectorAll("input, button").forEach((el) => { el.disabled = true; });
+    }
+  });
 
   const showError = (msg) => {
     errorBox.textContent = msg;
@@ -102,19 +139,24 @@ function initLanding() {
     e.preventDefault();
     showError("");
     const url = urlInput.value.trim();
-    if (!file && !url) return showError("Lim inn en lenke eller velg en videofil.");
-    if (!file && !/^https?:\/\//i.test(url)) return showError("Lenken må starte med http:// eller https://.");
-    if (file && file.size > maxBytes) return showError(`Filen er for stor (maks ${Math.round(maxBytes / 1024 / 1024)} MB).`);
-    if (file && file.type && !file.type.startsWith("video/")) return showError("Filen ser ikke ut som en video.");
-    if (!$("#rights").checked) return showError("Du må bekrefte at du har rettigheter til videoen.");
+    if (!file && !url) return showError("Paste a link or choose a video file.");
+    if (!file && !/^https?:\/\//i.test(url)) return showError("The link must start with http:// or https://.");
+    if (file && file.size > maxBytes) return showError(`The file is too large (max ${Math.round(maxBytes / 1024 / 1024)} MB).`);
+    if (file && file.type && !file.type.startsWith("video/")) return showError("That file doesn't look like a video.");
+    if (!$("#rights").checked) return showError("Please confirm that you have the rights to this video.");
+    if (needsLogin) {
+      location.href = "/login.html?signup=1&next=" + encodeURIComponent("/#lag");
+      return;
+    }
 
     const data = new FormData();
     if (file) data.append("file", file); else data.append("url", url);
     data.append("rights_confirmed", "true");
     data.append("subtitle_style", form.querySelector("input[name=subtitle_style]:checked").value);
+    if ($("#visual")?.checked) data.append("visual_mode", "true");
 
     submit.disabled = true;
-    submit.textContent = file ? "Laster opp …" : "Starter …";
+    submit.textContent = file ? "Uploading …" : "Starting …";
     const progress = $("#upload-progress");
     const bar = $("#upload-bar");
     const text = $("#upload-text");
@@ -128,7 +170,7 @@ function initLanding() {
         if (!ev.lengthComputable) return;
         const pct = Math.round((ev.loaded / ev.total) * 100);
         bar.value = pct;
-        text.textContent = pct < 100 ? `${pct} %` : "Sjekker filen …";
+        text.textContent = pct < 100 ? `${pct}%` : "Checking the file …";
       });
     }
     xhr.addEventListener("load", () => {
@@ -139,21 +181,302 @@ function initLanding() {
         return;
       }
       reset();
-      showError(errorMessage(body, xhr.status === 429 ? "For mange jobber. Prøv igjen senere." : "Noe gikk galt. Prøv igjen."));
+      if (xhr.status === 401) {
+        location.href = "/login.html?next=" + encodeURIComponent("/#lag");
+        return;
+      }
+      showError(errorMessage(body, xhr.status === 429 ? "Too many jobs. Please try again later." : "Something went wrong. Please try again."));
     });
-    xhr.addEventListener("error", () => { reset(); showError("Fikk ikke kontakt med serveren. Sjekk nettverket og prøv igjen."); });
+    xhr.addEventListener("error", () => { reset(); showError("Couldn't reach the server. Check your connection and try again."); });
     xhr.send(data);
 
     function reset() {
       submit.disabled = false;
-      submit.textContent = "Lag klipp";
+      submit.textContent = "Make shorts";
       progress.hidden = true;
       bar.value = 0;
     }
   });
 }
 
-/* ---------------------------------------------------------------- Jobbside */
+function showQuota(cfg, me) {
+  const line = $("#quota-line");
+  if (!line) return;
+  line.hidden = false;
+  if (!me) {
+    line.innerHTML = `Free to start: ${cfg.plans[0].monthly_minutes} minutes of video a month. <a href="/login.html?signup=1">Create an account</a> or <a href="/login.html">log in</a>.`;
+    $("#submit").textContent = "Sign up and make shorts";
+    return;
+  }
+  const left = Math.floor(me.minutes_left);
+  line.textContent = `${left} of ${me.plan.monthly_minutes} minutes left this month (${me.plan.label}).`;
+  if (left <= 0) {
+    const a = document.createElement("a");
+    a.href = "/account.html";
+    a.textContent = me.can_upgrade ? " Upgrade for more" : " See your account";
+    line.append(a);
+  }
+}
+
+function renderPlans(cfg, me) {
+  const box = $("#plans");
+  if (!box || !cfg.plans.length) return;
+  $("#pricing").hidden = false;
+  $("#nav-pricing").hidden = false;
+  box.textContent = "";
+  for (const plan of cfg.plans) {
+    const card = document.createElement("div");
+    card.className = "card" + (plan.name === "pro" ? " featured" : "");
+    const features = [
+      `${plan.monthly_minutes} minutes of video a month`,
+      `Videos up to ${plan.max_video_minutes} minutes`,
+      "Captions, emojis, colors and B-roll",
+      "Text-based editing",
+    ];
+    if (plan.visual_mode) features.push("Visual mode for gaming and vlogs");
+    card.innerHTML = `<h3></h3><p class="price"></p><ul></ul>`;
+    card.querySelector("h3").textContent = plan.label;
+    card.querySelector(".price").textContent = plan.price_label;
+    const ul = card.querySelector("ul");
+    for (const f of features) {
+      const li = document.createElement("li");
+      li.textContent = f;
+      ul.append(li);
+    }
+    const a = document.createElement("a");
+    a.className = "btn " + (plan.name === "pro" ? "primary" : "secondary");
+    if (plan.name === "pro") {
+      if (!cfg.billing) continue;
+      a.href = me ? "/account.html" : "/login.html?signup=1&next=" + encodeURIComponent("/account.html");
+      a.textContent = me?.plan.name === "pro" ? "Your plan" : "Go Pro";
+    } else {
+      a.href = me ? "/#lag" : "/login.html?signup=1";
+      a.textContent = me ? "Make shorts" : "Start free";
+    }
+    card.append(a);
+    box.append(card);
+  }
+}
+
+/* Kontolenke i toppen på alle sider */
+async function initNav() {
+  const link = $("#nav-account");
+  if (!link) return;
+  const cfg = await getConfig().catch(() => null);
+  if (!cfg?.accounts) return;
+  const me = await getMe();
+  link.hidden = false;
+  if (me) {
+    link.href = "/account.html";
+    link.textContent = "Account";
+  } else {
+    link.href = "/login.html?next=" + encodeURIComponent(location.pathname + location.search);
+    link.textContent = "Log in";
+  }
+}
+
+/* ---------------------------------------------------------------- Login */
+
+function safeNext() {
+  const next = new URLSearchParams(location.search).get("next") || "/account.html";
+  // bare lokale stier, aldri //andre-sider.no
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/account.html";
+}
+
+function initLogin() {
+  const form = $("#auth-form");
+  const err = $("#auth-error");
+  let mode = new URLSearchParams(location.search).has("signup") ? "signup" : "login";
+
+  getMe().then((me) => { if (me) location.replace(safeNext()); });
+
+  function setMode(m) {
+    mode = m;
+    const signup = m === "signup";
+    $("#tab-login").setAttribute("aria-selected", String(!signup));
+    $("#tab-signup").setAttribute("aria-selected", String(signup));
+    $("#auth-title").textContent = signup ? "Create your account" : "Welcome back";
+    $("#auth-lead").textContent = signup
+      ? "Free to start. No card needed."
+      : "Log in to make shorts and see your videos.";
+    $("#auth-submit").textContent = signup ? "Create account" : "Log in";
+    $("#password").autocomplete = signup ? "new-password" : "current-password";
+    $("#pw-help").hidden = !signup;
+    $("#signup-terms").hidden = !signup;
+    $("#forgot-link").hidden = signup;
+    err.hidden = true;
+  }
+  $("#tab-login").addEventListener("click", () => setMode("login"));
+  $("#tab-signup").addEventListener("click", () => setMode("signup"));
+  setMode(mode);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    err.hidden = true;
+    const email = $("#email").value.trim();
+    const password = $("#password").value;
+    if (!email || !password) {
+      err.textContent = "Enter your email and password.";
+      err.hidden = false;
+      return;
+    }
+    const btn = $("#auth-submit");
+    btn.disabled = true;
+    try {
+      await postJSON(mode === "signup" ? "/api/auth/register" : "/api/auth/login", { email, password });
+      location.href = safeNext();
+    } catch (ex) {
+      err.textContent = ex.message;
+      err.hidden = false;
+      err.focus();
+      btn.disabled = false;
+    }
+  });
+}
+
+function initReset() {
+  const token = new URLSearchParams(location.search).get("token");
+  const msg = $("#reset-msg");
+  const show = (text, ok) => {
+    msg.textContent = text;
+    msg.className = "alert " + (ok ? "ok" : "error");
+    msg.hidden = false;
+    msg.focus();
+  };
+  if (token) {
+    $("#forgot-form").hidden = true;
+    $("#reset-form").hidden = false;
+  }
+  $("#forgot-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const r = await postJSON("/api/auth/forgot", { email: $("#forgot-email").value.trim() });
+      show(r.message, true);
+    } catch (ex) {
+      show(ex.message, false);
+    }
+  });
+  $("#reset-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      await postJSON("/api/auth/reset", { token, password: $("#new-password").value });
+      location.href = "/account.html";
+    } catch (ex) {
+      show(ex.message, false);
+    }
+  });
+}
+
+/* ---------------------------------------------------------------- Account */
+
+async function initAccount() {
+  const me = await getMe();
+  if (!me) {
+    location.replace("/login.html?next=/account.html");
+    return;
+  }
+  $("#account-loading").hidden = true;
+  $("#account").hidden = false;
+  if (new URLSearchParams(location.search).has("upgraded")) $("#upgraded").hidden = false;
+
+  $("#acc-email").textContent = me.email;
+  $("#acc-plan").textContent = me.plan.label;
+  if (me.subscription_status && me.subscription_status !== "active") {
+    const badge = $("#acc-status");
+    badge.hidden = false;
+    badge.textContent = me.subscription_status.replace("_", " ");
+  }
+  const used = Math.min(me.used_minutes, me.plan.monthly_minutes);
+  const pct = me.plan.monthly_minutes ? (used / me.plan.monthly_minutes) * 100 : 100;
+  $("#usage-fill").style.width = `${pct}%`;
+  $("#usage-bar").classList.toggle("full", me.minutes_left <= 0);
+  $("#usage-bar").setAttribute("aria-valuemax", String(me.plan.monthly_minutes));
+  $("#usage-bar").setAttribute("aria-valuenow", String(Math.round(used)));
+  $("#acc-used").textContent = Math.round(me.used_minutes);
+  $("#acc-total").textContent = me.plan.monthly_minutes;
+  $("#acc-max").textContent = me.plan.max_video_minutes;
+  if (me.renews_at) {
+    $("#acc-renews").textContent = ` · renews ${new Date(me.renews_at).toLocaleDateString()}`;
+  }
+
+  const billingError = $("#billing-error");
+  const go = (path, btn) => async () => {
+    btn.disabled = true;
+    billingError.hidden = true;
+    try {
+      const { url } = await postJSON(path);
+      location.href = url;
+    } catch (ex) {
+      billingError.textContent = ex.message;
+      billingError.hidden = false;
+      btn.disabled = false;
+    }
+  };
+  const up = $("#upgrade");
+  const manage = $("#manage");
+  up.hidden = !me.can_upgrade;
+  manage.hidden = !me.can_manage_billing;
+  up.addEventListener("click", go("/api/billing/checkout", up));
+  manage.addEventListener("click", go("/api/billing/portal", manage));
+
+  $("#logout").addEventListener("click", async () => {
+    await postJSON("/api/auth/logout").catch(() => {});
+    location.href = "/";
+  });
+
+  $("#delete-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const box = $("#delete-error");
+    box.hidden = true;
+    try {
+      await postJSON("/api/me/delete", { password: $("#delete-password").value });
+      location.href = "/";
+    } catch (ex) {
+      box.textContent = ex.message;
+      box.hidden = false;
+    }
+  });
+
+  const jobs = await api("/api/me/jobs").catch(() => []);
+  const list = $("#job-list");
+  $("#no-jobs").hidden = jobs.length > 0;
+  for (const job of jobs) {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = `/job.html?id=${encodeURIComponent(job.id)}`;
+    const title = document.createElement("span");
+    title.textContent = job.title || job.source || "Video";
+    const meta = document.createElement("span");
+    meta.className = "meta";
+    const when = new Date(job.created_at).toLocaleDateString();
+    const status = job.status === "succeeded" ? `${job.clips.length} clips` : job.status;
+    meta.textContent = `${when} · ${status}`;
+    a.append(title, meta);
+    li.append(a);
+    list.append(li);
+  }
+}
+
+/* ---------------------------------------------------------------- Job page */
+
+let creditsLoaded = false;
+function showCredits() {
+  if (creditsLoaded) return;
+  creditsLoaded = true;
+  api("/api/config").then((cfg) => {
+    const c = cfg.broll_credit;
+    const el = document.getElementById("credits");
+    if (!c || !el) return;
+    el.textContent = "B-roll videos may come from ";
+    const a = document.createElement("a");
+    a.href = c.url;
+    a.rel = "noopener";
+    a.target = "_blank";
+    a.textContent = c.name;
+    el.append(a, ".");
+    el.hidden = false;
+  }).catch(() => {});
+}
 
 function initJob() {
   const id = new URLSearchParams(location.search).get("id");
@@ -166,6 +489,9 @@ function initJob() {
   function showNotFound() {
     $("#loading").hidden = true;
     $("#not-found").hidden = false;
+    getMe().then((me) => getConfig().then((cfg) => {
+      if (cfg.accounts && !me) $("#login-hint").hidden = false;
+    })).catch(() => {});
   }
 
   async function poll() {
@@ -178,7 +504,7 @@ function initJob() {
     } catch (err) {
       if (err.status === 404) return showNotFound();
       failures += 1;
-      $("#status-text").textContent = "Mistet kontakten med serveren – prøver igjen …";
+      $("#status-text").textContent = "Lost connection to the server – retrying …";
       schedule(Math.min(15000, 2000 * 2 ** failures));
     }
   }
@@ -191,33 +517,34 @@ function initJob() {
   function render(job) {
     $("#loading").hidden = true;
     $("#job").hidden = false;
-    document.title = `${job.title || "Jobb"} – Klipp`;
-    $("#job-title").textContent = job.title || (job.status === "succeeded" ? "Klippene er klare" : "Behandler video");
-    $("#job-source").textContent = job.source ? `Kilde: ${job.source}` : "";
+    document.title = `${job.title || "Job"} – Snipt`;
+    $("#job-title").textContent = job.title || (job.status === "succeeded" ? "Your shorts are ready" : "Processing video");
+    $("#job-source").textContent = job.source ? `Source: ${job.source}` : "";
 
     const badge = $("#job-badge");
     badge.className = `badge ${job.status}`;
-    badge.textContent = { queued: "I kø", running: "Jobber", succeeded: "Ferdig", failed: "Feilet", expired: "Slettet" }[job.status] || job.status;
+    badge.textContent = { queued: "Queued", running: "Working", succeeded: "Done", failed: "Failed", expired: "Deleted" }[job.status] || job.status;
 
     const pct = Math.round(job.progress * 100);
     $("#progress-fill").style.width = `${pct}%`;
     $("#progressbar").setAttribute("aria-valuenow", String(pct));
-    $("#progress-pct").textContent = `${pct} %`;
+    $("#progress-pct").textContent = `${pct}%`;
 
     const failed = job.status === "failed" || job.status === "expired";
     const step = job.step || "queued";
-    $("#status-text").textContent = failed ? "Stoppet." : (job.status === "succeeded" ? STATUS_TEXT.done : STATUS_TEXT[step] || "Jobber …");
+    $("#status-text").textContent = failed ? "Stopped." : (job.status === "succeeded" ? STATUS_TEXT.done : STATUS_TEXT[step] || "Working …");
     renderSteps(job.steps, step, job.status);
     $("#progress-card").hidden = job.status === "succeeded";
 
     $("#job-error").hidden = !failed;
-    if (failed) $("#job-error-text").textContent = job.error?.message || "Ukjent feil.";
+    if (failed) $("#job-error-text").textContent = job.error?.message || "Unknown error.";
     const warning = $("#job-warning");
     warning.hidden = !(job.status === "succeeded" && job.error);
     warning.textContent = job.error?.message || "";
 
     $("#results").hidden = job.clips.length === 0 && job.status !== "succeeded";
     $("#results-empty").hidden = job.clips.length > 0;
+    showCredits();
     job.clips.forEach((clip) => renderClip(job, clip));
   }
 
@@ -235,7 +562,7 @@ function initJob() {
       if (state === "active") li.setAttribute("aria-current", "step");
       const sr = document.createElement("span");
       sr.className = "sr-only";
-      sr.textContent = { done: " (ferdig)", active: " (pågår)", error: " (feilet)", todo: "" }[state];
+      sr.textContent = { done: " (done)", active: " (in progress)", error: " (failed)", todo: "" }[state];
       li.append(sr);
       return li;
     }));
@@ -249,6 +576,7 @@ function initJob() {
       entry = { el, version: null };
       clipState.set(clip.index, entry);
       $(".restyle", el).addEventListener("submit", (e) => onRestyle(e, job.id, clip.index, entry));
+      setupEditor(job.id, clip.index, entry);
     }
     const { el } = entry;
     $(".clip-title", el).textContent = clip.title;
@@ -257,7 +585,7 @@ function initJob() {
     const score = $(".score", el);
     score.textContent = `${Math.round(clip.score)}`;
     score.classList.toggle("high", clip.score >= 75);
-    score.setAttribute("aria-label", `Score ${Math.round(clip.score)} av 100`);
+    score.setAttribute("aria-label", `Score ${Math.round(clip.score)} out of 100`);
 
     const ready = clip.status === "ready";
     const video = $(".clip-video", el);
@@ -265,27 +593,104 @@ function initJob() {
     placeholder.hidden = ready || clip.status === "failed";
     const version = `${clip.status}:${clip.subtitle_style}`;
     if (ready && entry.version !== version) {
-      // Sett kilde bare når klippet faktisk er nytt, så avspilling ikke avbrytes av polling.
+      // Only set src when the clip is actually new, so polling does not interrupt playback.
       video.poster = clip.thumbnail_url;
       video.src = clip.video_url;
-      video.setAttribute("aria-label", `Forhåndsvisning: ${clip.title}`);
+      video.setAttribute("aria-label", `Preview: ${clip.title}`);
     }
     entry.version = version;
 
     const dl = $(".clip-download", el);
     dl.href = ready ? clip.download_url : "#";
     dl.setAttribute("aria-disabled", String(!ready));
-    dl.setAttribute("aria-label", `Last ned «${clip.title}»`);
+    dl.setAttribute("aria-label", `Download “${clip.title}”`);
 
     const err = $(".clip-error", el);
     err.hidden = clip.status !== "failed";
-    err.textContent = clip.error || "Klippet kunne ikke rendres.";
+    err.textContent = clip.error || "This clip could not be rendered.";
 
     const select = $(".restyle-select", el);
     if (document.activeElement !== select) select.value = clip.subtitle_style;
     const btn = $(".restyle button", el);
     btn.disabled = !ready && clip.status !== "failed";
-    btn.textContent = clip.status === "rendering" ? "Rendres …" : "Render på nytt";
+    btn.textContent = clip.status === "rendering" ? "Rendering …" : "Re-render";
+    entry.busy = clip.status === "rendering";
+    updateEditor(entry);
+  }
+
+  /* Text editing: delete words = cut video */
+  function setupEditor(jobId, index, entry) {
+    const details = $(".edit", entry.el);
+    entry.removed = new Set();
+    entry.saved = new Set();
+    details.addEventListener("toggle", async () => {
+      if (!details.open || entry.words) return;
+      const box = $(".words", entry.el);
+      box.textContent = "Loading …";
+      try {
+        const data = await api(`/api/jobs/${jobId}/clips/${index}/transcript`);
+        entry.words = data.words;
+        entry.removed = new Set(data.removed);
+        entry.saved = new Set(data.removed);
+        box.textContent = "";
+        data.words.forEach((w, i) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "word";
+          b.textContent = w.text;
+          b.dataset.i = i;
+          b.addEventListener("click", () => {
+            if (entry.removed.has(i)) entry.removed.delete(i); else entry.removed.add(i);
+            updateEditor(entry);
+          });
+          box.append(b, " ");
+        });
+        updateEditor(entry);
+      } catch (err) {
+        box.textContent = err.message;
+      }
+    });
+    $(".edit-reset", entry.el).addEventListener("click", () => {
+      entry.removed = new Set();
+      updateEditor(entry);
+    });
+    $(".edit-apply", entry.el).addEventListener("click", async () => {
+      const apply = $(".edit-apply", entry.el);
+      apply.disabled = true;
+      try {
+        const job = await api(`/api/jobs/${jobId}/clips/${index}/edit`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ removed: [...entry.removed].sort((a, b) => a - b) }),
+        });
+        entry.saved = new Set(entry.removed);
+        render(job);
+        schedule(1500);
+      } catch (err) {
+        $(".edit-info", entry.el).textContent = err.message;
+        apply.disabled = false;
+      }
+    });
+  }
+
+  function updateEditor(entry) {
+    if (!entry.words) return;
+    let seconds = 0;
+    entry.el.querySelectorAll(".word").forEach((b) => {
+      const i = Number(b.dataset.i);
+      const gone = entry.removed.has(i);
+      b.classList.toggle("removed", gone);
+      b.setAttribute("aria-pressed", String(gone));
+      b.title = gone ? "Removed – click to restore" : "Click to remove";
+      if (gone) seconds += entry.words[i].end - entry.words[i].start;
+    });
+    const same = entry.removed.size === entry.saved.size && [...entry.removed].every((i) => entry.saved.has(i));
+    const apply = $(".edit-apply", entry.el);
+    apply.disabled = same || entry.busy;
+    apply.textContent = entry.busy ? "Rendering …" : "Apply cuts";
+    $(".edit-info", entry.el).textContent = entry.removed.size
+      ? `${entry.removed.size} word${entry.removed.size === 1 ? "" : "s"} removed (about ${seconds.toFixed(1)} s)`
+      : "";
   }
 
   async function onRestyle(e, jobId, index, entry) {
@@ -313,7 +718,11 @@ function initJob() {
   poll();
 }
 
+initNav();
 if ($("#job-form")) initLanding();
 if ($("#steps")) initJob();
+if ($("#auth-form")) initLogin();
+if ($("#forgot-form")) initReset();
+if ($("#account")) initAccount();
 
 export { formatDuration, STYLE_NAMES };

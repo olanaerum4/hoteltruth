@@ -40,6 +40,11 @@ export default function RegisterPage() {
         <Button type="submit" disabled={pending} size="lg" className="h-11">
           {pending && <Loader2 className="animate-spin" />} Create account
         </Button>
+        <p className="text-muted-foreground text-xs">
+          By creating an account you agree to the{" "}
+          <Link href="/terms" className="underline underline-offset-2">Terms</Link> and{" "}
+          <Link href="/privacy" className="underline underline-offset-2">Privacy Policy</Link>.
+        </p>
       </form>
       <p className="text-muted-foreground text-sm">
         Already have an account?{" "}

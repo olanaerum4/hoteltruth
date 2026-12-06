@@ -13,7 +13,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core fonts-noto-color-emoji libegl1 libgles2
       - run: uv sync
       - run: make check
       - run: make test
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t snipt:ci klipp
+      - name: Smoke test the image
+        run: |
+          docker run --rm snipt:ci python -c "import mediapipe, faster_whisper, google.genai, openai, anthropic; print('imports ok')"
+          # Appens egne moduler må laste uten utviklingsverktøy (fanger f.eks. manglende httpx).
+          docker run --rm snipt:ci python -c "import api.main, worker.tasks, worker.celery_app, core.billing, core.mail, core.broll; print('app imports ok')"
+          docker run --rm snipt:ci sh -c "ffmpeg -hide_banner -filters | grep -q subtitles && fc-list | grep -qi 'Noto Color Emoji' && echo 'ffmpeg+fonts ok'"
+      - name: Validate production compose file
+        working-directory: klipp
+        run: |
+          printf 'POSTGRES_PASSWORD=x\nDOMAIN=snipt.example\n' > .env
+          docker compose -f docker-compose.prod.yml config -q
