@@ -2,6 +2,8 @@
 
 Denne guiden tar Snipt fra repoet til en kjørende tjeneste på eget domene med HTTPS. Regn med en time første gang.
 
+> **Vil du slippe server og terminal?** Følg [RAILWAY.md](RAILWAY.md) i stedet. Der klikker du alt sammen i nettleseren på rundt 15 minutter. Resten av denne guiden gjelder egen server.
+
 ## 1. Skaff API-nøklene
 
 Du trenger minst én LLM-nøkkel. Resten er valgfritt, og funksjonen slås bare av når nøkkelen mangler.
