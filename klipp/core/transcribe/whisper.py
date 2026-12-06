@@ -31,6 +31,15 @@ def _load_model(name: str, device: str, compute_type: str) -> Any:
         return _models[key]
 
 
+def release_models() -> None:
+    """Fjerner innlastede modeller fra minnet (brukes på servere med lite minne)."""
+    import gc
+
+    with _lock:
+        _models.clear()
+    gc.collect()
+
+
 def load_wav_16k_mono(path: Path) -> Any:
     """Leser en 16 kHz mono 16-bit WAV (laget av extract_audio) som float32 i [-1, 1].
 
@@ -58,14 +67,23 @@ class FasterWhisperTranscriber:
         compute_type: str = "int8",
         language: str | None = None,
         loader: Any = None,
+        keep_loaded: bool = True,
     ) -> None:
         self.model_name = model
         self.device = device
         self.compute_type = compute_type
         self.language = language
         self._loader = loader or _load_model
+        self.keep_loaded = keep_loaded
 
     def transcribe(self, audio_path: Path) -> Transcript:
+        try:
+            return self._transcribe(audio_path)
+        finally:
+            if not self.keep_loaded:
+                release_models()
+
+    def _transcribe(self, audio_path: Path) -> Transcript:
         model = self._loader(self.model_name, self.device, self.compute_type)
         try:
             segments_iter, info = model.transcribe(

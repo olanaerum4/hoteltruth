@@ -112,6 +112,23 @@ def test_model_cache(monkeypatch):
     assert a is b and created == ["tiny"]
 
 
+def test_model_released_after_use_when_asked(tmp_path, monkeypatch):
+    from core.transcribe import whisper
+
+    cache = {("tiny", "cpu", "int8"): object()}
+    monkeypatch.setattr(whisper, "_models", cache)
+
+    class Model:
+        def transcribe(self, audio, **kw):
+            return iter([]), SimpleNamespace(language="en", duration=0.0)
+
+    tr = FasterWhisperTranscriber(loader=lambda *a: Model(), keep_loaded=False)
+    with pytest.raises(TranscriptionError):
+        tr.transcribe(_silent_wav(tmp_path))  # ingen tale, men modellen skal slippes likevel
+    assert cache == {}
+    assert get_transcriber(Settings(_env_file=None, whisper_keep_loaded=False)).keep_loaded is False
+
+
 def test_get_transcriber():
     assert isinstance(
         get_transcriber(Settings(_env_file=None, transcriber_backend="fake")), FakeTranscriber

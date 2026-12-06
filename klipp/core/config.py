@@ -69,6 +69,8 @@ class Settings(BaseSettings):
     whisper_device: Literal["auto", "cpu", "cuda"] = "auto"
     whisper_compute_type: str = "int8"
     whisper_language: str | None = None
+    # Slipp modellen etter hver transkribering, så klippingen får minnet (små servere).
+    whisper_keep_loaded: bool = True
 
     # Inndata
     max_upload_mb: int = Field(default=2048, ge=1)
