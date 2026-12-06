@@ -5,7 +5,17 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-STEPS = ["queued", "download", "probe", "extract_audio", "transcribe", "select", "render", "done"]
+STEPS = [
+    "queued",
+    "download",
+    "probe",
+    "extract_audio",
+    "transcribe",
+    "select",
+    "enrich",
+    "render",
+    "done",
+]
 
 
 class ClipOut(BaseModel):

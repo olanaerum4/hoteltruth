@@ -11,6 +11,7 @@ Finnes ikke MediaPipe eller modellfilen, eller ingen ansikter, brukes senterbesk
 
 from __future__ import annotations
 
+import atexit
 import logging
 import statistics
 import subprocess
@@ -67,6 +68,7 @@ class MediaPipeDetector:
                 )
             )
             self._local.det = det
+            atexit.register(det.close)  # unngår støy fra MediaPipe når prosessen avslutter
         return det
 
     def detect(self, rgb: Any) -> list[Face]:

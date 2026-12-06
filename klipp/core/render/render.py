@@ -13,13 +13,15 @@ from pathlib import Path
 from core import ffmpeg, metrics
 from core.config import Settings
 from core.errors import KlippError, RenderError
+from core.llm.enrich import ClipExtras
 from core.logging import job_id_var, step_var
 from core.render.crop import Crop, center_crop
 from core.render.face import get_detector, plan_keyframes, sample_frames, track_faces
 from core.render.timeline import Timeline
 from core.storage import atomic_path, atomic_write_text
 from core.subtitles.ass import generate_ass
-from core.subtitles.styles import get_style
+from core.subtitles.emoji import render_emoji
+from core.subtitles.styles import SubtitleStyle, get_style
 from core.transcribe.base import Word
 
 log = logging.getLogger("klipp.render")
@@ -189,6 +191,44 @@ def build_thumbnail_command(video: Path, output: Path, *, at: float, width: int)
     ]
 
 
+def extra_overlays(
+    extras: ClipExtras | None,
+    timeline: Timeline,
+    job_dir: Path,
+    *,
+    style: SubtitleStyle,
+    settings: Settings,
+) -> list[Overlay]:
+    """B-roll og emojier fra berikelsen, plassert i utdatatid."""
+    if extras is None:
+        return []
+    width, height = settings.output_width, settings.output_height
+    out: list[Overlay] = []
+    for b in extras.broll:
+        path = job_dir / b.file if b.file else None
+        if path is None or not path.is_file():
+            continue
+        start, end = timeline.to_output_clamped(b.start), timeline.to_output_clamped(b.end)
+        if end - start >= 1.0:
+            out.append(Overlay(path, start, end, "video"))
+    if extras.emojis and settings.emoji_font_path.is_file():
+        size = round(height * 0.085)
+        line_h = round(style.font_size * height * 1.2)
+        y = height - style.px(style.margin_v, height) - 2 * line_h - size - round(height * 0.01)
+        for t, emoji in extras.emojis:
+            ot = timeline.to_output(t)
+            if ot is None:
+                continue
+            png = render_emoji(emoji, job_dir / "emoji", settings.emoji_font_path)
+            if png is None:
+                continue
+            end = min(ot + 1.6, timeline.duration)
+            out.append(
+                Overlay(png, ot, end, "image", x=(width - size) // 2, y=max(0, y), width=size)
+            )
+    return out
+
+
 def plan_crop(
     source: Path,
     job_dir: Path,
@@ -249,16 +289,28 @@ def render_clip(
     settings: Settings,
     has_audio: bool = True,
     overlays: Sequence[Overlay] = (),
+    extras: ClipExtras | None = None,
 ) -> RenderResult:
     width, height = settings.output_width, settings.output_height
     video, thumb, subs = clip_paths(job_dir, spec.index, spec.style)
     style = get_style(spec.style)
-    timeline = Timeline.with_cuts(spec.start, spec.end, spec.cuts)
-    clip_words = timeline.map_words([w for w in words if w.end > spec.start and w.start < spec.end])
+    try:
+        timeline = Timeline.with_cuts(spec.start, spec.end, spec.cuts)
+    except ValueError as exc:
+        raise RenderError(str(exc), user_message="You removed everything in this clip.") from exc
+    source_words = [w for w in words if w.end > spec.start and w.start < spec.end]
+    mapped = timeline.map_words_indexed(source_words)
+    clip_words = [w for _, w in mapped]
+    colors = [extras.highlights.get(source_words[i].start) for i, _ in mapped] if extras else None
+    overlays = [
+        *overlays,
+        *extra_overlays(extras, timeline, job_dir, style=style, settings=settings),
+    ]
     ass = generate_ass(
         clip_words,
         clip_start=0.0,
         clip_end=timeline.duration,
+        colors=colors,
         style=style,
         width=width,
         height=height,
@@ -312,6 +364,8 @@ def render_clips(
     src_size: tuple[int, int],
     settings: Settings,
     on_done: Callable[[RenderResult], None] | None = None,
+    has_audio: bool = True,
+    extras: dict[int, ClipExtras] | None = None,
 ) -> list[RenderResult]:
     """Rendrer klipp parallelt (maks `RENDER_CONCURRENCY`). Feiler bare hvis alle feiler."""
     job_id, step = job_id_var.get(), step_var.get()
@@ -320,7 +374,16 @@ def render_clips(
         # Kopier loggkonteksten inn i arbeidertråden.
         t1, t2 = job_id_var.set(job_id), step_var.set(step)
         try:
-            return render_clip(source, job_dir, spec, words, src_size=src_size, settings=settings)
+            return render_clip(
+                source,
+                job_dir,
+                spec,
+                words,
+                src_size=src_size,
+                settings=settings,
+                has_audio=has_audio,
+                extras=(extras or {}).get(spec.index),
+            )
         except KlippError as exc:
             log.error("clip render failed", extra={"clip": spec.index, "detail": exc.detail})
             return RenderResult(spec.index, None, None, 0, 0, error=exc.user_message)

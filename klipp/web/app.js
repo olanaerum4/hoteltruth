@@ -7,6 +7,7 @@ const STEP_LABELS = {
   extract_audio: "Extracting audio",
   transcribe: "Transcribing",
   select: "Picking moments",
+  enrich: "Emojis & B-roll",
   render: "Making clips",
   done: "Done",
 };
@@ -17,6 +18,7 @@ const STATUS_TEXT = {
   extract_audio: "Extracting the audio track …",
   transcribe: "Transcribing speech with timestamps – this usually takes longest …",
   select: "The AI editor is looking for the best moments …",
+  enrich: "Adding colors, emojis and B-roll …",
   render: "Cutting, cropping and burning in captions …",
   done: "Done!",
 };
@@ -155,6 +157,25 @@ function initLanding() {
 
 /* ---------------------------------------------------------------- Job page */
 
+let creditsLoaded = false;
+function showCredits() {
+  if (creditsLoaded) return;
+  creditsLoaded = true;
+  api("/api/config").then((cfg) => {
+    const c = cfg.broll_credit;
+    const el = document.getElementById("credits");
+    if (!c || !el) return;
+    el.textContent = "B-roll videos may come from ";
+    const a = document.createElement("a");
+    a.href = c.url;
+    a.rel = "noopener";
+    a.target = "_blank";
+    a.textContent = c.name;
+    el.append(a, ".");
+    el.hidden = false;
+  }).catch(() => {});
+}
+
 function initJob() {
   const id = new URLSearchParams(location.search).get("id");
   const clipState = new Map(); // indeks -> {el, version}
@@ -218,6 +239,7 @@ function initJob() {
 
     $("#results").hidden = job.clips.length === 0 && job.status !== "succeeded";
     $("#results-empty").hidden = job.clips.length > 0;
+    showCredits();
     job.clips.forEach((clip) => renderClip(job, clip));
   }
 

@@ -80,8 +80,12 @@ class Timeline:
 
     def map_words(self, words: Sequence[Word]) -> list[Word]:
         """Ord som overlever kuttene, med tider i utdatatid."""
-        out: list[Word] = []
-        for w in words:
+        return [w for _, w in self.map_words_indexed(words)]
+
+    def map_words_indexed(self, words: Sequence[Word]) -> list[tuple[int, Word]]:
+        """Som `map_words`, men med indeksen til ordet i `words`."""
+        out: list[tuple[int, Word]] = []
+        for i, w in enumerate(words):
             mid = (w.start + w.end) / 2
             if self.to_output(mid) is None:
                 continue
@@ -89,5 +93,5 @@ class Timeline:
             e = self.to_output_clamped(w.end)
             if e - s < 0.05:
                 e = s + 0.05
-            out.append(Word(w.text, s, e, w.probability))
+            out.append((i, Word(w.text, s, e, w.probability)))
         return out

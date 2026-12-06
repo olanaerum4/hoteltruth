@@ -333,6 +333,14 @@ class FakeLLMClient:
         import json
 
         prompt = messages[0]["content"]
+        if _CLIP_HEAD.match(prompt):
+            text = json.dumps(_fake_enrichment(prompt), ensure_ascii=False)
+            return LLMResponse(
+                text=text,
+                input_tokens=len(system + prompt) // 4,
+                output_tokens=len(text) // 4,
+                model="fake",
+            )
         m = _LIMITS.search(prompt)
         lo, hi, count = (
             (float(m.group(1)), float(m.group(2)), int(m.group(3))) if m else (15.0, 60.0, 3)
@@ -380,6 +388,32 @@ class FakeLLMClient:
             output_tokens=len(text) // 4,
             model="fake",
         )
+
+
+_CLIP_HEAD = re.compile(r"^Clip (\d+) \(", re.M)
+_WORD = re.compile(r"\[(\d+)(?:@(\d+(?:\.\d+)?))?\]")
+
+
+def _fake_enrichment(prompt: str) -> dict[str, Any]:
+    """Deterministisk berikelse for demo/test: farger, én emoji og ett B-roll-forslag."""
+    colors = ["yellow", "green", "red", "cyan", "pink"]
+    clips = []
+    blocks = _CLIP_HEAD.split(prompt)[1:]
+    for num, body in zip(blocks[0::2], blocks[1::2], strict=False):
+        idx = [int(m.group(1)) for m in _WORD.finditer(body)]
+        times = {int(m.group(1)): float(m.group(2)) for m in _WORD.finditer(body) if m.group(2)}
+        n = len(idx)
+        highlights = [{"word": i, "color": colors[(i // 7) % len(colors)]} for i in range(3, n, 7)]
+        emoji_word = next((i for i, t in sorted(times.items()) if t >= 2.5), None)
+        emojis = [{"word": emoji_word + 1, "emoji": "🔥"}] if emoji_word is not None else []
+        broll_word = next((i for i, t in sorted(times.items()) if t >= 4), None)
+        broll = (
+            [{"start_word": broll_word, "end_word": broll_word + 6, "query": "city skyline"}]
+            if broll_word is not None and broll_word + 6 < n - 8
+            else []
+        )
+        clips.append({"clip": int(num), "highlights": highlights, "emojis": emojis, "broll": broll})
+    return {"clips": clips}
 
 
 class ScriptedLLMClient:

@@ -15,7 +15,7 @@ from core.errors import KlippError, RenderError
 from core.ingest import find_source
 from core.llm.client import get_llm_client
 from core.logging import job_context, step_context
-from core.pipeline import JobInput, Pipeline
+from core.pipeline import JobInput, Pipeline, load_job_extras
 from core.probe import probe
 from core.render.render import ClipSpec, render_clip
 from core.storage import get_storage
@@ -139,7 +139,14 @@ def rerender(job_id: str, index: int, style: str, settings: Settings) -> bool:
             info = probe(source)
             words = Transcript.load(transcript_path).words
             result = render_clip(
-                source, job_dir, spec, words, src_size=info.display_size, settings=settings
+                source,
+                job_dir,
+                spec,
+                words,
+                src_size=info.display_size,
+                settings=settings,
+                has_audio=info.has_audio,
+                extras=load_job_extras(job_dir).get(index),
             )
         except KlippError as exc:
             log.error("rerender failed", extra={"detail": exc.detail})

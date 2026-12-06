@@ -4,6 +4,7 @@ Standard: whisper og LLM mockes (fake-backends). Med --run-real-models brukes
 faster-whisper (tiny) og Anthropic (krever ANTHROPIC_API_KEY).
 """
 
+import json
 import os
 import shutil
 from datetime import UTC, datetime, timedelta
@@ -74,8 +75,16 @@ def test_full_pipeline(pipeline_settings, sample_video):
         assert info.duration == pytest.approx(clip.duration, abs=0.25)
         assert storage.path(clip.thumb_key).stat().st_size > 0
     job_dir = storage.job_dir(job_id)
-    for name in ("audio.wav", "transcript.json", "moments.json", "meta.json"):
+    for name in ("audio.wav", "transcript.json", "moments.json", "meta.json", "enrich.json"):
         assert (job_dir / name).exists()
+    # Berikelsen (fake LLM) ga fargede ord i undertekstene, og emojier hvis fonten finnes
+    enrich = json.loads((job_dir / "enrich.json").read_text())
+    assert any(c["highlights"] for c in enrich.values())
+    ass = next((job_dir / "subs").glob("*.ass")).read_text()
+    assert "\\c&H006EFF3D}" in ass  # grønt nøkkelord
+    if s.emoji_font_path.is_file():
+        assert list((job_dir / "emoji").glob("*.png"))
+    assert job.llm_calls >= 2  # valg + berikelse
 
 
 def test_rerun_is_idempotent(pipeline_settings, sample_video, monkeypatch):
@@ -244,3 +253,31 @@ def test_celery_tasks_eager(pipeline_settings, sample_video, monkeypatch):
         assert _job(s, url_job).status == JobStatus.SUCCEEDED
     finally:
         tasks.celery_app.conf.task_always_eager = False
+
+
+def test_pipeline_with_broll(pipeline_settings, sample_video, monkeypatch):
+    """B-roll-forslaget fra (fake) LLM søkes opp, lastes ned og legges inn i klippet."""
+    from core import broll, pipeline
+
+    class Stub:
+        name = "stub"
+
+        def search(self, query):
+            assert query == "city skyline"
+            return [broll.StockVideo("https://videos.pexels.com/x.mp4", 1080, 1920, 20, "stub")]
+
+    def fake_download(url, dest, client):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(sample_video, dest)
+        return dest
+
+    monkeypatch.setattr(pipeline, "get_provider", lambda s: Stub())
+    monkeypatch.setattr(broll, "download", fake_download)
+    s = pipeline_settings
+    job_id = _upload_job(s, sample_video)
+    assert tasks.run_job(job_id, s) == JobStatus.SUCCEEDED
+    job_dir = LocalStorage(s.storage_root).job_dir(job_id)
+    enrich = json.loads((job_dir / "enrich.json").read_text())
+    files = [b["file"] for c in enrich.values() for b in c["broll"] if b["file"]]
+    assert files and all((job_dir / f).is_file() for f in files)
+    assert all(c.status == ClipStatus.READY for c in _job(s, job_id).clips)

@@ -13,11 +13,13 @@ from pathlib import Path
 from typing import Protocol
 
 from core.audio import extract_audio
+from core.broll import fetch_broll, get_provider
 from core.config import Settings
-from core.errors import InputValidationError
+from core.errors import InputValidationError, KlippError
 from core.ingest import download_url, find_source
 from core.llm.budget import LLMBudget
 from core.llm.client import LLMClient
+from core.llm.enrich import ClipExtras, dump_extras, enrich_clips, load_extras
 from core.llm.select import select_moments
 from core.llm.validate import Moment
 from core.logging import step_context
@@ -35,7 +37,8 @@ PROGRESS = {
     "extract_audio": 0.18,
     "transcribe": 0.22,
     "select": 0.55,
-    "render": 0.65,
+    "enrich": 0.62,
+    "render": 0.68,
     "done": 1.0,
 }
 
@@ -84,7 +87,8 @@ class Pipeline:
         audio = self._extract_audio(source, job_dir)
         transcript = self._transcribe(audio, job_dir)
         moments = self._select(transcript, job_dir)
-        results = self._render(source, job_dir, info, transcript, moments)
+        extras = self._enrich(transcript, moments, job_dir)
+        results = self._render(source, job_dir, info, transcript, moments, extras)
         self.reporter.step("done", PROGRESS["done"])
         return results
 
@@ -170,12 +174,53 @@ class Pipeline:
                     max_output_tokens=s.llm_max_output_tokens,
                     chunk_seconds=s.llm_chunk_seconds,
                     overlap_seconds=s.llm_chunk_overlap_seconds,
-                    structured_output=s.llm_backend == "anthropic",
+                    structured_output=s.llm_backend != "fake",
                 )
             finally:
                 self.reporter.llm_usage(budget)
             atomic_write_text(path, json.dumps([m.to_dict() for m in moments], ensure_ascii=False))
             return moments
+
+    def _enrich(
+        self, transcript: Transcript, moments: list[Moment], job_dir: Path
+    ) -> dict[int, ClipExtras]:
+        """Fargede nøkkelord, emojier og B-roll. Feil her stopper aldri jobben."""
+        s = self.settings
+        provider = get_provider(s) if s.broll_max_per_clip else None
+        if not s.caption_extras and provider is None:
+            return {}
+        self.reporter.step("enrich", PROGRESS["enrich"])
+        with step_context("enrich", log):
+            path = job_dir / "enrich.json"
+            if path.is_file():
+                extras = load_extras(json.loads(path.read_text(encoding="utf-8")))
+            else:
+                budget = LLMBudget(max_calls=2, max_tokens=s.llm_max_tokens_per_job)
+                try:
+                    extras = enrich_clips(
+                        moments,
+                        transcript.words,
+                        self.llm_factory(),
+                        budget,
+                        max_broll=s.broll_max_per_clip if provider else 0,
+                        structured_output=s.llm_backend != "fake",
+                    )
+                except KlippError as exc:
+                    log.warning(
+                        "enrichment failed, continuing without", extra={"detail": exc.detail}
+                    )
+                    extras = {}
+                finally:
+                    self.reporter.llm_usage(budget)
+            if not s.caption_extras:
+                for ex in extras.values():
+                    ex.highlights.clear()
+                    ex.emojis.clear()
+            if provider is not None:
+                stats = fetch_broll(extras, job_dir, provider, target_height=s.output_height)
+                log.info("broll fetched", extra=stats)
+            atomic_write_text(path, json.dumps(dump_extras(extras), ensure_ascii=False))
+            return extras
 
     def _render(
         self,
@@ -184,6 +229,7 @@ class Pipeline:
         info: MediaInfo,
         transcript: Transcript,
         moments: list[Moment],
+        extras: dict[int, ClipExtras] | None = None,
     ) -> list[RenderResult]:
         self.reporter.step("render", PROGRESS["render"])
         with step_context("render", log):
@@ -211,6 +257,8 @@ class Pipeline:
                 src_size=info.display_size,
                 settings=self.settings,
                 on_done=on_done,
+                has_audio=info.has_audio,
+                extras=extras,
             )
 
 
@@ -222,3 +270,14 @@ def _read_json(path: Path) -> dict[str, object]:
     except (OSError, json.JSONDecodeError):
         return {}
     return data if isinstance(data, dict) else {}
+
+
+def load_job_extras(job_dir: Path) -> dict[int, ClipExtras]:
+    """Berikelsen for en jobb (tom hvis den mangler), brukt ved ny rendering."""
+    path = job_dir / "enrich.json"
+    if not path.is_file():
+        return {}
+    try:
+        return load_extras(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}

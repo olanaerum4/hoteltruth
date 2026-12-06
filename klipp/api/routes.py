@@ -17,6 +17,7 @@ from api.dispatch import Dispatcher
 from api.ratelimit import SlidingWindowRateLimiter
 from api.schemas import ClipOut, ErrorOut, JobOut, RerenderIn
 from core import metrics
+from core.broll import CREDITS, provider_name
 from core.config import Settings
 from core.errors import InputValidationError
 from core.ingest import save_stream, sniff_mime, upload_extension, validate_url
@@ -240,7 +241,16 @@ def public_config(settings: SettingsDep) -> dict[str, object]:
         "clip_max_seconds": settings.clip_max_seconds,
         "subtitle_styles": ["bold", "clean", "karaoke"],
         "default_subtitle_style": settings.default_subtitle_style,
+        "broll_credit": _broll_credit(settings),
     }
+
+
+def _broll_credit(settings: Settings) -> dict[str, str] | None:
+    name = provider_name(settings)
+    if name is None:
+        return None
+    label, url = CREDITS[name]
+    return {"name": label, "url": url}
 
 
 @router.get("/jobs/{job_id}", response_model=JobOut)

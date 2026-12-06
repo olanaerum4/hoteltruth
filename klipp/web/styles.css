@@ -272,3 +272,5 @@ details p { margin: .6rem 0 0; color: var(--muted); }
   .screen { border-radius: 17px; }
   .cap { font-size: .6rem; }
 }
+
+.credits { font-size: .85rem; margin-top: 1rem; }

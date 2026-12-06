@@ -76,6 +76,14 @@ class Settings(BaseSettings):
     # face = følg ansiktet (MediaPipe), center = alltid midt i bildet
     crop_mode: Literal["face", "center"] = "face"
     face_model_path: Path = Path("./data/models/blaze_face_short_range.tflite")
+    # Fargede nøkkelord og emojier valgt av AI-redaktøren (ett ekstra, billig LLM-kall)
+    caption_extras: bool = True
+    emoji_font_path: Path = Path("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf")
+    # B-roll fra stockvideo: auto = Pexels hvis nøkkel finnes, ellers Pixabay, ellers av
+    broll_provider: Literal["auto", "pexels", "pixabay", "none"] = "auto"
+    broll_max_per_clip: int = Field(default=2, ge=0, le=5)
+    pexels_api_key: SecretStr | None = None
+    pixabay_api_key: SecretStr | None = None
     subtitle_font: str = "DejaVu Sans"
 
     # Lagring
@@ -105,6 +113,8 @@ class Settings(BaseSettings):
         "anthropic_api_key",
         "openai_api_key",
         "gemini_api_key",
+        "pexels_api_key",
+        "pixabay_api_key",
         "llm_fallback_backend",
         mode="before",
     )
