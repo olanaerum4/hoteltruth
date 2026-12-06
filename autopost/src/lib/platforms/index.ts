@@ -10,8 +10,11 @@ import { youtube } from "./youtube";
 import { facebook } from "./facebook";
 import { linkedin } from "./linkedin";
 
+/** Platforms that are implemented but not offered in the UI for now (e.g. X: the paid API isn't worth it yet). */
+const HIDDEN: PlatformId[] = ["x"];
+
 /** Registry — order here is the order shown in the UI. */
-export const platforms: PlatformDefinition[] = [
+const registry: PlatformDefinition[] = [
   tiktok,
   instagram,
   youtube,
@@ -24,14 +27,18 @@ export const platforms: PlatformDefinition[] = [
   mastodon,
 ];
 
-const byId = new Map(platforms.map((p) => [p.id, p]));
+/** Visible platforms (UI + new posts). */
+export const platforms: PlatformDefinition[] = registry.filter((p) => !HIDDEN.includes(p.id));
+
+// Hidden platforms stay resolvable so existing deliveries and accounts keep working.
+const byId = new Map(registry.map((p) => [p.id, p]));
 
 export function getPlatform(id: string): PlatformDefinition | undefined {
   return byId.get(id as PlatformId);
 }
 
 export function isPlatformId(id: string): id is PlatformId {
-  return byId.has(id as PlatformId);
+  return platforms.some((p) => p.id === id);
 }
 
 /** Serializable subset for client components. */

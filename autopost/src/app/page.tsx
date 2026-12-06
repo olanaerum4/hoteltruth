@@ -86,7 +86,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
           </h1>
           <p className="mt-6 max-w-md text-lg leading-relaxed text-slate-600">
             Upload a video or photo, write the caption, pick a time. Postkite publishes it to TikTok, Instagram, YouTube and
-            seven other networks for you.
+            six other networks for you.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Button asChild size="lg" className="h-12 rounded-lg px-6 text-base">
@@ -97,10 +97,10 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
             </a>
           </div>
           <div className="mt-12 flex items-center gap-5 text-slate-400">
-            {["tiktok", "instagram", "youtube", "facebook", "x", "linkedin"].map((id) => (
+            {["tiktok", "instagram", "youtube", "facebook", "linkedin", "discord"].map((id) => (
               <PlatformLogo key={id} id={id} mono className="size-5" />
             ))}
-            <span className="text-xs">+4 more</span>
+            <span className="text-xs">+3 more</span>
           </div>
         </div>
         <ProductMockup />
@@ -127,7 +127,7 @@ export default async function LandingPage({ searchParams }: PageProps<"/">) {
       <section id="platforms" className="bg-[#f6f5f3]">
         <div className="mx-auto max-w-6xl px-6 py-24">
           <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-            <h2 className="text-3xl font-semibold md:text-4xl">Ten networks, one form</h2>
+            <h2 className="text-3xl font-semibold md:text-4xl">Nine networks, one form</h2>
             <p className="max-w-sm text-slate-600">What each platform accepts – Postkite checks this for you before anything is sent.</p>
           </div>
           <div className="overflow-x-auto rounded-xl border bg-white">
