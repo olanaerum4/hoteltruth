@@ -33,6 +33,7 @@ class SubtitleStyle:
     highlight: Literal["none", "color", "pop"]
     highlight_color: str = "#FFE600"
     border_style: int = 1  # 1 = kontur + skygge, 3 = boks bak teksten
+    alignment: int = 2  # ASS numpad: 2 = nede i midten, 5 = midten, 8 = oppe i midten
 
     def px(self, fraction: float, height: int) -> int:
         return max(1, round(fraction * height))

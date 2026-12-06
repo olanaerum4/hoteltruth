@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from api.auth import CsrfMiddleware
 from api.auth import router as auth_router
 from api.dispatch import CeleryDispatcher, Dispatcher
+from api.editor import router as editor_router
 from api.limits import BodyTooLarge, MaxBodySizeMiddleware
 from api.ratelimit import SlidingWindowRateLimiter
 from api.routes import router
@@ -48,6 +49,7 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
     app.add_middleware(CsrfMiddleware, trusted_hosts=settings.trusted_origin_hosts)
     app.include_router(router)
     app.include_router(auth_router)
+    app.include_router(editor_router)
 
     @app.exception_handler(BodyTooLarge)
     async def _too_large(_: Request, __: BodyTooLarge) -> JSONResponse:

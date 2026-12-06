@@ -12,7 +12,7 @@ import unicodedata
 from core.errors import InputValidationError
 
 # Bare nøkler i dette mønsteret kan serveres via signerte lenker.
-SERVABLE_KEY = re.compile(r"^jobs/[0-9a-f]{32}/(clips|thumbs)/[A-Za-z0-9_.-]{1,100}$")
+SERVABLE_KEY = re.compile(r"^jobs/[0-9a-f]{32}/(clips|thumbs|preview)/[A-Za-z0-9_.-]{1,100}$")
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 _TRANSLIT = str.maketrans({"æ": "ae", "Æ": "AE", "ø": "o", "Ø": "O", "ß": "ss", "đ": "d", "ł": "l"})
 

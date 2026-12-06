@@ -66,8 +66,8 @@ def serialize_job(job: Job, settings: Settings) -> JobOut:
                 hook=c.hook,
                 reason=c.reason,
                 score=c.score,
-                start=c.start,
-                end=c.end,
+                start=c.bounds[0],
+                end=c.bounds[1],
                 duration=c.duration,
                 subtitle_style=c.subtitle_style,
                 status=c.status,
@@ -81,7 +81,7 @@ def serialize_job(job: Job, settings: Settings) -> JobOut:
                 if ready
                 else None,
                 error=c.error_message,
-                edited=bool(c.cut_list),
+                edited=bool(c.cut_list) or bool(c.edits),
             )
         )
     error = (

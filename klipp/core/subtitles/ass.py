@@ -140,7 +140,43 @@ def _cue_text(cue: Cue, style: SubtitleStyle, active: int | None) -> str:
     return "\\N".join(" ".join(rendered[i] for i in line) for line in lines)
 
 
-def build_header(style: SubtitleStyle, width: int, height: int, font: str) -> str:
+HOOK_SECONDS = 3.5
+
+
+def _hook_style_line(width: int, height: int, font: str) -> str:
+    """Stil for krok-tittelen: stor, fet tekst i en mørk boks øverst."""
+    margin_h = round(width * 0.08)
+    fields = [
+        "Hook",
+        font.replace(",", " "),
+        str(round(height * 0.042)),
+        ass_color("#FFFFFF"),
+        ass_color("#FFFFFF"),
+        ass_color("#111111"),
+        ass_color("#111111", 40),
+        "-1",
+        "0",
+        "0",
+        "0",
+        "100",
+        "100",
+        "0",
+        "0",
+        "3",
+        str(round(height * 0.012)),
+        "0",
+        "8",
+        str(margin_h),
+        str(margin_h),
+        str(round(height * 0.06)),
+        "1",
+    ]
+    return f"Style: {','.join(fields)}\n"
+
+
+def build_header(
+    style: SubtitleStyle, width: int, height: int, font: str, *, hook: bool = False
+) -> str:
     size = style.px(style.font_size, height)
     outline = style.px(style.outline, height) if style.outline else 0
     shadow = style.px(style.shadow, height) if style.shadow else 0
@@ -165,7 +201,7 @@ def build_header(style: SubtitleStyle, width: int, height: int, font: str) -> st
         str(style.border_style),
         str(outline),
         str(shadow),
-        "2",
+        str(style.alignment),
         str(margin_h),
         str(margin_h),
         str(margin_v),
@@ -184,7 +220,9 @@ def build_header(style: SubtitleStyle, width: int, height: int, font: str) -> st
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding\n"
-        f"Style: {','.join(fields)}\n\n"
+        f"Style: {','.join(fields)}\n"
+        + (_hook_style_line(width, height, font) if hook else "")
+        + "\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
@@ -204,11 +242,13 @@ def generate_ass(
     height: int,
     font: str = "DejaVu Sans",
     colors: Sequence[str | None] | None = None,
+    hook_title: str = "",
 ) -> str:
     """Lager en komplett ASS-fil for ett klipp. Tider er relative til klippets start.
 
     `colors` (valgfri, samme lengde som `words`) gir enkeltord en fast farge, for
-    eksempel nøkkelord som AI-redaktøren har valgt ut.
+    eksempel nøkkelord som AI-redaktøren har valgt ut. `hook_title` vises øverst
+    de første sekundene.
     """
     duration = clip_end - clip_start
     inside: list[Word] = []
@@ -226,7 +266,16 @@ def generate_ass(
         Cue(c.words, c.start, c.end, tuple(color_of.get(id(w)) for w in c.words))
         for c in group_words(inside, max_chars=style.max_chars_per_line, max_lines=style.max_lines)
     ]
-    out = [build_header(style, width, height, font)]
+    hook = escape_text(hook_title)
+    out = [build_header(style, width, height, font, hook=bool(hook))]
+    if hook:
+        end = min(HOOK_SECONDS, duration)
+        tokens = hook.split()
+        hook = "\\N".join(" ".join(tokens[i] for i in line) for line in wrap(tokens, 22, 3))
+        out.append(
+            f"Dialogue: 1,{format_time(0)},{format_time(end)},Hook,,0,0,0,,"
+            f"{{\\fad(150,250)}}{hook}\n"
+        )
     for cue in cues:
         cue_end = min(cue.end, duration)
         if style.highlight == "none":

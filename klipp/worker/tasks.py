@@ -18,6 +18,7 @@ from core.llm.client import get_llm_client
 from core.logging import job_context, step_context
 from core.pipeline import JobInput, Pipeline, load_job_extras
 from core.probe import probe
+from core.render.edits import ClipEdits, trim_bounds
 from core.render.render import ClipSpec, render_clip
 from core.storage import get_storage
 from core.transcribe import get_transcriber
@@ -173,10 +174,12 @@ def rerender(job_id: str, index: int, style: str, settings: Settings) -> bool:
                 clip = repo.get_clip(s, job_id, index)
                 if clip is None:
                     return False
+                edits = ClipEdits.from_json(clip.edits)
+                start, end = trim_bounds(edits, clip.start, clip.end)
                 spec = ClipSpec(
                     index=index,
-                    start=clip.start,
-                    end=clip.end,
+                    start=start,
+                    end=end,
                     style=style,
                     cuts=tuple(clip.cut_list),
                 )
@@ -191,6 +194,7 @@ def rerender(job_id: str, index: int, style: str, settings: Settings) -> bool:
                 settings=settings,
                 has_audio=info.has_audio,
                 extras=load_job_extras(job_dir).get(index),
+                edits=edits,
             )
         except KlippError as exc:
             log.error("rerender failed", extra={"detail": exc.detail})
