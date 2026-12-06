@@ -72,6 +72,18 @@ class Settings(BaseSettings):
 
     # Inndata
     max_upload_mb: int = Field(default=2048, ge=1)
+    # Nedlasting fra lenker. Skyservere blir ofte stoppet av YouTube; en proxy med
+    # «hjemme-adresser» (f.eks. http://bruker:passord@vert:port) løser det.
+    ytdlp_proxy: SecretStr | None = None
+    # Innholdet i en cookies.txt (Netscape-format) fra en egen YouTube-konto, rett
+    # eller base64-kodet. Gratis alternativ til proxy; bruk aldri en personlig konto.
+    ytdlp_cookies: SecretStr | None = None
+    # Vid Kraken (betalt API) henter YouTube-videoer forbi botsjekken. Med nøkkel
+    # brukes det først for YouTube-lenker; yt-dlp er reserve.
+    vidkraken_api_key: SecretStr | None = None
+    vidkraken_base_url: str = "https://vidkraken.com/api/v2"
+    vidkraken_timeout_seconds: float = Field(default=900, gt=0)
+    ytdlp_max_height: int = Field(default=1080, ge=144)
     max_video_seconds: float = Field(default=3 * 3600, gt=0)
     min_video_seconds: float = Field(default=20, ge=1)
     download_timeout_seconds: int = Field(default=900, ge=10)
@@ -156,6 +168,9 @@ class Settings(BaseSettings):
         "smtp_host",
         "smtp_user",
         "smtp_password",
+        "ytdlp_proxy",
+        "ytdlp_cookies",
+        "vidkraken_api_key",
         mode="before",
     )
     @classmethod

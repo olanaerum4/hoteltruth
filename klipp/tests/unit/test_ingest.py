@@ -124,6 +124,10 @@ class FakeYDL:
             raise RuntimeError("Read timed out")
         if b == "404":
             raise RuntimeError("HTTP Error 404: Not Found")
+        if b == "bot":
+            raise RuntimeError(
+                "ERROR: [youtube] abc: Sign in to confirm you\u2019re not a bot. Use --cookies"
+            )
         if b == "none":
             return None
         out = Path(self.opts["outtmpl"].replace("%(ext)s", "webm"))
@@ -155,6 +159,7 @@ def test_download_ok(tmp_path, s):
         ("live", DownloadError, "Live streams"),
         ("timeout", TransientDownloadError, "download"),
         ("404", DownloadError, "download"),
+        ("bot", DownloadError, "upload the file"),
         ("none", DownloadError, "download"),
     ],
 )
@@ -168,3 +173,53 @@ def test_download_errors(tmp_path, s, behaviour, exc, msg):
 
 def test_find_source_none(tmp_path):
     assert find_source(tmp_path) is None
+
+
+def test_download_uses_proxy_and_hides_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("YTDLP_PROXY", "http://user:hemmelig@proxy.example:8000")
+    monkeypatch.setenv("YTDLP_MAX_HEIGHT", "720")
+    from core.config import Settings
+
+    s = Settings(_env_file=None)
+    proxy = "http://user:hemmelig@proxy.example:8000"
+
+    class ProxyYDL(FakeYDL):
+        def extract_info(self, url, download):
+            raise RuntimeError(f"Unable to connect to {proxy}: Sign in to confirm you're not a bot")
+
+    with pytest.raises(DownloadError) as ei:
+        download_url("https://example.com/v", tmp_path, s, ydl_factory=ProxyYDL)
+    assert FakeYDL.last_opts["proxy"] == proxy
+    assert "height<=720" in FakeYDL.last_opts["format"]
+    assert "hemmelig" not in str(ei.value) and "hemmelig" not in repr(ei.value)
+    assert ei.value.__cause__ is None
+    assert "upload the file" in ei.value.user_message
+    assert "hemmelig" not in repr(s)
+
+
+def test_download_uses_cookies_and_removes_them(tmp_path, monkeypatch):
+    import base64
+
+    raw = ".youtube.com\tTRUE\t/\tTRUE\t0\tSID\themmelig"
+    seen = {}
+
+    class CookieYDL(FakeYDL):
+        def extract_info(self, url, download):
+            path = Path(self.opts["cookiefile"])
+            seen["path"] = path
+            seen["text"] = path.read_text()
+            seen["mode"] = path.stat().st_mode & 0o777
+            return super().extract_info(url, download)
+
+    from core.config import Settings
+
+    for value in (raw, base64.b64encode(raw.encode()).decode()):
+        monkeypatch.setenv("YTDLP_COOKIES", value)
+        s = Settings(_env_file=None)
+        FakeYDL.behaviour = "ok"
+        download_url("https://example.com/v", tmp_path / value[:4], s, ydl_factory=CookieYDL)
+        assert seen["text"].startswith("# Netscape HTTP Cookie File")
+        assert "SID\themmelig" in seen["text"]
+        assert seen["mode"] == 0o600
+        assert not seen["path"].exists()
+        assert "hemmelig" not in repr(s)

@@ -68,6 +68,39 @@ Trykk **Deploy** (eller vent, Railway bygger ofte av seg selv etter endringene).
 - Hver gang noe slås sammen inn i `main` på GitHub, bygger Railway en ny versjon.
 - Gamle videoer slettes etter 48 timer.
 
+## YouTube-lenker
+
+YouTube stopper ofte nedlastinger fra skyservere som Railway («Sign in to confirm you're not a bot»). Opplasting av filer virker alltid. For lenker finnes to løsninger, og begge kan brukes samtidig:
+
+**YouTubes vilkår forbyr nedlasting uten tillatelse, uansett metode.** Brukerne bekrefter at de eier videoen eller har lov til å bruke den, men ansvaret for tjenesten er ditt.
+
+### Enklest: Vid Kraken (API, gratis prøve)
+
+Vid Kraken henter YouTube-videoer for Snipt og håndterer botsjekken selv. Ingen cookies eller proxy.
+
+1. Lag en konto på <https://vidkraken.com>. Gratisnivået gir 10 nedlastinger og 10 GB, én gang. Betalte planer starter på 99 $ i måneden.
+2. Kopier API-nøkkelen fra dashbordet og legg den inn under **Variables** som `VIDKRAKEN_API_KEY`.
+
+Med nøkkelen går YouTube-lenker først via Vid Kraken. Er kvoten brukt opp eller tjenesten nede, prøver Snipt cookies og proxy (A og B under), hvis de er satt opp. `YTDLP_MAX_HEIGHT=720` gir 720p og omtrent halv trafikk.
+
+### A. Cookies fra en egen YouTube-konto (gratis)
+
+1. Lag en **ny Google-konto** bare for dette. Bruk aldri din personlige konto, for YouTube kan stenge den.
+2. Åpne et **privat vindu** i Chrome eller Firefox og logg inn på youtube.com med den nye kontoen.
+3. Installer utvidelsen **«Get cookies.txt LOCALLY»** og eksporter cookies for youtube.com.
+4. Lukk det private vinduet **uten å logge ut**. Utlogging gjør cookiene ugyldige.
+5. Åpne filen, kopier alt innholdet og legg det inn i Railway under **Variables** som `YTDLP_COOKIES`.
+
+Cookiene varer vanligvis i uker til måneder. Når YouTube-lenker slutter å virke, gjentar du stegene.
+
+### B. Proxy (betalt, mest stabil)
+
+1. Kjøp en proxy av typen «residential» eller «static residential/ISP». Du får en adresse på formen `http://bruker:passord@vert:port`.
+2. Legg den inn under **Variables**: `YTDLP_PROXY=http://bruker:passord@vert:port`
+3. Valgfritt: `YTDLP_MAX_HEIGHT=720` halverer trafikken. Klippene blir litt mindre skarpe.
+
+**Pris:** per GB (en 10 minutters video i 1080p er ofte 200–400 MB, i 720p omtrent halvparten) eller fast pris per adresse per måned med fri trafikk.
+
 ## Eget domene (valgfritt)
 
 **Settings → Networking → Custom Domain** → skriv inn for eksempel `snipt.no`. Railway viser en CNAME-post som du legger inn hos domeneleverandøren. Legg deretter til variabelen `PUBLIC_BASE_URL=https://snipt.no`, så e-poster og betalingslenker peker riktig.

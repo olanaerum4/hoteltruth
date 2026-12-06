@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
+import contextlib
 import ipaddress
 import logging
+import shutil
 import socket
+import tempfile
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -152,6 +157,30 @@ _TRANSIENT_MARKERS = (
 
 
 def download_url(
+    url: str,
+    dest_dir: Path,
+    settings: Settings,
+    *,
+    ydl_factory: Any = None,
+    http_client: Any = None,
+) -> DownloadResult:
+    """Laster ned til `dest_dir/source.<ext>`.
+
+    YouTube-lenker går via Vid Kraken når nøkkelen er satt; er Vid Kraken
+    utilgjengelig (nøkkel, kvote, nede), brukes yt-dlp som reserve.
+    """
+    from core import vidkraken
+
+    if settings.vidkraken_api_key is not None and vidkraken.is_youtube(url):
+        try:
+            path, title = vidkraken.download(url, dest_dir, settings, client=http_client)
+            return DownloadResult(path=path, title=title)
+        except vidkraken.VidKrakenUnavailable as exc:
+            log.warning("Vid Kraken utilgjengelig (%s); prøver yt-dlp", exc)
+    return _download_with_ytdlp(url, dest_dir, settings, ydl_factory=ydl_factory)
+
+
+def _download_with_ytdlp(
     url: str, dest_dir: Path, settings: Settings, *, ydl_factory: Any = None
 ) -> DownloadResult:
     """Laster ned med yt-dlp til `dest_dir/source.<ext>`."""
@@ -161,6 +190,7 @@ def download_url(
     tmp_dir = dest_dir / ".download"
     tmp_dir.mkdir(exist_ok=True)
     max_seconds = settings.max_video_seconds
+    h = settings.ytdlp_max_height
 
     def _match(info: dict[str, Any], *, incomplete: bool = False) -> str | None:
         if info.get("is_live"):
@@ -171,7 +201,7 @@ def download_url(
         return None
 
     opts: dict[str, Any] = {
-        "format": "bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
+        "format": f"bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b",
         "merge_output_format": "mp4",
         "outtmpl": str(tmp_dir / "download.%(ext)s"),
         "noplaylist": True,
@@ -185,18 +215,32 @@ def download_url(
         "restrictfilenames": True,
         "logger": log,
     }
+    if settings.ytdlp_proxy is not None:
+        opts["proxy"] = settings.ytdlp_proxy.get_secret_value()
+    cookie_dir: str | None = None
+    if settings.ytdlp_cookies is not None:
+        cookie_dir = tempfile.mkdtemp(prefix="snipt-cookies-")
+        cookie_file = Path(cookie_dir) / "cookies.txt"
+        cookie_file.touch(mode=0o600)
+        cookie_file.write_text(_cookie_text(settings.ytdlp_cookies.get_secret_value()))
+        opts["cookiefile"] = str(cookie_file)
     factory = ydl_factory or yt_dlp.YoutubeDL
     try:
         with factory(opts) as ydl:
             info = ydl.extract_info(url, download=True)
     except Exception as exc:
         msg = str(exc)
+        if settings.ytdlp_proxy is not None:
+            msg = msg.replace(settings.ytdlp_proxy.get_secret_value(), "[proxy]")
         reason = _match_reason(msg)
         if reason:
-            raise DownloadError(msg, user_message=reason) from exc
+            raise DownloadError(msg, user_message=reason) from None
         if any(m in msg.lower() for m in _TRANSIENT_MARKERS):
-            raise TransientDownloadError(msg) from exc
-        raise DownloadError(msg) from exc
+            raise TransientDownloadError(msg) from None
+        raise DownloadError(msg) from None
+    finally:
+        if cookie_dir is not None:
+            shutil.rmtree(cookie_dir, ignore_errors=True)
     if info is None:
         raise DownloadError("yt-dlp returnerte ingen info")
     files = sorted(
@@ -218,10 +262,37 @@ def download_url(
     return DownloadResult(path=final, title=str(title)[:500] if title else None)
 
 
+BLOCKED_MESSAGE = (
+    "The video site blocked the download from our server. "
+    "Download the video yourself and upload the file here instead."
+)
+# Tegn på at nettstedet stopper nedlastinger fra skyservere (f.eks. YouTubes
+# «Sign in to confirm you're not a bot»). Å prøve igjen hjelper ikke.
+_BLOCKED_MARKERS = (
+    "confirm you\u2019re not a bot",
+    "confirm you're not a bot",
+    "sign in to confirm",
+    "http error 403",
+)
+
+
+def _cookie_text(value: str) -> str:
+    """Cookies i Netscape-format, limt inn rett eller som base64 (én linje)."""
+    value = value.strip()
+    if "\t" not in value:
+        with contextlib.suppress(binascii.Error, UnicodeDecodeError):
+            value = base64.b64decode(value, validate=True).decode("utf-8")
+    if not value.startswith("# "):
+        value = "# Netscape HTTP Cookie File\n" + value
+    return value + "\n"
+
+
 def _match_reason(msg: str) -> str | None:
     for reason in ("Live streams are not supported.", "The video is too long"):
         if reason in msg:
             return msg[msg.index(reason) :].split("\n")[0]
+    if any(m in msg.lower() for m in _BLOCKED_MARKERS):
+        return BLOCKED_MESSAGE
     return None
 
 
