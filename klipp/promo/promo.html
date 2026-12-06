@@ -1,0 +1,185 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Archivo";src:url("../web/fonts/archivo.woff2") format("woff2-variations");font-weight:100 900;font-stretch:62% 125%}
+@font-face{font-family:"Plex Mono";src:url("../web/fonts/plex-mono-500.woff2") format("woff2");font-weight:500}
+:root{--bg:#fff6ea;--bg2:#ffe9d2;--ink:#1d1534;--ink2:#5d5272;--pink:#ff5ca8;--lime:#c6f35e;--sky:#7fd3ff;--sun:#ffd84a;--orange:#ff8a4c}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);font-family:Archivo,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden}
+.abs{position:absolute}
+.scene{position:absolute;inset:0;opacity:0}
+.mono{font-family:"Plex Mono",monospace;font-weight:500}
+h1{font-weight:900;font-stretch:108%;letter-spacing:-.03em;line-height:1}
+mark{background:var(--pink);color:var(--ink);padding:0 .12em;border-radius:.08em}
+.pill{border:5px solid var(--ink);border-radius:999px;background:#fff;box-shadow:8px 8px 0 var(--ink)}
+.dot{position:absolute;border-radius:50%;border:5px solid var(--ink)}
+/* timeline */
+.tl{position:absolute;left:160px;width:1600px;height:150px;border:6px solid var(--ink);border-radius:26px;background:#fff;box-shadow:12px 12px 0 var(--ink);overflow:hidden}
+.wave{position:absolute;inset:0;display:flex;align-items:center;gap:6px;padding:0 20px}
+.wave i{flex:1;background:#d9d0e6;border-radius:4px}
+.seg{position:absolute;top:14px;bottom:14px;border:6px solid var(--ink);border-radius:16px}
+.segl{position:absolute;font-size:26px;white-space:nowrap}
+.playhead{position:absolute;top:-10px;bottom:-10px;width:6px;background:var(--ink)}
+/* phones */
+.phone{position:absolute;width:360px;height:640px;border:7px solid var(--ink);border-radius:44px;box-shadow:14px 14px 0 var(--ink);overflow:hidden}
+.phone .notch{position:absolute;top:16px;left:50%;width:110px;height:14px;margin-left:-55px;border-radius:99px;background:var(--ink)}
+.phone .meta{position:absolute;top:46px;left:24px;right:24px;display:flex;justify-content:space-between;align-items:center;font-size:24px}
+.phone .meta b{background:var(--ink);color:#fff;border-radius:99px;padding:2px 14px;font-weight:500}
+.phone .who{position:absolute;left:50%;top:150px;width:200px;height:200px;margin-left:-100px;border-radius:50%;border:7px solid var(--ink);background:rgba(255,255,255,.55)}
+.phone .who::after{content:"";position:absolute;left:50%;top:205px;width:300px;height:220px;margin-left:-150px;border-radius:150px 150px 0 0;border:7px solid var(--ink);background:rgba(255,255,255,.55)}
+.cap{position:absolute;left:20px;right:20px;bottom:110px;text-align:center;line-height:1.12}
+.cap span{display:inline-block;margin:0 .14em}
+.c-bold{font-weight:900;font-size:44px;color:#fff;text-shadow:0 0 3px var(--ink),4px 4px 0 var(--ink),-2px -2px 0 var(--ink),2px -2px 0 var(--ink),-2px 2px 0 var(--ink)}
+.c-clean{font-weight:650;font-size:32px;color:#fff}
+.c-clean .box{background:rgba(29,21,52,.85);padding:10px 16px;border-radius:14px;display:inline-block}
+.c-kara{font-weight:900;font-size:42px;color:#fff;text-shadow:0 0 3px var(--ink),4px 4px 0 var(--ink),-2px -2px 0 var(--ink)}
+.c-kara .hl{color:var(--ink);background:#fff;border-radius:8px;padding:0 8px;text-shadow:none}
+.sticker{position:absolute;font-weight:900;font-size:30px;border:5px solid var(--ink);border-radius:999px;padding:12px 28px;box-shadow:6px 6px 0 var(--ink);white-space:nowrap}
+/* steps */
+.card{position:absolute;width:480px;height:430px;border:7px solid var(--ink);border-radius:34px;box-shadow:14px 14px 0 var(--ink);padding:44px}
+.card .num{display:inline-block;font-size:30px;background:#fff;border:5px solid var(--ink);border-radius:99px;padding:4px 20px}
+.card h2{font-size:68px;font-weight:900;font-stretch:108%;letter-spacing:-.03em;margin:34px 0 18px}
+.card p{font-size:32px;line-height:1.3;font-weight:500;color:rgba(29,21,52,.85)}
+.chip{position:absolute;font-weight:800;font-size:44px;border:6px solid var(--ink);border-radius:999px;padding:20px 40px;box-shadow:9px 9px 0 var(--ink);white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:18px;font-weight:900;font-size:52px;border:6px solid var(--ink);border-radius:999px;padding:26px 56px;box-shadow:9px 9px 0 var(--ink);background:var(--sun)}
+.logo{display:flex;align-items:center;gap:30px;font-weight:900;font-stretch:115%;letter-spacing:-.05em}
+.cut{position:relative;width:96px;height:134px;border-radius:22px;background:var(--pink);border:8px solid var(--ink)}
+.cut::after{content:"";position:absolute;left:10px;right:10px;bottom:14px;height:20px;border-radius:10px;background:var(--sun);border:0}
+</style></head><body>
+<div id="stage">
+  <!-- decor -->
+  <div id="decor"></div>
+
+  <!-- S1/S2 timeline -->
+  <div class="scene" id="s1">
+    <h1 class="abs" id="s1t" style="left:160px;top:170px;font-size:120px">Your 2-hour recording…</h1>
+    <h1 class="abs" id="s2t" style="left:160px;top:170px;font-size:120px">…has a few <mark>good minutes</mark> in it.</h1>
+    <div class="abs mono pill" id="fname" style="left:160px;top:470px;font-size:30px;padding:8px 26px;box-shadow:5px 5px 0 var(--ink)">EPISODE_112.mp4</div>
+    <div class="abs mono" id="dur" style="right:160px;top:482px;font-size:30px">00:00</div>
+    <div class="tl" id="tl" style="top:550px"><div class="wave" id="wave"></div>
+      <div class="seg" id="g1" style="left:14%;width:6%;background:var(--pink)"></div>
+      <div class="seg" id="g2" style="left:46%;width:4%;background:var(--sun)"></div>
+      <div class="seg" id="g3" style="left:79%;width:6%;background:var(--lime)"></div>
+      <div class="playhead" id="ph"></div>
+    </div>
+    <div class="segl mono" id="l1" style="top:740px">07:01 – 07:38</div>
+    <div class="segl mono" id="l2" style="top:740px">22:16 – 22:49</div>
+    <div class="segl mono" id="l3" style="top:740px">38:05 – 38:51</div>
+  </div>
+
+  <!-- S3 phones -->
+  <div class="scene" id="s3">
+    <h1 class="abs" id="s3t" style="left:0;right:0;top:70px;text-align:center;font-size:86px">Cropped to 9:16. <mark style="background:var(--sun)">Captioned.</mark></h1>
+    <div class="phone" id="p1" style="background:var(--pink)"><div class="notch"></div><div class="meta mono"><b>92 pts</b><span>0:37</span></div><div class="who"></div><div class="cap c-bold" id="c1"></div></div>
+    <div class="phone" id="p2" style="background:var(--sun)"><div class="notch"></div><div class="meta mono"><b>87 pts</b><span>0:33</span></div><div class="who"></div><div class="cap c-clean" id="c2"></div></div>
+    <div class="phone" id="p3" style="background:var(--lime)"><div class="notch"></div><div class="meta mono"><b>81 pts</b><span>0:46</span></div><div class="who"></div><div class="cap c-kara" id="c3"></div></div>
+    <div class="sticker" id="st1" style="background:var(--sky)">BOLD</div>
+    <div class="sticker" id="st2" style="background:#fff">Clean</div>
+    <div class="sticker" id="st3" style="background:var(--orange)">Karaoke</div>
+  </div>
+
+  <!-- S4 steps -->
+  <div class="scene" id="s4">
+    <h1 class="abs" id="s4t" style="left:0;right:0;top:90px;text-align:center;font-size:96px">What happens to your video</h1>
+    <div class="card" id="k1" style="background:var(--pink)"><span class="num mono">01</span><h2>Transcribed</h2><p>Every word timestamped, in 90+ languages.</p></div>
+    <div class="card" id="k2" style="background:var(--sun)"><span class="num mono">02</span><h2>Edited</h2><p>An AI editor picks moments with a hook up front and a payoff at the end.</p></div>
+    <div class="card" id="k3" style="background:var(--lime)"><span class="num mono">03</span><h2>Cut</h2><p>Face-tracked crop, word-by-word captions, emojis and B-roll.</p></div>
+  </div>
+
+  <!-- S5 features -->
+  <div class="scene" id="s5">
+    <div class="chip" id="f1" style="background:var(--sky)">Starts on the hook</div>
+    <div class="chip" id="f2" style="background:var(--pink)">Ends on a full thought</div>
+    <div class="chip" id="f3" style="background:#fff">Edit by deleting words ✂</div>
+    <div class="chip" id="f4" style="background:var(--sun)">A score per clip</div>
+    <div class="chip" id="f5" style="background:var(--lime)">Restyle in one click</div>
+    <div class="chip" id="f6" style="background:var(--orange)">Deleted after 48 h</div>
+  </div>
+
+  <!-- S6 closer -->
+  <div class="scene" id="s6" style="background:var(--ink)">
+    <div class="abs" id="s6in" style="left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:56px">
+      <div class="logo" id="logo" style="color:#fff6ea;font-size:200px"><span class="cut" id="cut"></span>snipt</div>
+      <h1 id="s6t" style="color:#fff6ea;font-size:92px;text-align:center">Long video in. <mark>Clips</mark> out.</h1>
+      <div class="btn" id="cta">Find your clips →</div>
+    </div>
+    <div class="sticker" id="nos" style="background:var(--lime);left:1300px;top:150px;font-size:34px">no editing skills needed</div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const lin=(t,a,b)=>clamp((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3);
+const back=x=>{const c=1.70158,d=c+1;return 1+d*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const ei=x=>x*x*x;
+const mix=(a,b,p)=>a+(b-a)*p;
+
+// waveform (deterministic)
+const wave=$('wave');let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+for(let i=0;i<150;i++){const e=document.createElement('i');const h=18+Math.abs(Math.sin(i*.37))*55+rnd()*45;e.style.height=h+'px';wave.appendChild(e)}
+// decor dots
+const decor=$('decor');const dots=[[90,90,60,'var(--sun)'],[1790,130,44,'var(--pink)'],[1760,940,70,'var(--lime)'],[110,960,40,'var(--sky)'],[960,1010,30,'var(--orange)']];
+dots.forEach(([x,y,s,c],i)=>{const d=document.createElement('div');d.className='dot';d.id='d'+i;Object.assign(d.style,{left:x+'px',top:y+'px',width:s+'px',height:s+'px',background:c});decor.appendChild(d)});
+
+function words(el,html){el.innerHTML=html;return [...el.querySelectorAll('span')]}
+const W1=words($('c1'),'<span>NOBODY</span><span>TELLS</span><span>YOU</span><span style="color:var(--sun)">THIS</span>');
+$('c2').innerHTML='<div class="box"></div>';const W2=words($('c2').firstChild,'<span>taste</span><span>as</span><span>you</span><span>go,</span><span>not</span><span>at</span><span>the</span><span>end</span>');
+const W3=words($('c3'),'<span>my</span><span>first</span><span>startup</span><span>went</span><span>bust</span>');
+
+function show(id,t,a,b,fi=.35,fo=.35){const o=Math.min(lin(t,a,a+fi),1-lin(t,b-fo,b));$(id).style.opacity=clamp(o);return t>=a&&t<=b}
+function tf(id,s){$(id).style.transform=s}
+function op(id,o){$(id).style.opacity=clamp(o)}
+
+window.render=function(t){
+  // decor gently float
+  dots.forEach((d,i)=>{const el=$('d'+i);el.style.transform=`translate(${Math.sin(t*1.1+i)*14}px,${Math.cos(t*.9+i*2)*14}px) scale(${eo(lin(t,.1+i*.08,.6+i*.08))})`});
+  $('decor').style.opacity=1-lin(t,21.6,22);
+
+  // S1+S2: 0–7.2
+  show('s1',t,0,7.4,.01,.4);
+  {const p=back(lin(t,.15,.85));op('s1t',lin(t,.15,.6)*(1-lin(t,2.9,3.2)));tf('s1t',`translateY(${(1-p)*80}px)`);
+   const q=back(lin(t,3.2,3.8));op('s2t',lin(t,3.2,3.6));tf('s2t',`translateY(${(1-q)*80}px)`);
+   const tp=eo(lin(t,.5,1.3));tf('tl',`translateX(${(1-tp)*-1900}px)`);op('fname',lin(t,1,1.4));op('dur',lin(t,1,1.4));
+   const sec=Math.round(eo(lin(t,1,2.8))*(2*3600+12));$('dur').textContent=`${String(Math.floor(sec/3600)).padStart(2,'0')}:${String(Math.floor(sec/60)%60).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;
+   $('ph').style.left=(eo(lin(t,1.2,6.2))*100)+'%';op('ph',1-lin(t,6.2,6.5));
+   [['g1','l1',14,3.7],['g2','l2',46,4.3],['g3','l3',79,4.9]].forEach(([g,l,x,s])=>{const p=back(lin(t,s,s+.45));tf(g,`scaleY(${p}) scaleX(${mix(.4,1,p)})`);op(g,lin(t,s,s+.1));const el=$(l);el.style.left=(160+6+1588*x/100)+'px';op(l,lin(t,s+.2,s+.5));tf(l,`translateY(${(1-eo(lin(t,s+.2,s+.6)))*20}px)`)});
+   // zoom/out to phones
+   const z=ei(lin(t,6.6,7.4));$('s1').style.transform=`scale(${1+z*.25})`;
+  }
+
+  // S3: phones 7.0–13.4
+  show('s3',t,7.0,13.4,.3,.4);
+  {op('s3t',lin(t,7.3,7.7));tf('s3t',`translateY(${(1-back(lin(t,7.3,7.8)))*-60}px)`);
+   const xs=[330,780,1230],rots=[-4,2,-2],cols=[0,1,2];
+   ['p1','p2','p3'].forEach((p,i)=>{const s=7.2+i*.25;const k=back(lin(t,s,s+.6));const el=$(p);el.style.left=xs[i]+'px';el.style.top=(250+(1-k)*900+Math.sin(t*1.6+i)*6)+'px';el.style.transform=`rotate(${rots[i]*k+(1-k)*20}deg)`});
+   const wordShow=(W,start,step,kara)=>W.forEach((w,i)=>{const s=start+i*step;const k=back(lin(t,s,s+.2));w.style.opacity=kara?1:lin(t,s,s+.05);w.style.transform=`scale(${kara?1:mix(.4,1,k)})`;if(kara){const on=t>=s&&t<s+step;w.classList.toggle('hl',on)}});
+   wordShow(W1,8.2,.45,false);
+   {const b=$('c2').firstChild;b.style.opacity=lin(t,8.6,8.8);wordShow(W2,8.7,.32,false)}
+   op('c3',lin(t,8.9,9.1));wordShow(W3,9.0,.55,true);
+   [['st1',300,860,-8,9.8],['st2',830,880,5,10.1],['st3',1300,860,-5,10.4]].forEach(([id,x,y,r,s])=>{const k=back(lin(t,s,s+.4));const el=$(id);el.style.left=x+'px';el.style.top=y+'px';el.style.opacity=lin(t,s,s+.08);el.style.transform=`rotate(${r}deg) scale(${k})`});
+  }
+
+  // S4: steps 13.2–18.8
+  show('s4',t,13.2,18.8,.3,.4);
+  {op('s4t',lin(t,13.3,13.7));tf('s4t',`translateY(${(1-back(lin(t,13.3,13.8)))*-60}px)`);
+   [["k1",180,-1.5],["k2",720,1],["k3",1260,-.8]].forEach(([id,x,r],i)=>{const s=13.7+i*.55;const k=back(lin(t,s,s+.55));const el=$(id);el.style.left=x+'px';el.style.top=(330+(i==1?24:0))+'px';el.style.opacity=lin(t,s,s+.1);el.style.transform=`translateY(${(1-k)*500}px) rotate(${r*k+(1-k)*-12}deg)`});
+  }
+
+  // S5: features 18.6–22.2
+  show('s5',t,18.6,22.0,.2,.3);
+  {[['f1',170,170,-3],['f2',1000,140,2],['f3',420,440,2],['f4',1150,470,-2],['f5',200,760,-2],['f6',1060,780,3]].forEach(([id,x,y,r],i)=>{const s=18.7+i*.28;const k=back(lin(t,s,s+.4));const el=$(id);el.style.left=x+'px';el.style.top=y+'px';el.style.opacity=lin(t,s,s+.08);el.style.transform=`rotate(${r+Math.sin(t*2+i)*1}deg) scale(${k})`})}
+
+  // S6 closer 21.8–26
+  show('s6',t,21.8,26.5,.3,.01);
+  {const r=eo(lin(t,21.8,22.3));$('s6').style.clipPath=`circle(${r*130}% at 50% 50%)`;$('s6').style.opacity=1;if(t<21.8)$('s6').style.opacity=0;
+   const k=back(lin(t,22.2,22.8));tf('logo',`scale(${k})`);op('logo',lin(t,22.2,22.3));
+   tf('cut',`rotate(${mix(-30,-8,back(lin(t,22.3,22.9)))+(t>24.5?Math.sin((t-24.5)*6)*4*(1-lin(t,24.5,25.5)):0)}deg)`);
+   op('s6t',lin(t,22.9,23.3));tf('s6t',`translateY(${(1-back(lin(t,22.9,23.4)))*50}px)`);
+   const c=back(lin(t,23.6,24.1));op('cta',lin(t,23.6,23.7));tf('cta',`scale(${c})`);
+   const n=back(lin(t,24.2,24.6));op('nos',lin(t,24.2,24.3));tf('nos',`rotate(8deg) scale(${n})`);
+  }
+};
+window.render(0);
+</script></body></html>
