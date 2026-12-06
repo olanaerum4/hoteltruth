@@ -120,20 +120,37 @@ def test_setup_with_accounts_and_stripe(setup_mod, monkeypatch, capsys):
     _answers(
         monkeypatch,
         ["sk-ant", "", "", "", "", "sk_test_123", "whsec_abc", "smtp-pass"],
-        ["j", "price_pro", "", "smtp.resend.com", "465", "resend", "Snipt <hei@snipt.no>"],
+        [
+            "j",
+            "price_pro",
+            "",
+            "price_studio",
+            "price_topup",
+            "smtp.resend.com",
+            "465",
+            "resend",
+            "Snipt <hei@snipt.no>",
+        ],
     )
     setup_mod.setup(production=False)
     env = setup_mod.read_env(setup_mod.ENV)
     assert env["ACCOUNTS_ENABLED"] == "true" and env["STRIPE_SECRET_KEY"] == "sk_test_123"
     assert env["STRIPE_WEBHOOK_SECRET"] == "whsec_abc" and env["STRIPE_PRICE_PRO"] == "price_pro"
-    assert env["PLAN_PRO_PRICE_LABEL"] == "$19 / month"
+    assert (
+        env["PLAN_PRO_PRICE_LABEL"] == "$9 / month" and env["STRIPE_PRICE_TOPUP"] == "price_topup"
+    )
     assert env["SMTP_HOST"] == "smtp.resend.com" and env["SMTP_PASSWORD"] == "smtp-pass"
     out = capsys.readouterr().out
     assert "sk_test_123" not in out and "smtp-pass" not in out
-    assert "PLAN_PRO_PRICE_LABEL='$19 / month'" in setup_mod.ENV.read_text()
+    assert "PLAN_PRO_PRICE_LABEL='$9 / month'" in setup_mod.ENV.read_text()
     s = Settings(_env_file=setup_mod.ENV)  # type: ignore[call-arg]
     assert s.billing_enabled and s.smtp_port == 465
-    assert s.plan_pro_price_label == "$19 / month" and s.mail_from == "Snipt <hei@snipt.no>"
+    assert (
+        s.topup_enabled
+        and s.studio_enabled
+        and s.plan_pro_price_label == "$9 / month"
+        and s.mail_from == "Snipt <hei@snipt.no>"
+    )
 
 
 def test_check_stripe(setup_mod, monkeypatch, capsys):

@@ -50,7 +50,12 @@ def _settings_for_user(s: Any, settings: Settings, job: Job) -> Settings:
     if user is None:
         return settings
     limits = plan_limits(settings, user.plan)
-    allowed = allowed_seconds(settings, limits, repo.used_seconds(s, user.id, exclude_job=job.id))
+    allowed = allowed_seconds(
+        settings,
+        limits,
+        repo.used_seconds(s, user.id, exclude_job=job.id),
+        repo.topup_minutes(s, user.id),
+    )
     # Aldri under minimumslengden, ellers blir feilmeldingen misvisende.
     allowed = max(allowed, settings.min_video_seconds)
     if allowed >= settings.max_video_seconds:
@@ -139,8 +144,17 @@ def process_job(self: Task, job_id: str) -> str:
     return outcome
 
 
-def enqueue_job(job_id: str) -> None:
-    process_job.delay(job_id)
+def enqueue_job(job_id: str, settings: Settings | None = None) -> None:
+    """Legger jobben i køen. Betalte planer får høyere prioritet (Studio først)."""
+    settings = settings or get_settings()
+    priority = plan_limits(settings, "free").priority
+    if settings.accounts_enabled:
+        with session_scope(settings.database_url) as s:
+            job = repo.get_job(s, job_id)
+            user = s.get(User, job.user_id) if job and job.user_id else None
+            if user is not None:
+                priority = plan_limits(settings, user.plan).priority
+    process_job.apply_async((job_id,), priority=priority)
 
 
 def rerender(job_id: str, index: int, style: str, settings: Settings) -> bool:

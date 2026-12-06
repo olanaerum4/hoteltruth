@@ -345,6 +345,8 @@ details p { margin: .7rem 0 0; color: var(--ink-2); max-width: 60ch; }
 .plans h3 { display: inline-block; align-self: flex-start; font-size: .85rem; text-transform: uppercase; letter-spacing: .05em; background: var(--bg-2); color: var(--on); padding: .2rem .7rem; border-radius: 99px; border: 2px solid var(--line); }
 .plans .featured h3 { background: #fff; }
 .plans .price { font-size: 2.5rem; font-weight: 900; letter-spacing: -0.03em; margin: .6rem 0 1rem; }
+.plans .price .was { font-size: 1.4rem; font-weight: 700; opacity: .55; text-decoration-thickness: 3px; }
+.plans .price .offer { display: block; width: max-content; font-size: .8rem; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; background: var(--pink); color: #fff; padding: .2rem .6rem; border-radius: 99px; border: 2px solid var(--ink); transform: rotate(-3deg); margin-bottom: .4rem; }
 .plans ul { padding: 0; margin: 0 0 1.5rem; list-style: none; }
 .plans li { padding: .35rem 0 .35rem 1.6rem; position: relative; }
 .plans li::before { content: ""; position: absolute; left: 0; top: .7rem; width: .9rem; height: .5rem; border-left: 3px solid currentcolor; border-bottom: 3px solid currentcolor; transform: rotate(-45deg); }

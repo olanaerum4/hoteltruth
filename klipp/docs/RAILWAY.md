@@ -48,7 +48,7 @@ Trykk **Update Variables**. Linjene med `${{…}}` kobler Snipt til databasen og
 | `GEMINI_API_KEY=…` | Visuell modus |
 | `PEXELS_API_KEY=…` | B-roll fra stockvideo (gratis) |
 | `ACCOUNTS_ENABLED=true` | Innlogging, kvoter og gratisplan |
-| `STRIPE_SECRET_KEY=…`, `STRIPE_WEBHOOK_SECRET=…`, `STRIPE_PRICE_PRO=…` | Betaling (se «2b» i `LAUNCH.md`) |
+| `STRIPE_SECRET_KEY=…`, `STRIPE_WEBHOOK_SECRET=…`, `STRIPE_PRICE_PRO=…`, `STRIPE_PRICE_STUDIO=…`, `STRIPE_PRICE_TOPUP=…` | Betaling (se «2b» i `LAUNCH.md`) |
 
 ## 6. Få en adresse
 
@@ -115,17 +115,19 @@ Prøveplanen gir maks 1 GB minne og 500 MB volum. Transkriberingsmodellen `small
 
 ```
 WHISPER_MODEL=base
+WHISPER_KEEP_LOADED=false
 CELERY_CONCURRENCY=1
 RENDER_CONCURRENCY=1
+FFMPEG_THREADS=2
 ```
 
-`base` gir litt dårligere transkripsjon, særlig på andre språk enn engelsk. Med Hobby-planen kan du gå tilbake til `small` (fjern variablene) og øke minnet under **Settings → Resources**. Railway sender `WHISPER_MODEL` videre til bygget, så det er riktig modell som bygges inn i bildet.
+`WHISPER_KEEP_LOADED=false` slipper transkriberingsmodellen før klippingen starter, og `FFMPEG_THREADS=2` hindrer ffmpeg i å starte én tråd per kjerne på Railways store maskiner. Begge sparer mye minne. `base` gir litt dårligere transkripsjon, særlig på andre språk enn engelsk. Med Hobby-planen kan du gå tilbake til `small` (fjern variablene) og øke minnet under **Settings → Resources**. Railway sender `WHISPER_MODEL` videre til bygget, så det er riktig modell som bygges inn i bildet.
 
 ## Hvis noe går galt
 
 - **Bygget feiler:** sjekk at Root Directory er `klipp` og at startkommandoen er satt (steg 2).
 - **«Permission denied» på /data:** sjekk at `RAILWAY_RUN_UID=0` står under Variables.
 - **Siden virker, men jobbene blir stående i kø:** sjekk at `REDIS_URL` står under Variables, og at Redis-boksen er grønn.
-- **Transkriberingen feiler, og loggen viser `SIGKILL`:** minnet er brukt opp. Se «Prøveplan» over.
+- **Transkriberingen eller klippingen feiler, og loggen viser `SIGKILL`:** minnet er brukt opp. Se «Prøveplan» over.
 - **Klippene blir dårlige eller mangler titler:** sjekk at AI-nøkkelen er riktig.
 - Loggene finner du under tjenesten → **Deployments** → **View logs**. Lim gjerne inn det som står der, så hjelper jeg deg.

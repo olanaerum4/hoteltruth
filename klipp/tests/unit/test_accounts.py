@@ -65,7 +65,8 @@ def test_plan_limits_and_allowed_seconds(settings):
     free = accounts.plan_limits(settings, "free")
     pro = accounts.plan_limits(settings, "pro")
     assert free.monthly_minutes == 30 and not free.visual_mode
-    assert pro.monthly_minutes == 600 and pro.visual_mode
+    assert pro.monthly_minutes == 300 and pro.visual_mode
+    assert accounts.allowed_seconds(settings, free, 30 * 60, extra_minutes=5) == 5 * 60
     assert accounts.allowed_seconds(settings, free, 0) == 30 * 60
     assert accounts.allowed_seconds(settings, free, 25 * 60) == 5 * 60
     assert accounts.allowed_seconds(settings, free, 40 * 60) == 0
@@ -90,11 +91,29 @@ def test_plan_for_subscription():
     def sub(status: str, price: str = "price_pro") -> dict[str, Any]:
         return {"status": status, "items": {"data": [{"price": {"id": price}}]}}
 
-    assert billing.plan_for_subscription(sub("active"), "price_pro") == "pro"
-    assert billing.plan_for_subscription(sub("trialing"), "price_pro") == "pro"
-    assert billing.plan_for_subscription(sub("canceled"), "price_pro") == "free"
-    assert billing.plan_for_subscription(sub("unpaid"), "price_pro") == "free"
-    assert billing.plan_for_subscription(sub("active", "price_other"), "price_pro") == "free"
+    pro, studio = ["price_pro", "price_pro_old"], ["price_studio"]
+    assert billing.plan_for_subscription(sub("active"), pro, studio) == "pro"
+    assert billing.plan_for_subscription(sub("trialing"), pro) == "pro"
+    assert billing.plan_for_subscription(sub("canceled"), pro, studio) == "free"
+    assert billing.plan_for_subscription(sub("unpaid"), pro) == "free"
+    assert billing.plan_for_subscription(sub("active", "price_other"), pro, studio) == "free"
+    # Kunder på den gamle tilbudsprisen beholder Pro.
+    assert billing.plan_for_subscription(sub("active", "price_pro_old"), pro, studio) == "pro"
+    assert billing.plan_for_subscription(sub("active", "price_studio"), pro, studio) == "studio"
+    assert billing.plan_for_subscription(sub("canceled", "price_studio"), pro, studio) == "free"
+
+
+def test_price_ids_and_studio_limits(settings):
+    s = settings.model_copy(update={"stripe_price_pro": " price_new , price_old ,"})
+    assert s.price_ids("pro") == ["price_new", "price_old"] and s.price_ids("studio") == []
+    studio = accounts.plan_limits(s, "studio")
+    pro = accounts.plan_limits(s, "pro")
+    free = accounts.plan_limits(s, "free")
+    assert studio.monthly_minutes == 1200 and studio.max_active_jobs == 3
+    assert studio.priority < pro.priority < free.priority and studio.priority_queue
+    assert pro.price_label == "$9 / month" and pro.regular_price_label == "$15 / month"
+    no_offer = s.model_copy(update={"plan_pro_regular_price_label": ""})
+    assert accounts.plan_limits(no_offer, "pro").regular_price_label is None
 
 
 def test_stripe_client_requests():
@@ -192,6 +211,8 @@ def acc_settings(migrated_settings: Settings) -> Settings:
             "stripe_secret_key": SecretStr("sk_test_x"),
             "stripe_webhook_secret": SecretStr(WEBHOOK_SECRET),
             "stripe_price_pro": "price_pro",
+            "stripe_price_topup": "price_topup",
+            "stripe_price_studio": "price_studio",
             "public_base_url": "https://snipt.example",
         }
     )
@@ -537,7 +558,7 @@ def test_webhooks_upgrade_and_downgrade(app, stripe):
     )
     assert r.status_code == 200
     me = c.get("/api/me").json()
-    assert me["plan"]["name"] == "pro" and me["minutes_left"] == 600
+    assert me["plan"]["name"] == "pro" and me["minutes_left"] == 300
     assert me["can_upgrade"] is False and me["can_manage_billing"] is True
     assert c.post("/api/billing/portal").json()["url"].startswith("https://billing.stripe.com")
     assert c.post("/api/billing/checkout").status_code == 409
@@ -581,6 +602,132 @@ def test_webhooks_upgrade_and_downgrade(app, stripe):
     )
 
 
+def _make_pro(c: TestClient, app) -> int:
+    with session_scope(app.state.settings.database_url) as db:
+        uid = repo.get_user_by_email(db, "ola@example.com").id
+    event = {
+        "type": "checkout.session.completed",
+        "data": {
+            "object": {
+                "mode": "subscription",
+                "client_reference_id": str(uid),
+                "customer": "cus_1",
+                "payment_status": "paid",
+            }
+        },
+    }
+    assert _webhook(c, event).status_code == 200
+    return uid
+
+
+def _topup_event(uid: int, session_id: str, paid: str = "paid") -> dict[str, Any]:
+    return {
+        "type": "checkout.session.completed",
+        "data": {
+            "object": {
+                "id": session_id,
+                "mode": "payment",
+                "client_reference_id": str(uid),
+                "customer": "cus_1",
+                "payment_status": paid,
+                "metadata": {"kind": "topup"},
+            }
+        },
+    }
+
+
+def test_buy_extra_minutes(app, stripe):
+    s = app.state.settings
+    c = new_client(app)
+    signup(c)
+    # Gratisbrukere oppgraderer i stedet for å kjøpe minutter.
+    assert c.get("/api/me").json()["can_buy_minutes"] is False
+    assert c.post("/api/billing/topup").status_code == 409
+
+    uid = _make_pro(c, app)
+    me = c.get("/api/me").json()
+    assert me["can_buy_minutes"] is True and me["total_minutes"] == 300
+
+    assert c.post("/api/billing/topup").json()["url"].startswith("https://checkout.stripe.com")
+    kw = stripe.checkouts[-1]
+    assert kw["price_id"] == "price_topup" and kw["topup"] is True
+    assert kw["success_url"] == "https://snipt.example/account.html?topup=1"
+
+    # Kjøpet blir ikke Pro-oppgradering, men 100 ekstra minutter, og teller bare én gang.
+    assert _webhook(c, _topup_event(uid, "cs_1")).status_code == 200
+    assert _webhook(c, _topup_event(uid, "cs_1")).status_code == 200
+    assert _webhook(c, _topup_event(uid, "cs_2", paid="unpaid")).status_code == 200
+    me = c.get("/api/me").json()
+    assert me["extra_minutes"] == 100 and me["total_minutes"] == 400
+    assert me["minutes_left"] == 400 and me["plan"]["name"] == "pro"
+
+    # Når alt er brukt, peker feilmeldingen til ekstraminuttene.
+    add_job(s, "ola@example.com", 400)
+    r = c.post("/api/jobs", data={"url": "https://example.com/v", "rights_confirmed": "1"})
+    assert r.status_code == 402
+    msg = r.json()["error"]["message"]
+    assert "400 minutes" in msg and "Add 100 minutes" in msg
+
+
+def test_studio_checkout_and_webhook(app, stripe):
+    s = app.state.settings
+    c = new_client(app)
+    signup(c)
+    assert c.get("/api/me").json()["upgrade_options"] == ["pro", "studio"]
+    r = c.post("/api/billing/checkout", json={"plan": "studio"})
+    assert r.status_code == 200
+    assert stripe.checkouts[-1]["price_id"] == "price_studio"
+    assert stripe.checkouts[-1]["plan"] == "studio"
+    assert c.post("/api/billing/checkout", json={"plan": "gull"}).status_code == 422
+
+    with session_scope(s.database_url) as db:
+        uid = repo.get_user_by_email(db, "ola@example.com").id
+    event = {
+        "type": "checkout.session.completed",
+        "data": {
+            "object": {
+                "mode": "subscription",
+                "client_reference_id": str(uid),
+                "customer": "cus_s",
+                "payment_status": "paid",
+                "metadata": {"plan": "studio"},
+            }
+        },
+    }
+    assert _webhook(c, event).status_code == 200
+    me = c.get("/api/me").json()
+    assert me["plan"]["name"] == "studio" and me["total_minutes"] == 1200
+    assert me["upgrade_options"] == [] and me["can_buy_minutes"] is True
+    # Bytte plan skjer i Stripe-portalen, ikke via en ny checkout.
+    assert c.post("/api/billing/checkout", json={"plan": "pro"}).status_code == 409
+
+    # Studio kan ha flere videoer i gang samtidig.
+    add_job(s, "ola@example.com", 1, status=JobStatus.RUNNING)
+    add_job(s, "ola@example.com", 1, status=JobStatus.QUEUED)
+    r = c.post("/api/jobs", data={"url": "https://example.com/v", "rights_confirmed": "1"})
+    assert r.status_code == 202, r.text
+
+
+def test_studio_hidden_without_price(app):
+    s = app.state.settings.model_copy(update={"stripe_price_studio": None})
+    c = new_client(create_app(s, dispatcher=RecordingDispatcher()))
+    assert [p["name"] for p in c.get("/api/config").json()["plans"]] == ["free", "pro"]
+    signup(c)
+    assert c.get("/api/me").json()["upgrade_options"] == ["pro"]
+    assert c.post("/api/billing/checkout", json={"plan": "studio"}).status_code == 404
+
+
+def test_topup_not_offered_without_price(app):
+    s = app.state.settings
+    app2 = create_app(
+        s.model_copy(update={"stripe_price_topup": None}), dispatcher=RecordingDispatcher()
+    )
+    c = new_client(app2)
+    signup(c)
+    assert c.post("/api/billing/topup").status_code == 404
+    assert c.get("/api/config").json()["topup"] is None
+
+
 def test_subscription_found_by_metadata(app):
     s = app.state.settings
     c = new_client(app)
@@ -615,7 +762,9 @@ def test_cannot_delete_account_with_active_subscription(app):
 def test_public_config_lists_plans(app):
     cfg = new_client(app).get("/api/config").json()
     assert cfg["accounts"] is True and cfg["billing"] is True
-    assert [p["name"] for p in cfg["plans"]] == ["free", "pro"]
+    assert [p["name"] for p in cfg["plans"]] == ["free", "pro", "studio"]
+    pro = cfg["plans"][1]
+    assert pro["price_label"] == "$9 / month" and pro["regular_price_label"] == "$15 / month"
     assert "sk_test" not in json.dumps(cfg) and "whsec" not in json.dumps(cfg)
 
 
@@ -667,3 +816,21 @@ def test_csrf_allows_configured_frontend(migrated_settings):
     assert ok.status_code == 201
     bad = c.post("/api/auth/login", json=body, headers={"Origin": "https://evil.example"})
     assert bad.status_code == 403
+
+
+def test_queue_priority_follows_plan(acc_settings, monkeypatch):
+    from worker import tasks
+
+    sent: list[int] = []
+    monkeypatch.setattr(
+        tasks.process_job, "apply_async", lambda args, priority: sent.append(priority)
+    )
+    with session_scope(acc_settings.database_url) as db:
+        for email, plan in (("f@x.no", "free"), ("p@x.no", "pro"), ("s@x.no", "studio")):
+            db.add(User(email=email, password_hash="x", plan=plan))
+    ids = [
+        add_job(acc_settings, e, 1, status=JobStatus.QUEUED) for e in ("f@x.no", "p@x.no", "s@x.no")
+    ]
+    for job_id in ids:
+        tasks.enqueue_job(job_id, acc_settings)
+    assert sent == [6, 3, 0]

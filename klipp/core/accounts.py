@@ -128,6 +128,9 @@ def check_reset_token(
 # --- Planer -----------------------------------------------------------------
 
 
+PAID_PLANS = ("pro", "studio")
+
+
 @dataclass(frozen=True)
 class PlanLimits:
     name: str
@@ -136,9 +139,26 @@ class PlanLimits:
     max_video_minutes: int
     visual_mode: bool
     price_label: str
+    regular_price_label: str | None = None  # vises overstrøket ved tilbud
+    max_active_jobs: int = 1
+    priority_queue: bool = False
+    # Celery-prioritet med Redis: lavere tall behandles først.
+    priority: int = 6
 
 
 def plan_limits(settings: Settings, plan: str) -> PlanLimits:
+    if plan == "studio":
+        return PlanLimits(
+            "studio",
+            "Studio",
+            settings.plan_studio_minutes,
+            settings.plan_studio_max_video_minutes,
+            True,
+            settings.plan_studio_price_label,
+            max_active_jobs=3,
+            priority_queue=True,
+            priority=0,
+        )
     if plan == "pro":
         return PlanLimits(
             "pro",
@@ -147,6 +167,9 @@ def plan_limits(settings: Settings, plan: str) -> PlanLimits:
             settings.plan_pro_max_video_minutes,
             True,
             settings.plan_pro_price_label,
+            regular_price_label=settings.plan_pro_regular_price_label or None,
+            max_active_jobs=1,
+            priority=3,
         )
     return PlanLimits(
         "free",
@@ -158,7 +181,17 @@ def plan_limits(settings: Settings, plan: str) -> PlanLimits:
     )
 
 
-def allowed_seconds(settings: Settings, limits: PlanLimits, used_seconds: float) -> float:
-    """Lengste video brukeren kan lage nå: det minste av plangrense, minutter igjen og systemgrense."""
-    left = max(0.0, limits.monthly_minutes * 60 - used_seconds)
+def visible_plans(settings: Settings) -> list[str]:
+    """Planene som vises på pris-siden. Studio bare når den har en Stripe-pris."""
+    return ["free", "pro", *(["studio"] if settings.price_ids("studio") else [])]
+
+
+def allowed_seconds(
+    settings: Settings, limits: PlanLimits, used_seconds: float, extra_minutes: float = 0
+) -> float:
+    """Lengste video brukeren kan lage nå: det minste av plangrense, minutter igjen og systemgrense.
+
+    `extra_minutes` er kjøpte ekstraminutter denne måneden.
+    """
+    left = max(0.0, (limits.monthly_minutes + extra_minutes) * 60 - used_seconds)
     return min(left, limits.max_video_minutes * 60, settings.max_video_seconds)

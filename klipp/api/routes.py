@@ -26,7 +26,7 @@ from api.schemas import (
     WordOut,
 )
 from core import metrics
-from core.accounts import allowed_seconds, plan_limits
+from core.accounts import allowed_seconds, plan_limits, visible_plans
 from core.broll import CREDITS, provider_name
 from core.config import Settings
 from core.errors import InputValidationError
@@ -225,9 +225,6 @@ async def _save_upload(
         raise
 
 
-MAX_ACTIVE_JOBS = {"free": 1, "pro": 3}
-
-
 def _check_quota(db: Session, user: User | None, settings: Settings, *, visual: bool) -> float:
     """Kaster feil hvis brukeren ikke kan lage en jobb nå. Returnerer lengste tillatte video."""
     if user is None:
@@ -235,17 +232,23 @@ def _check_quota(db: Session, user: User | None, settings: Settings, *, visual: 
     limits = plan_limits(settings, user.plan)
     if visual and not limits.visual_mode:
         raise HTTPException(status_code=402, detail="Visual mode is part of Pro.")
-    if repo.active_jobs(db, user.id) >= MAX_ACTIVE_JOBS.get(user.plan, 1):
+    if repo.active_jobs(db, user.id) >= limits.max_active_jobs:
         raise HTTPException(
             status_code=429,
             detail="Wait until your current video is done before starting a new one.",
         )
-    allowed = allowed_seconds(settings, limits, repo.used_seconds(db, user.id))
+    extra = repo.topup_minutes(db, user.id)
+    allowed = allowed_seconds(settings, limits, repo.used_seconds(db, user.id), extra)
     if allowed < settings.min_video_seconds:
-        hint = " Upgrade to Pro for more." if user.plan != "pro" else ""
+        if user.plan == "free":
+            hint = " Upgrade to Pro for more."
+        elif settings.topup_enabled:
+            hint = f" Add {settings.topup_minutes} minutes on your account page."
+        else:
+            hint = ""
         raise HTTPException(
             status_code=402,
-            detail=f"You've used your {limits.monthly_minutes} minutes for this month.{hint}",
+            detail=f"You've used your {limits.monthly_minutes + extra} minutes for this month.{hint}",
         )
     return allowed
 
@@ -278,9 +281,12 @@ def public_config(settings: SettingsDep) -> dict[str, object]:
         "visual_max_minutes": int(settings.visual_max_minutes),
         "accounts": settings.accounts_enabled,
         "billing": settings.billing_enabled,
-        "plans": [plan_limits(settings, p).__dict__ for p in ("free", "pro")]
+        "plans": [plan_limits(settings, p).__dict__ for p in visible_plans(settings)]
         if settings.accounts_enabled
         else [],
+        "topup": {"minutes": settings.topup_minutes, "price_label": settings.topup_price_label}
+        if settings.topup_enabled
+        else None,
     }
 
 

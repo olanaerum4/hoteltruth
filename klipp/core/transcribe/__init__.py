@@ -18,4 +18,5 @@ def get_transcriber(settings: Settings) -> Transcriber:
         device=settings.whisper_device,
         compute_type=settings.whisper_compute_type,
         language=settings.whisper_language,
+        keep_loaded=settings.whisper_keep_loaded,
     )
