@@ -73,6 +73,9 @@ class Settings(BaseSettings):
     output_width: int = Field(default=1080, ge=144)
     output_height: int = Field(default=1920, ge=256)
     default_subtitle_style: SubtitleStyleName = "bold"
+    # face = følg ansiktet (MediaPipe), center = alltid midt i bildet
+    crop_mode: Literal["face", "center"] = "face"
+    face_model_path: Path = Path("./data/models/blaze_face_short_range.tflite")
     subtitle_font: str = "DejaVu Sans"
 
     # Lagring

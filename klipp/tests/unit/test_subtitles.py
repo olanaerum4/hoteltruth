@@ -184,7 +184,7 @@ def test_center_crop(src, expected):
     assert (c.width, c.height, c.x, c.y) == expected
     assert c.width % 2 == 0 and c.height % 2 == 0
     assert c.x + c.width <= src[0] and c.y + c.height <= src[1]
-    assert c.filter() == f"crop={c.width}:{c.height}:{c.x}:{c.y}"
+    assert c.filter() == f"crop=w={c.width}:h={c.height}:x={c.x}:y={c.y}"
 
 
 def test_center_crop_invalid():
