@@ -32,7 +32,7 @@ Innstillinger → **Utvikling** → **Ny applikasjon** (scope `write`) → kopie
 Bruker «Instagram API with Instagram Login» – **ingen Facebook-side nødvendig**.
 1. Instagram-appen: *Innstillinger → Kontotype og verktøy → Bytt til profesjonell konto* (Business eller Creator, gratis).
 2. [developers.facebook.com/apps](https://developers.facebook.com/apps) → **Create app** → use case
-   **«Manage messaging & content on Instagram»** → gi appen navnet *AutoPost* → opprett.
+   **«Manage messaging & content on Instagram»** → gi appen navnet *Postkite* → opprett.
 3. I use casen → **API setup with Instagram login**. Her står **Instagram app ID** og **Instagram app secret** (de er
    *forskjellige* fra Meta-appens App ID).
 4. Samme side → **Set up Instagram business login** → *Business login settings* → OAuth redirect URI:

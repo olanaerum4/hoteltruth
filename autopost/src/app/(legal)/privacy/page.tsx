@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Privacy Policy – AutoPost" };
+export const metadata: Metadata = { title: "Privacy Policy – Postkite" };
 
 export default function PrivacyPage() {
   return (
@@ -8,12 +8,12 @@ export default function PrivacyPage() {
       <h1>Privacy Policy</h1>
       <p className="text-muted-foreground">Last updated: December 2026</p>
       <p>
-        AutoPost is a personal publishing tool that lets its operator schedule and publish their own content to their own
+        Postkite is a personal publishing tool that lets its operator schedule and publish their own content to their own
         social media accounts (TikTok, Instagram, YouTube, Facebook, X, LinkedIn and others).
       </p>
       <h2>Data we collect</h2>
       <ul>
-        <li>Account data: email address, name and a hashed password for logging in to AutoPost.</li>
+        <li>Account data: email address, name and a hashed password for logging in to Postkite.</li>
         <li>Content you create: captions, images and videos you upload, and when you want them published.</li>
         <li>
           Connected accounts: when you connect a platform, we store the access tokens that platform issues and basic profile
@@ -35,11 +35,11 @@ export default function PrivacyPage() {
       <h2>Storage and retention</h2>
       <p>
         Data is stored with our infrastructure providers (Vercel and Supabase, EU region). Deleting a post deletes its media
-        from AutoPost. Disconnecting an account deletes its stored tokens immediately. You can request deletion of all your
+        from Postkite. Disconnecting an account deletes its stored tokens immediately. You can request deletion of all your
         data at any time.
       </p>
       <h2>Contact</h2>
-      <p>Questions or deletion requests: contact the operator of this AutoPost instance via the email used to register.</p>
+      <p>Questions or deletion requests: contact the operator of this Postkite instance via the email used to register.</p>
     </>
   );
 }
