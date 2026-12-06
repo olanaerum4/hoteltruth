@@ -72,3 +72,30 @@ def test_account_pages_served(client):
     assert "/api/auth/register" in js and "/api/billing/checkout" in js
     # next-parameteren godtar bare lokale stier (ingen åpen omdirigering)
     assert 'startsWith("//")' in js
+
+
+def test_frame_ancestors_opt_in():
+    # Hugging Face Spaces viser appen i en ramme på huggingface.co.
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from api.security import SecurityHeadersMiddleware
+
+    app = FastAPI()
+    app.get("/")(lambda: {"ok": True})
+    app.add_middleware(SecurityHeadersMiddleware, frame_ancestors="https://huggingface.co")
+    r = TestClient(app).get("/")
+    assert "frame-ancestors 'self' https://huggingface.co" in r.headers["content-security-policy"]
+    assert "x-frame-options" not in r.headers
+
+
+def test_space_files_are_consistent():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    readme = (root / "deploy" / "huggingface" / "README.md").read_text()
+    assert "sdk: docker" in readme and "app_port: 7860" in readme
+    docker = (root / "deploy" / "huggingface" / "Dockerfile").read_text()
+    assert "redis-server" in docker and "scripts/space-start.sh" in docker
+    start = (root / "scripts" / "space-start.sh").read_text()
+    assert "railway-start.sh" in start and "7860" in start
