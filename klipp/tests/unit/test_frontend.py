@@ -130,10 +130,14 @@ def test_landing_sections_and_pricing_preview(client, monkeypatch, tmp_path):
     cfg = client.get("/api/config").json()
     # Uten kontoer og betaling vises alle planene som en forsmak.
     assert [p["name"] for p in cfg["plans"]] == ["free", "pro", "studio"]
-    assert cfg["examples"] == []
+    assert len(cfg["examples"]) <= 3
+    assert all(u.startswith("/examples/") and u.endswith(".mp4") for u in cfg["examples"])
 
     examples = tmp_path / "examples"
     examples.mkdir()
+    monkeypatch.setattr(routes, "EXAMPLES_DIR", examples)
+    assert client.get("/api/config").json()["examples"] == []
+
     for name in ("c.mp4", "a.mp4", "b.mp4", "d.mp4", "notes.txt"):
         (examples / name).write_bytes(b"x")
     monkeypatch.setattr(routes, "EXAMPLES_DIR", examples)
