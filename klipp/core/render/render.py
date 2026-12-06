@@ -16,6 +16,13 @@ from core.errors import KlippError, RenderError
 from core.llm.enrich import ClipExtras
 from core.logging import job_id_var, step_var
 from core.render.crop import Crop, center_crop
+from core.render.edits import (
+    ClipEdits,
+    apply_extras,
+    apply_word_text,
+    manual_crop,
+    style_with_edits,
+)
 from core.render.face import get_detector, plan_keyframes, sample_frames, track_faces
 from core.render.timeline import Timeline
 from core.storage import atomic_path, atomic_write_text
@@ -214,7 +221,13 @@ def extra_overlays(
     if extras.emojis and settings.emoji_font_path.is_file():
         size = round(height * 0.085)
         line_h = round(style.font_size * height * 1.2)
-        y = height - style.px(style.margin_v, height) - 2 * line_h - size - round(height * 0.01)
+        pad = round(height * 0.01)
+        if style.alignment == 8:  # undertekst oppe: emojien under teksten
+            y = style.px(style.margin_v, height) + 2 * line_h + pad
+        elif style.alignment == 5:  # midten: over teksten
+            y = height // 2 - line_h - size - pad
+        else:
+            y = height - style.px(style.margin_v, height) - 2 * line_h - size - pad
         for t, emoji in extras.emojis:
             ot = timeline.to_output(t)
             if ot is None:
@@ -237,9 +250,15 @@ def plan_crop(
     *,
     src_size: tuple[int, int],
     settings: Settings,
+    crop_x: float | None = None,
 ) -> Crop:
-    """Senterbeskjæring, eller ansiktssentrert når `CROP_MODE=face` og kilden er bredere."""
+    """Senterbeskjæring, eller ansiktssentrert når `CROP_MODE=face` og kilden er bredere.
+
+    `crop_x` (andel av kildebredden) gir et fast, manuelt valgt utsnitt.
+    """
     crop = center_crop(src_size[0], src_size[1], settings.output_width, settings.output_height)
+    if crop_x is not None and crop.width < src_size[0]:
+        return manual_crop(crop, src_size[0], crop_x)
     if settings.crop_mode != "face" or crop.width >= src_size[0]:
         return crop
     cache = job_dir / "face" / f"clip_{spec.index:02d}.json"
@@ -290,10 +309,14 @@ def render_clip(
     has_audio: bool = True,
     overlays: Sequence[Overlay] = (),
     extras: ClipExtras | None = None,
+    edits: ClipEdits | None = None,
 ) -> RenderResult:
+    """Rendrer ett klipp. `edits` er brukerens endringer fra redigeringsvisningen."""
     width, height = settings.output_width, settings.output_height
     video, thumb, subs = clip_paths(job_dir, spec.index, spec.style)
-    style = get_style(spec.style)
+    style = style_with_edits(get_style(spec.style), edits)
+    extras = apply_extras(extras, edits)
+    words = apply_word_text(words, edits)
     try:
         timeline = Timeline.with_cuts(spec.start, spec.end, spec.cuts)
     except ValueError as exc:
@@ -301,7 +324,9 @@ def render_clip(
     source_words = [w for w in words if w.end > spec.start and w.start < spec.end]
     mapped = timeline.map_words_indexed(source_words)
     clip_words = [w for _, w in mapped]
-    colors = [extras.highlights.get(source_words[i].start) for i, _ in mapped] if extras else None
+    # Farger slås opp på ordets starttid, avrundet så lagrede tider (fra JSON) treffer.
+    hl = {round(t, 3): c for t, c in extras.highlights.items()} if extras else {}
+    colors = [hl.get(round(source_words[i].start, 3)) for i, _ in mapped] if extras else None
     overlays = [
         *overlays,
         *extra_overlays(extras, timeline, job_dir, style=style, settings=settings),
@@ -315,9 +340,18 @@ def render_clip(
         width=width,
         height=height,
         font=settings.subtitle_font,
+        hook_title=edits.hook_title if edits else "",
     )
     atomic_write_text(subs, ass)
-    crop = plan_crop(source, job_dir, spec, timeline, src_size=src_size, settings=settings)
+    crop = plan_crop(
+        source,
+        job_dir,
+        spec,
+        timeline,
+        src_size=src_size,
+        settings=settings,
+        crop_x=edits.crop_x if edits else None,
+    )
     duration = timeline.duration
     started = time.perf_counter()
     with atomic_path(video) as tmp:

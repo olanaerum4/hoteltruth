@@ -77,11 +77,12 @@ function initLanding() {
 
   let needsLogin = false;
   getConfig().then(async (cfg) => {
+    const me = cfg.accounts ? await getMe() : null;
+    renderPlans(cfg, me);
+    renderExamples(cfg.examples);
     if (cfg.accounts) {
-      const me = await getMe();
       needsLogin = !me;
       showQuota(cfg, me);
-      renderPlans(cfg, me);
       if (me && !me.plan.visual_mode) {
         $("#visual-pro").hidden = false;
         $("#visual").disabled = true;
@@ -96,6 +97,7 @@ function initLanding() {
       $("#visual-max").textContent = cfg.visual_max_minutes;
     }
   }).catch((err) => {
+    hidePricing();
     // Ingen backend (f.eks. bare frontenden er publisert): vis «kommer snart».
     if (err.status === undefined || err.status === 404 || err.status >= 500) {
       $("#offline").hidden = false;
@@ -222,11 +224,43 @@ function showQuota(cfg, me) {
   }
 }
 
+function hidePricing() {
+  for (const id of ["#pricing", "#nav-pricing"]) {
+    const el = $(id);
+    if (el) el.hidden = true;
+  }
+}
+
+/* Ekte eksempelklipp i telefonene på forsiden (web/examples/*.mp4). */
+function renderExamples(urls) {
+  const frames = document.querySelectorAll("#frames .frame");
+  if (!urls?.length || !frames.length) return;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  urls.slice(0, frames.length).forEach((url, i) => {
+    const v = document.createElement("video");
+    v.className = "frame-video";
+    v.src = url;
+    v.muted = true;
+    v.loop = true;
+    v.playsInline = true;
+    v.preload = "metadata";
+    v.autoplay = !still;
+    v.setAttribute("aria-hidden", "true");
+    v.addEventListener("loadeddata", () => frames[i].classList.add("has-video"), { once: true });
+    frames[i].prepend(v);
+  });
+}
+
 function renderPlans(cfg, me) {
   const box = $("#plans");
-  if (!box || !cfg.plans.length) return;
-  $("#pricing").hidden = false;
-  $("#nav-pricing").hidden = false;
+  if (!box) return;
+  if (!cfg.plans?.length) {
+    hidePricing();
+    return;
+  }
+  const hint = $("#why-price");
+  const pro = cfg.plans.find((p) => p.name === "pro");
+  if (hint && pro) hint.textContent = `Pro is ${pro.price_label} for ${pro.monthly_minutes} minutes.`;
   box.textContent = "";
   for (const plan of cfg.plans) {
     const card = document.createElement("div");
@@ -235,7 +269,7 @@ function renderPlans(cfg, me) {
       `${plan.monthly_minutes} minutes of video a month`,
       `Videos up to ${plan.max_video_minutes} minutes`,
       "Captions, emojis, colors and B-roll",
-      "Text-based editing",
+      "Full clip editor: trim, text, captions, framing",
     ];
     if (plan.visual_mode) features.push("Visual mode for gaming and vlogs");
     if (plan.priority_queue) features.push("Priority queue: your videos go first");
@@ -265,10 +299,21 @@ function renderPlans(cfg, me) {
     }
     const a = document.createElement("a");
     a.className = "btn " + (plan.name === "pro" ? "primary" : "secondary");
+    if (plan.name !== "free" && !cfg.billing) {
+      const soon = document.createElement("span");
+      soon.className = "btn secondary soon";
+      soon.setAttribute("aria-disabled", "true");
+      soon.textContent = "Coming soon";
+      card.append(soon);
+      box.append(card);
+      continue;
+    }
     if (plan.name !== "free") {
-      if (!cfg.billing) continue;
       a.href = me ? "/account.html" : "/login.html?signup=1&next=" + encodeURIComponent("/account.html");
       a.textContent = me?.plan.name === plan.name ? "Your plan" : `Go ${plan.label}`;
+    } else if (!cfg.accounts) {
+      a.href = "#lag";
+      a.textContent = "Make shorts";
     } else {
       a.href = me ? "/#lag" : "/login.html?signup=1";
       a.textContent = me ? "Make shorts" : "Start free";
@@ -624,7 +669,8 @@ function initJob() {
       entry = { el, version: null };
       clipState.set(clip.index, entry);
       $(".restyle", el).addEventListener("submit", (e) => onRestyle(e, job.id, clip.index, entry));
-      setupEditor(job.id, clip.index, entry);
+      el.id = `clip-${clip.index}`;
+      $(".clip-edit", el).href = `/editor.html?id=${job.id}&clip=${clip.index}`;
     }
     const { el } = entry;
     $(".clip-title", el).textContent = clip.title;
@@ -662,83 +708,11 @@ function initJob() {
     const btn = $(".restyle button", el);
     btn.disabled = !ready && clip.status !== "failed";
     btn.textContent = clip.status === "rendering" ? "Rendering …" : "Re-render";
-    entry.busy = clip.status === "rendering";
-    updateEditor(entry);
-  }
-
-  /* Text editing: delete words = cut video */
-  function setupEditor(jobId, index, entry) {
-    const details = $(".edit", entry.el);
-    entry.removed = new Set();
-    entry.saved = new Set();
-    details.addEventListener("toggle", async () => {
-      if (!details.open || entry.words) return;
-      const box = $(".words", entry.el);
-      box.textContent = "Loading …";
-      try {
-        const data = await api(`/api/jobs/${jobId}/clips/${index}/transcript`);
-        entry.words = data.words;
-        entry.removed = new Set(data.removed);
-        entry.saved = new Set(data.removed);
-        box.textContent = "";
-        data.words.forEach((w, i) => {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.className = "word";
-          b.textContent = w.text;
-          b.dataset.i = i;
-          b.addEventListener("click", () => {
-            if (entry.removed.has(i)) entry.removed.delete(i); else entry.removed.add(i);
-            updateEditor(entry);
-          });
-          box.append(b, " ");
-        });
-        updateEditor(entry);
-      } catch (err) {
-        box.textContent = err.message;
-      }
-    });
-    $(".edit-reset", entry.el).addEventListener("click", () => {
-      entry.removed = new Set();
-      updateEditor(entry);
-    });
-    $(".edit-apply", entry.el).addEventListener("click", async () => {
-      const apply = $(".edit-apply", entry.el);
-      apply.disabled = true;
-      try {
-        const job = await api(`/api/jobs/${jobId}/clips/${index}/edit`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ removed: [...entry.removed].sort((a, b) => a - b) }),
-        });
-        entry.saved = new Set(entry.removed);
-        render(job);
-        schedule(1500);
-      } catch (err) {
-        $(".edit-info", entry.el).textContent = err.message;
-        apply.disabled = false;
-      }
-    });
-  }
-
-  function updateEditor(entry) {
-    if (!entry.words) return;
-    let seconds = 0;
-    entry.el.querySelectorAll(".word").forEach((b) => {
-      const i = Number(b.dataset.i);
-      const gone = entry.removed.has(i);
-      b.classList.toggle("removed", gone);
-      b.setAttribute("aria-pressed", String(gone));
-      b.title = gone ? "Removed – click to restore" : "Click to remove";
-      if (gone) seconds += entry.words[i].end - entry.words[i].start;
-    });
-    const same = entry.removed.size === entry.saved.size && [...entry.removed].every((i) => entry.saved.has(i));
-    const apply = $(".edit-apply", entry.el);
-    apply.disabled = same || entry.busy;
-    apply.textContent = entry.busy ? "Rendering …" : "Apply cuts";
-    $(".edit-info", entry.el).textContent = entry.removed.size
-      ? `${entry.removed.size} word${entry.removed.size === 1 ? "" : "s"} removed (about ${seconds.toFixed(1)} s)`
-      : "";
+    const edit = $(".clip-edit", el);
+    const editable = ready || clip.status === "failed";
+    edit.setAttribute("aria-disabled", String(!editable));
+    edit.classList.toggle("disabled", !editable);
+    edit.setAttribute("aria-label", `Edit “${clip.title}”`);
   }
 
   async function onRestyle(e, jobId, index, entry) {

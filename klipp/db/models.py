@@ -149,6 +149,8 @@ class Clip(Base):
     error_message: Mapped[str | None] = mapped_column(Text)
     # Tekstredigering: JSON-liste med [start, slutt] (kildetid) som er klippet bort
     cuts: Mapped[str | None] = mapped_column(Text)
+    # Redigeringsvisningen: JSON-oppskrift (se core.render.edits.ClipEdits)
+    edits: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
@@ -166,7 +168,24 @@ class Clip(Base):
             return []
 
     @property
+    def bounds(self) -> tuple[float, float]:
+        """Start og slutt etter eventuell trimming i redigeringsvisningen."""
+        if self.edits:
+            try:
+                data = json.loads(self.edits)
+                start = data.get("start")
+                end = data.get("end")
+                return (
+                    float(start) if start is not None else self.start,
+                    float(end) if end is not None else self.end,
+                )
+            except (ValueError, TypeError, AttributeError):
+                pass
+        return self.start, self.end
+
+    @property
     def duration(self) -> float:
-        """Lengden etter eventuelle kutt fra tekstredigering."""
-        removed = sum(max(0.0, min(b, self.end) - max(a, self.start)) for a, b in self.cut_list)
-        return round(self.end - self.start - removed, 3)
+        """Lengden etter trimming og kutt fra tekstredigering."""
+        start, end = self.bounds
+        removed = sum(max(0.0, min(b, end) - max(a, start)) for a, b in self.cut_list)
+        return round(end - start - removed, 3)

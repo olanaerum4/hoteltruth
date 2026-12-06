@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edit clip – Snipt</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="editor-page">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Snipt, home"><span class="brand-cut" aria-hidden="true"></span>snipt</a>
+    <nav aria-label="Account" class="nav"><a href="/login.html" id="nav-account" hidden>Log in</a><a class="btn secondary small" id="back-link" href="/">Back to clips</a></nav>
+  </header>
+
+  <main id="main" class="container">
+    <section id="ed-loading" class="state" aria-busy="true">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Preparing the editor … <span class="muted">(the first time takes a few seconds)</span></p>
+    </section>
+
+    <section id="ed-error" class="state" hidden>
+      <h1>Can't open the editor</h1>
+      <p id="ed-error-text"></p>
+      <a class="btn primary" id="ed-error-back" href="/">Back</a>
+    </section>
+
+    <section id="editor" class="editor" hidden>
+      <div class="ed-head">
+        <h1 id="ed-title">Edit clip</h1>
+        <p class="muted small">Changes show up in the preview right away. The final video is made when you save.</p>
+      </div>
+      <div id="ed-busy" class="alert warning" role="status" hidden>This clip is being rendered right now. Wait until it's done before saving new changes.</div>
+
+      <div class="ed-grid">
+        <div class="ed-stage-col">
+          <div class="stage" id="stage" aria-label="Preview">
+            <video id="ed-video" playsinline preload="auto"></video>
+            <div class="stage-broll" id="stage-broll" hidden>B-roll</div>
+            <div class="stage-hook" id="stage-hook" hidden></div>
+            <div class="stage-emoji" id="stage-emoji" aria-hidden="true" hidden></div>
+            <div class="stage-caption" id="stage-caption" aria-live="off"></div>
+            <div class="stage-drag" id="stage-drag" hidden title="Drag to move the frame"></div>
+          </div>
+          <div class="player">
+            <button type="button" class="btn primary small" id="ed-play" aria-label="Play">▶ Play</button>
+            <span class="muted small mono" id="ed-time">0:00 / 0:00</span>
+          </div>
+
+          <div class="trim">
+            <div class="trim-head">
+              <span class="label">Start &amp; end</span>
+              <span class="muted small" id="trim-info"></span>
+            </div>
+            <div class="trim-bar" id="trim-bar">
+              <div class="trim-sel" id="trim-sel"></div>
+              <div class="trim-cuts" id="trim-cuts"></div>
+              <div class="trim-head-marker" id="trim-playhead"></div>
+              <button type="button" class="trim-handle start" id="trim-start" aria-label="Clip start. Use the arrow keys to move it."></button>
+              <button type="button" class="trim-handle end" id="trim-end" aria-label="Clip end. Use the arrow keys to move it."></button>
+            </div>
+            <div class="trim-actions">
+              <button type="button" class="link" id="set-start">Start at playhead</button>
+              <button type="button" class="link" id="set-end">End at playhead</button>
+              <button type="button" class="link" id="reset-trim">Reset to AI pick</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ed-panel">
+          <section class="ed-section" aria-labelledby="sec-text">
+            <h2 id="sec-text">Text</h2>
+            <div class="modes" role="radiogroup" aria-label="What clicking a word does">
+              <label><input type="radio" name="mode" value="cut" checked> ✂️ Cut</label>
+              <label><input type="radio" name="mode" value="text"> ✏️ Fix text</label>
+              <label><input type="radio" name="mode" value="color"> 🎨 Color</label>
+              <label><input type="radio" name="mode" value="emoji"> 😀 Emoji</label>
+            </div>
+            <p class="help small" id="mode-help"></p>
+            <div class="swatches" id="swatches" hidden role="radiogroup" aria-label="Color"></div>
+            <div class="emoji-pick" id="emoji-pick" hidden role="radiogroup" aria-label="Emoji"></div>
+            <div class="ed-words" id="ed-words" role="group" aria-label="Words"></div>
+          </section>
+
+          <section class="ed-section" aria-labelledby="sec-captions">
+            <h2 id="sec-captions">Captions</h2>
+            <div class="seg" role="radiogroup" aria-label="Caption style">
+              <label><input type="radio" name="style" value="bold"> Bold</label>
+              <label><input type="radio" name="style" value="clean"> Clean</label>
+              <label><input type="radio" name="style" value="karaoke"> Karaoke</label>
+            </div>
+            <div class="seg" role="radiogroup" aria-label="Position">
+              <label><input type="radio" name="position" value="top"> Top</label>
+              <label><input type="radio" name="position" value="middle"> Middle</label>
+              <label><input type="radio" name="position" value="bottom"> Bottom</label>
+            </div>
+            <label class="label" for="ed-size">Size <span class="muted small" id="ed-size-val"></span></label>
+            <input type="range" id="ed-size" min="0.6" max="1.6" step="0.05">
+          </section>
+
+          <section class="ed-section" aria-labelledby="sec-hook">
+            <h2 id="sec-hook">Hook title</h2>
+            <p class="help small">Big text at the top for the first few seconds. Leave empty for none.</p>
+            <input type="text" id="ed-hook" maxlength="80" placeholder="Wait for the ending …" autocomplete="off">
+          </section>
+
+          <section class="ed-section" id="sec-frame-box" aria-labelledby="sec-frame">
+            <h2 id="sec-frame">Framing</h2>
+            <label class="check"><input type="checkbox" id="ed-auto-frame"> Follow faces automatically</label>
+            <label class="label" for="ed-frame">Position <span class="muted small">(or drag the preview)</span></label>
+            <input type="range" id="ed-frame" min="0" max="1" step="0.005">
+          </section>
+
+          <section class="ed-section" aria-labelledby="sec-extras">
+            <h2 id="sec-extras">Extras</h2>
+            <label class="check"><input type="checkbox" id="ed-broll"> Show B-roll <span class="muted small" id="broll-info"></span></label>
+          </section>
+        </div>
+      </div>
+
+      <div class="ed-save">
+        <div id="ed-save-error" class="alert error small" role="alert" hidden></div>
+        <span class="muted small" id="ed-dirty" aria-live="polite"></span>
+        <a class="btn secondary" id="ed-cancel" href="/">Cancel</a>
+        <button type="button" class="btn primary" id="ed-save">Save &amp; make video</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/editor.js"></script>
+</body>
+</html>
