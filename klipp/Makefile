@@ -1,7 +1,28 @@
-.PHONY: dev dev-local down install test test-fast test-real compare check lint fmt typecheck migrate cov clean
+.PHONY: setup doctor prod prod-logs backup dev dev-local down install test test-fast test-real compare check lint fmt typecheck migrate cov clean
 
 UV ?= uv
 RUN = $(UV) run
+
+## Lim inn API-nøkler og lag .env (genererer SECRET_KEY og databasepassord)
+setup:
+	@python3 scripts/setup.py
+
+## Test at nøklene i .env virker (gratis kall)
+doctor:
+	@python3 scripts/setup.py --check
+
+## Produksjon med HTTPS (Caddy). Krever DOMAIN i .env og DNS som peker hit
+prod:
+	docker compose -f docker-compose.prod.yml up -d --build
+
+prod-logs:
+	docker compose -f docker-compose.prod.yml logs -f --tail=100
+
+## Sikkerhetskopi av databasen til ./backups
+backup:
+	@mkdir -p backups
+	docker compose -f docker-compose.prod.yml exec -T db pg_dump -U klipp klipp | gzip > backups/klipp-$$(date +%Y%m%d-%H%M%S).sql.gz
+	@ls -lh backups | tail -3
 
 ## Start hele stacken (Postgres, Redis, migrering, API, worker, beat) i Docker
 dev:

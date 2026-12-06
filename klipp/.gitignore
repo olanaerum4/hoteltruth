@@ -10,3 +10,4 @@ htmlcov/
 .ruff_cache/
 coverage.xml
 compare-report/
+backups/

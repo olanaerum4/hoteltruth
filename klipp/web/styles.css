@@ -285,3 +285,8 @@ details p { margin: .6rem 0 0; color: var(--muted); }
 .word:focus-visible { outline: 2px solid #4b2ee0; outline-offset: 1px; }
 .word.removed { text-decoration: line-through; color: #b00020; background: #fde8eb; }
 .edit-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .7rem; }
+
+/* Legal pages */
+.legal { max-width: 46rem; padding-top: 1rem; }
+.legal h2 { font-size: 1.15rem; margin-top: 1.8rem; }
+.legal li { margin: .3rem 0; }

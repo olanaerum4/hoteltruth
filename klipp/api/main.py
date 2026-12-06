@@ -16,6 +16,7 @@ from api.dispatch import CeleryDispatcher, Dispatcher
 from api.limits import BodyTooLarge, MaxBodySizeMiddleware
 from api.ratelimit import SlidingWindowRateLimiter
 from api.routes import router
+from api.security import SecurityHeadersMiddleware
 from core import metrics as _metrics  # noqa: F401  (registrerer metrikkene)
 from core.config import Settings, get_settings
 from core.errors import KlippError
@@ -37,6 +38,10 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
         settings.rate_limit_jobs_per_window, settings.rate_limit_window_seconds
     )
     app.add_middleware(MaxBodySizeMiddleware, max_bytes=settings.max_request_bytes)
+    app.add_middleware(
+        SecurityHeadersMiddleware,
+        hsts=settings.public_base_url.startswith("https://"),
+    )
     app.include_router(router)
 
     @app.exception_handler(BodyTooLarge)
