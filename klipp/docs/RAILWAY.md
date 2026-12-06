@@ -15,9 +15,10 @@ Ingen server, ingen terminal, ingen SSH. Railway bygger og kjører Snipt rett fr
 Klikk på tjenesten (boksen som heter **hoteltruth**) → **Settings**:
 
 - **Source → Root Directory:** `klipp`
-- **Config-as-code → Railway Config File:** `/klipp/railway.json`
+- **Deploy → Custom Start Command:** `bash scripts/railway-start.sh`
+- **Deploy → Healthcheck Path:** `/healthz`. Sett også **Healthcheck Timeout** til `300`.
 
-Da vet Railway hvordan Snipt bygges og startes.
+Railway finner `Dockerfile` i mappen selv. (`railway.json` beskriver de samme innstillingene, men Railway leser ikke lenger slike filer automatisk.)
 
 ## 3. Legg til database og Redis
 
@@ -77,7 +78,7 @@ Railway viser hele nettsiden selv, så Vercel trengs ikke lenger. Du kan slette 
 
 ## Hvis noe går galt
 
-- **Bygget feiler:** sjekk at Root Directory er `klipp` og at Config File er `/klipp/railway.json` (steg 2).
+- **Bygget feiler:** sjekk at Root Directory er `klipp` og at startkommandoen er satt (steg 2).
 - **«Permission denied» på /data:** sjekk at `RAILWAY_RUN_UID=0` står under Variables.
 - **Siden virker, men jobbene blir stående i kø:** sjekk at `REDIS_URL` står under Variables, og at Redis-boksen er grønn.
 - **Klippene blir dårlige eller mangler titler:** sjekk at AI-nøkkelen er riktig.
