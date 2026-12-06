@@ -96,6 +96,8 @@ model PostTarget {
   error       String?
   attempts    Int              @default(0)
   publishedAt DateTime?
+  /// Per-platform options chosen in the composer (e.g. TikTok privacy level and interaction toggles).
+  options     Json?
 
   @@unique([postId, platform])
 }

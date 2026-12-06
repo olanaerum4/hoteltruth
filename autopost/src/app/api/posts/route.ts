@@ -5,6 +5,7 @@ import { getUserId } from "@/lib/auth";
 import { getPlatform, isPlatformId } from "@/lib/platforms";
 import { isOwnMediaRef, mediaTypeFromMime } from "@/lib/storage";
 import { publishPost } from "@/lib/publisher";
+import { tiktokOptionsSchema } from "@/lib/platforms/tiktok-options";
 
 const schema = z.object({
   caption: z.string().trim().max(63206),
@@ -14,6 +15,7 @@ const schema = z.object({
   media: z
     .object({ url: z.string().min(1), mime: z.string(), size: z.number().int().nonnegative() })
     .optional(),
+  options: z.object({ tiktok: tiktokOptionsSchema.optional() }).optional(),
 });
 
 // Publishing to several platforms (video processing) can take minutes.
@@ -57,6 +59,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: `Caption is too long for ${p.name} (max ${p.maxCaptionLength} characters)` }, { status: 400 });
   }
 
+  // TikTok Direct Post: the creator must pick a privacy level (no default) and disclosures must be consistent.
+  let tiktokOptions: z.infer<typeof tiktokOptionsSchema> | undefined;
+  if (platformIds.includes("tiktok")) {
+    tiktokOptions = parsed.data.options?.tiktok;
+    if (!tiktokOptions && mode !== "draft")
+      return NextResponse.json({ error: "Choose who can view your TikTok post" }, { status: 400 });
+    if (tiktokOptions) {
+      if (tiktokOptions.commercial && !tiktokOptions.yourBrand && !tiktokOptions.brandedContent)
+        return NextResponse.json({ error: "TikTok: select what your commercial content promotes" }, { status: 400 });
+      if (tiktokOptions.commercial && tiktokOptions.brandedContent && tiktokOptions.privacy === "SELF_ONLY")
+        return NextResponse.json({ error: "TikTok: branded content can't be private" }, { status: 400 });
+      if (!tiktokOptions.commercial) tiktokOptions = { ...tiktokOptions, yourBrand: false, brandedContent: false };
+    }
+  }
+
   let when: Date | null = null;
   if (mode === "schedule") {
     if (!scheduledAt) return NextResponse.json({ error: "Pick a date and time" }, { status: 400 });
@@ -75,7 +92,12 @@ export async function POST(req: Request) {
       mediaSize: media?.size,
       status: mode === "draft" ? "DRAFT" : "SCHEDULED",
       scheduledAt: mode === "now" ? new Date() : when,
-      targets: { create: platformIds.map((platform) => ({ platform })) },
+      targets: {
+        create: platformIds.map((platform) => ({
+          platform,
+          ...(platform === "tiktok" && tiktokOptions ? { options: tiktokOptions } : {}),
+        })),
+      },
     },
   });
 

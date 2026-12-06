@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { upload } from "@vercel/blob/client";
@@ -12,6 +12,8 @@ import { PlatformIcon } from "@/components/platform-badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import type { TikTokCreatorInfo } from "@/lib/platforms/tiktok-options";
+import { TikTokPanel, emptyTikTokDraft, validateTikTok, type TikTokDraft } from "./tiktok-panel";
 
 type Mode = "now" | "schedule" | "draft";
 type Props = { platforms: PlatformInfo[]; connected: string[]; storage: "blob" | "local"; demo: boolean };
@@ -63,6 +65,28 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [tt, setTt] = useState<TikTokDraft>(emptyTikTokDraft);
+  const [ttInfo, setTtInfo] = useState<TikTokCreatorInfo | null>(null);
+  const [ttLoading, setTtLoading] = useState(false);
+  const [ttError, setTtError] = useState<string | null>(null);
+  const [videoSeconds, setVideoSeconds] = useState<number | null>(null);
+  const tiktokOn = selected.includes("tiktok");
+  const ttFetched = useRef(false);
+
+  // TikTok requires creator info (nickname, allowed privacy levels, limits) to be shown before posting.
+  useEffect(() => {
+    if (!tiktokOn || ttFetched.current || !connected.includes("tiktok")) return;
+    ttFetched.current = true;
+    setTtLoading(true);
+    fetch("/api/platforms/tiktok/creator-info")
+      .then(async (r) => {
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(body.error ?? "Could not load TikTok account info");
+        setTtInfo(body);
+      })
+      .catch((e: Error) => setTtError(e.message))
+      .finally(() => setTtLoading(false));
+  }, [tiktokOn, connected]);
 
   const mediaKind = file ? (file.type.startsWith("video/") ? "video" : "image") : null;
 
@@ -70,8 +94,17 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
     if (!f) return;
     if (!f.type.startsWith("image/") && !f.type.startsWith("video/")) return setError("Please choose an image or a video");
     if (preview) URL.revokeObjectURL(preview);
+    const url = URL.createObjectURL(f);
     setFile(f);
-    setPreview(URL.createObjectURL(f));
+    setPreview(url);
+    setVideoSeconds(null);
+    if (f.type.startsWith("video/")) {
+      // Read the length so TikTok's max duration can be enforced before uploading.
+      const v = document.createElement("video");
+      v.preload = "metadata";
+      v.onloadedmetadata = () => setVideoSeconds(Number.isFinite(v.duration) ? v.duration : null);
+      v.src = url;
+    }
     setError(null);
   }
 
@@ -79,6 +112,7 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
     if (preview) URL.revokeObjectURL(preview);
     setFile(null);
     setPreview(null);
+    setVideoSeconds(null);
     if (fileRef.current) fileRef.current.value = "";
   }
 
@@ -113,6 +147,11 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
     if (blocked.length) return setError(`${blocked.map((p) => p.name).join(", ")}: ${incompatible(blocked[0])}`);
     if (tooLong.length) return setError(`Caption is too long for ${tooLong.map((p) => p.name).join(", ")}`);
 
+    if (tiktokOn && mode !== "draft") {
+      const problem = validateTikTok(tt, ttInfo, mediaKind === "video" ? videoSeconds : null);
+      if (problem) return setError(problem);
+    }
+
     setProgress(0);
     try {
       let media: { url: string; mime: string; size: number } | undefined;
@@ -142,6 +181,7 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
           mode,
           scheduledAt: mode === "schedule" ? new Date(when).toISOString() : undefined,
           media,
+          options: tiktokOn && tt.privacy ? { tiktok: tt } : undefined,
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -268,6 +308,19 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
             })}
           </div>
         </Section>
+
+        {tiktokOn && (
+          <TikTokPanel
+            value={tt}
+            onChange={setTt}
+            info={ttInfo}
+            loading={ttLoading}
+            loadError={ttError}
+            mediaKind={mediaKind}
+            videoSeconds={videoSeconds}
+            demo={demo}
+          />
+        )}
       </div>
 
       <div className="flex flex-col gap-6 lg:sticky lg:top-8">

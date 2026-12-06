@@ -1,6 +1,7 @@
 import type { PlatformDefinition } from "./types";
 import { PublishError, hasMediaPublicUrl } from "./types";
 import { tokenCredentials } from "@/lib/oauth";
+import { tiktokOptionsSchema, type TikTokCreatorInfo, type TikTokPrivacy } from "./tiktok-options";
 
 const API = "https://open.tiktokapis.com/v2";
 type TT<T> = { data: T; error: { code: string; message: string } };
@@ -18,6 +19,31 @@ async function tt<T>(path: string, token: string, body?: unknown, method = "POST
 }
 
 const MB = 1024 * 1024;
+
+/** Required by TikTok before every post: who is posting and what they are allowed to choose. */
+export async function queryCreatorInfo(token: string): Promise<TikTokCreatorInfo> {
+  const d = await tt<{
+    creator_nickname?: string;
+    creator_username?: string;
+    creator_avatar_url?: string;
+    privacy_level_options?: TikTokPrivacy[];
+    comment_disabled?: boolean;
+    duet_disabled?: boolean;
+    stitch_disabled?: boolean;
+    max_video_post_duration_sec?: number;
+  }>("/post/publish/creator_info/query/", token, {});
+  return {
+    connected: true,
+    nickname: d.creator_nickname,
+    username: d.creator_username,
+    avatarUrl: d.creator_avatar_url,
+    privacyOptions: d.privacy_level_options,
+    commentDisabled: d.comment_disabled,
+    duetDisabled: d.duet_disabled,
+    stitchDisabled: d.stitch_disabled,
+    maxVideoSeconds: d.max_video_post_duration_sec,
+  };
+}
 
 /**
  * TikTok Content Posting API (Direct Post).
@@ -50,9 +76,16 @@ export const tiktok: PlatformDefinition = {
       return { label: d.user.display_name, credentials: { ...tokenCredentials(t), openId: d.user.open_id } };
     },
   },
-  async publish({ caption, media, credentials: c }) {
+  async publish({ caption, media, credentials: c, options }) {
     if (!media) throw new PublishError("TikTok requires an image or video");
-    const privacy_level = process.env.TIKTOK_PRIVACY_LEVEL || "SELF_ONLY";
+    const parsed = tiktokOptionsSchema.safeParse(options);
+    const o = parsed.success ? parsed.data : undefined;
+    const privacy_level = o?.privacy ?? (process.env.TIKTOK_PRIVACY_LEVEL || "SELF_ONLY");
+    const brand =
+      o?.commercial && (o.yourBrand || o.brandedContent)
+        ? { brand_content_toggle: o.brandedContent, brand_organic_toggle: o.yourBrand }
+        : {};
+    const interaction = { disable_comment: !o?.allowComment, disable_duet: !o?.allowDuet, disable_stitch: !o?.allowStitch };
     let publishId: string;
 
     if (media.type === "video") {
@@ -62,7 +95,7 @@ export const tiktok: PlatformDefinition = {
       const chunkSize = size <= 64 * MB ? size : 10 * MB;
       const chunks = size <= 64 * MB ? 1 : Math.floor(size / chunkSize);
       const init = await tt<{ publish_id: string; upload_url: string }>("/post/publish/video/init/", c.accessToken, {
-        post_info: { title: caption, privacy_level, disable_comment: false, disable_duet: false, disable_stitch: false },
+        post_info: { title: caption, privacy_level, ...interaction, ...brand },
         source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: chunkSize, total_chunk_count: chunks },
       });
       for (let i = 0; i < chunks; i++) {
@@ -83,7 +116,7 @@ export const tiktok: PlatformDefinition = {
     } else {
       if (!hasMediaPublicUrl(media)) throw new PublishError("TikTok photos are pulled from a public URL – enable Vercel Blob");
       const init = await tt<{ publish_id: string }>("/post/publish/content/init/", c.accessToken, {
-        post_info: { title: caption.slice(0, 90), description: caption, privacy_level, disable_comment: false },
+        post_info: { title: caption.slice(0, 90), description: caption, privacy_level, disable_comment: interaction.disable_comment, ...brand },
         source_info: { source: "PULL_FROM_URL", photo_cover_index: 0, photo_images: [media.publicUrl] },
         post_mode: "DIRECT_POST",
         media_type: "PHOTO",
