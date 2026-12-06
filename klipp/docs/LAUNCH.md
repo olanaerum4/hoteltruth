@@ -88,6 +88,21 @@ Caddy henter HTTPS-sertifikat fra Let's Encrypt automatisk. Etter et halvt minut
 3. Klippene har farget tekst, emojier og eventuelt B-roll, og ansiktet holdes i bildet.
 4. Med kontoer: lag en konto, se at minuttene telles på kontosiden, og oppgrader med testkortet `4242 4242 4242 4242`. Planen skal bli Pro i løpet av noen sekunder (det er webhooken som gjør dette).
 
+## 4b. Frontend på Vercel (valgfritt)
+
+Vercel-prosjektet **snipt** publiserer `klipp/web` (forsiden, priser, innlogging og jobbsider) automatisk ved hver push. Videobehandlingen kan ikke kjøre på Vercel, så den trenger serveren fra steg 3–4. Uten backend viser siden «Snipt is opening soon».
+
+Når serveren kjører på for eksempel `https://api.snipt.no`:
+
+1. Legg dette i `klipp/web/vercel.json`, slik at Vercel sender `/api/*` videre til serveren. Da ser nettleseren alt som ett nettsted, og innloggings-cookien fungerer:
+   ```json
+   "rewrites": [{ "source": "/api/:path*", "destination": "https://api.snipt.no/api/:path*" }]
+   ```
+2. Sett `ALLOWED_ORIGINS=https://<vercel-domenet>` (og eget domene, hvis du kobler det til Vercel) i serverens `.env`, og kjør `make prod`.
+3. Sett `PUBLIC_BASE_URL` til adressen brukerne ser (Vercel-domenet), slik at lenker i e-post og Stripe peker riktig.
+
+Enklest er likevel å la serveren servere alt (steg 4). Da trengs ikke Vercel.
+
 ## 5. Drift
 
 - **Sikkerhetskopi:** `make backup` lagrer databasen i `backups/`. Legg det i cron, for eksempel hver natt:

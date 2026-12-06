@@ -424,15 +424,16 @@ class CsrfMiddleware:
 
     SAFE = frozenset({"GET", "HEAD", "OPTIONS"})
 
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, trusted_hosts: frozenset[str] = frozenset()) -> None:
         self.app = app
+        self.trusted_hosts = trusted_hosts
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
             scope["type"] == "http"
             and scope["method"] not in self.SAFE
             and scope.get("path") != WEBHOOK_PATH
-            and not _same_origin(scope)
+            and not _same_origin(scope, self.trusted_hosts)
         ):
             body = b'{"error":{"code":"http_403","message":"Cross-site request blocked."}}'
             await send(
@@ -447,10 +448,11 @@ class CsrfMiddleware:
         await self.app(scope, receive, send)
 
 
-def _same_origin(scope: Scope) -> bool:
+def _same_origin(scope: Scope, trusted: frozenset[str] = frozenset()) -> bool:
     headers: dict[str, str] = {k.decode().lower(): v.decode() for k, v in scope.get("headers", [])}
     origin = headers.get("origin")
     if origin:
-        return bool(urlparse(origin).netloc == headers.get("host", ""))
+        netloc = urlparse(origin).netloc
+        return netloc == headers.get("host", "") or netloc in trusted
     # Uten Origin: stol på Sec-Fetch-Site når nettleseren sender den.
     return headers.get("sec-fetch-site", "same-origin") in {"same-origin", "none"}

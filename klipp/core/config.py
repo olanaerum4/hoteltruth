@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
     public_base_url: str = "http://localhost:8000"
+    # Ekstra nettsteder som får sende endrende forespørsler (f.eks. frontend på Vercel
+    # som videresender /api hit). Kommaseparert: https://snipt.no,https://snipt.vercel.app
+    allowed_origins: str = ""
     secret_key: SecretStr = Field(
         default=SecretStr("dev-insecure-change-me"),
         description="Brukes til å signere nedlastingslenker.",
@@ -180,6 +183,13 @@ class Settings(BaseSettings):
             and self.stripe_webhook_secret is not None
             and bool(self.stripe_price_pro)
         )
+
+    @property
+    def trusted_origin_hosts(self) -> frozenset[str]:
+        from urllib.parse import urlparse
+
+        urls = [self.public_base_url, *self.allowed_origins.split(",")]
+        return frozenset(urlparse(u.strip()).netloc for u in urls if u.strip())
 
     @property
     def secure_cookies(self) -> bool:

@@ -95,7 +95,13 @@ function initLanding() {
       $("#visual-option").hidden = false;
       $("#visual-max").textContent = cfg.visual_max_minutes;
     }
-  }).catch(() => {});
+  }).catch((err) => {
+    // Ingen backend (f.eks. bare frontenden er publisert): vis «kommer snart».
+    if (err.status === undefined || err.status === 404 || err.status >= 500) {
+      $("#offline").hidden = false;
+      form.querySelectorAll("input, button").forEach((el) => { el.disabled = true; });
+    }
+  });
 
   const showError = (msg) => {
     errorBox.textContent = msg;

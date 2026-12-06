@@ -651,3 +651,19 @@ def test_worker_limits_video_length_to_quota(acc_settings):
         assert _settings_for_user(s, acc_settings, anon) is acc_settings
         user.plan = "pro"
         assert _settings_for_user(s, acc_settings, job).max_video_seconds == 180 * 60
+
+
+def test_csrf_allows_configured_frontend(migrated_settings):
+    s = migrated_settings.model_copy(
+        update={
+            "accounts_enabled": True,
+            "allowed_origins": "https://snipt.vercel.app, https://snipt.no",
+        }
+    )
+    assert s.trusted_origin_hosts >= {"snipt.vercel.app", "snipt.no", "localhost:8000"}
+    c = new_client(create_app(s, dispatcher=RecordingDispatcher()))
+    body = {"email": "a@b.no", "password": "hemmelig123"}
+    ok = c.post("/api/auth/register", json=body, headers={"Origin": "https://snipt.vercel.app"})
+    assert ok.status_code == 201
+    bad = c.post("/api/auth/login", json=body, headers={"Origin": "https://evil.example"})
+    assert bad.status_code == 403

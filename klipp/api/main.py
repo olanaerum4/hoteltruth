@@ -44,7 +44,7 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
         SecurityHeadersMiddleware,
         hsts=settings.public_base_url.startswith("https://"),
     )
-    app.add_middleware(CsrfMiddleware)
+    app.add_middleware(CsrfMiddleware, trusted_hosts=settings.trusted_origin_hosts)
     app.include_router(router)
     app.include_router(auth_router)
 

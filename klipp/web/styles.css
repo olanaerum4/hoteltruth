@@ -326,3 +326,4 @@ details p { margin: .6rem 0 0; color: var(--muted); }
 .small { font-size: .88rem; }
 @media (max-width: 720px) { .nav a#nav-account { display: inline; } }
 #account > h1, .auth { margin-top: 1.5rem; }
+#offline { margin: 0 0 1rem; }
