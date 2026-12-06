@@ -98,5 +98,35 @@
    }
   ],
   "total": 13.83
+ },
+ "v4": {
+  "lines": [
+   {
+    "start": 0.35,
+    "dur": 4.368,
+    "text": "Your clips are done. But your best lines deserve a post of their own."
+   },
+   {
+    "start": 4.898,
+    "dur": 2.864,
+    "text": "So Snipt turns them into quote cards. Automatically."
+   },
+   {
+    "start": 7.942,
+    "dur": 3.108,
+    "text": "Word for word, straight from your video, in your brand new carousel."
+   },
+   {
+    "start": 11.231,
+    "dur": 2.995,
+    "text": "Grab a PDF for LinkedIn, or images for Instagram."
+   },
+   {
+    "start": 14.405,
+    "dur": 2.187,
+    "text": "Same video. More posts. Snipt."
+   }
+  ],
+  "total": 18.27
  }
 }

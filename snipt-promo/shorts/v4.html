@@ -1,0 +1,113 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/kit.css">
+<style>
+*{transition:none!important;animation:none!important}
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#fff6ea}
+#cam{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.qc{position:absolute;width:432px;height:540px;border-radius:18px;box-shadow:10px 10px 0 #1d1534;border:4px solid #1d1534;background-size:cover;transform-origin:50% 50%}
+.mk{position:absolute;background:#ff5ca8;mix-blend-mode:multiply;opacity:.55;border-radius:8px;height:46px}
+.pf{position:absolute;background:#fff;border:6px solid #1d1534;border-radius:30px;box-shadow:12px 12px 0 #1d1534;overflow:hidden}
+.pf .who{display:flex;align-items:center;gap:14px;padding:20px 24px}
+.pf .av{width:54px;height:54px;border-radius:50%;background:#7fd3ff;border:4px solid #1d1534}
+.pf .ln{height:14px;border-radius:7px;background:#e6dfee;margin:6px 0}
+.pf .pv{position:relative;overflow:hidden;border-top:4px solid #1d1534;border-bottom:4px solid #1d1534}
+.pf .strip{position:absolute;left:0;top:0;height:100%;display:flex}
+.pf .strip div{height:100%;background-size:cover;flex:none}
+.dots{display:flex;gap:10px;justify-content:center;padding:16px}
+.dots i{width:14px;height:14px;border-radius:50%;background:#e6dfee;border:3px solid #1d1534}
+.dots i.on{background:#ff5ca8}
+.file{position:absolute;font:500 26px "Plex Mono",monospace;background:#c6f35e;border:4px solid #1d1534;border-radius:99px;padding:8px 22px;box-shadow:5px 5px 0 #1d1534;color:#1d1534;white-space:nowrap}
+#btns{position:absolute;left:0;right:0;top:70px;display:flex;justify-content:center;gap:24px;transform-origin:50% 50%}
+#btns .btn{font-size:30px;padding:22px 36px;box-shadow:5px 5px 0 #1d1534}
+.strip div{height:100%;background-size:cover;background-position:center;flex:none}
+</style></head><body>
+<div class="k-stage" id="stage" style="position:absolute;left:0;top:0">
+ <div id="cam">
+  <h1 class="k-h" id="h1" style="left:0;right:0;top:70px;text-align:center;font-size:92px">Your clips are done.</h1>
+  <h1 class="k-h" id="h2" style="left:0;right:0;top:70px;text-align:center;font-size:92px">Your best lines deserve <mark>more</mark>.</h1>
+  <h1 class="k-h" id="h3" style="left:0;right:0;top:70px;text-align:center;font-size:92px">Quote cards. <mark style="background:#ffd84a">Automatically.</mark></h1>
+  <div class="k-phone" id="p1" style="width:320px;height:569px;background:#ff5ca8"><div id="a1"></div></div>
+  <div class="k-phone" id="p2" style="width:320px;height:569px;background:#ffd84a"><div id="a2"></div></div>
+  <div class="k-phone" id="p3" style="width:320px;height:569px;background:#c6f35e"><div id="a3"></div></div>
+  <div class="k-chip" id="best" style="background:#fff;font-size:34px">best line ★</div>
+  <div class="qc" id="q0" style="background-image:url(/qc/cover.png)"></div>
+  <div class="qc" id="q1" style="background-image:url(/qc/quote_01.png)"></div>
+  <div class="qc" id="q2" style="background-image:url(/qc/quote_02.png)"></div>
+  <div class="qc" id="q3" style="background-image:url(/qc/quote_03.png)"></div>
+  <div class="qc" id="q4" style="background-image:url(/qc/end.png)"></div>
+  
+  <div class="k-chip" id="vb" style="background:#c6f35e">word for word</div>
+  <div class="k-chip" id="ts" style="background:#7fd3ff;font-size:32px">@ 7:01 · from the episode</div>
+  <div class="k-chip" id="new" style="background:#ffd84a;font-size:34px">NEW</div>
+  <div id="btns"><a class="btn primary" id="bpdf">Carousel for LinkedIn (PDF)</a><a class="btn secondary" id="bzip">Images for Instagram (ZIP)</a></div>
+  <div class="pf" id="fl" style="width:500px;height:auto"><div class="who"><div class="av"></div><div style="flex:1"><div class="ln" style="width:40%"></div><div class="ln" style="width:25%"></div></div></div><div class="pv" style="height:610px" id="vl"><div class="strip" id="sl"></div></div><div class="dots" id="dl"></div></div>
+  <div class="k-phone" id="fp" style="width:400px;height:711px;background:#fff"><div class="who" style="display:flex;align-items:center;gap:12px;padding:44px 18px 14px"><div class="av" style="width:44px;height:44px;border-radius:50%;background:#ff5ca8;border:4px solid #1d1534"></div><div class="ln" style="height:12px;width:40%;border-radius:6px;background:#e6dfee"></div></div><div class="pv" style="position:relative;height:480px;overflow:hidden;border-top:4px solid #1d1534;border-bottom:4px solid #1d1534" id="vp"><div class="strip" id="sp" style="position:absolute;left:0;top:0;height:100%;display:flex"></div></div><div class="dots" id="dp"></div></div>
+  <div class="file" id="fpdf">snipt-carousel.pdf</div>
+  <div class="file" id="fzip">snipt-carousel.zip</div>
+ </div>
+</div>
+<script src="/kit.js"></script>
+<script>
+const {lin,eo,eio,back,mix,$,track,clamp}=K;
+const stage=$('stage'),cam=$('cam');let T,cur,clo,dec;
+const CAPS=[[["NOBODY","TELLS","YOU","THIS*"],["THE","LAUNCH","IS","EASY*"]],[["taste","as","you","go,"],["not","at","the","end"]],[["my","first","startup"],["went","bust*","in","six","weeks"]]];
+const IMGS=['cover','quote_01','quote_02','quote_03','end'];
+window.ready=(async()=>{
+  T=(await (await fetch('/timing.json')).json()).v4;
+  [['a1','#ff5ca8'],['a2','#ffd84a'],['a3','#c6f35e']].forEach(([id,c])=>K.clipArt($(id),c));
+  for(const [s,d,w,h] of [['sl','dl',488,610],['sp','dp',384,480]]){
+    $(s).innerHTML=IMGS.map(f=>`<div style="width:${w}px;background-image:url(/qc/${f}.png)"></div>`).join('');
+    $(d).innerHTML=IMGS.map(()=>'<i></i>').join('');
+  }
+  dec=K.decor(stage);cur=K.cursor(cam);clo=K.closer(stage,'Same video. More <mark>posts</mark>.','Try Snipt →','new: quote cards');
+  await Promise.all(IMGS.map(f=>new Promise(r=>{const i=new Image();i.onload=r;i.src=`/qc/${f}.png`})));
+  await document.fonts.ready;window.render(0);
+})();
+function place(id,x,y,r=0,s=1,o=1){const e=$(id);e.style.left=x+'px';e.style.top=y+'px';e.style.transform=`rotate(${r}deg) scale(${s})`;e.style.opacity=clamp(o)}
+function hl(id,t,a,b,dy=0){const k=back(lin(t,a,a+0.45))*(1-lin(t,b,b+0.25));const e=$(id);e.style.opacity=lin(t,a,a+0.1)*(1-lin(t,b,b+0.2));e.style.transform=`translateY(${(1-k)*-60+dy}px)`}
+window.render=function(t){
+  const L=T.lines;K.decorAt(dec,t);
+  const t2=L[0].start+1.45, t3=L[1].start, tZ=L[2].start, tD=L[3].start, tC=L[4].start-0.1;
+  // headlines
+  hl('h1',t,0.2,t2-0.25);hl('h2',t,t2,t3-0.2);hl('h3',t,t3+0.1,tZ-0.15);
+  // phones
+  const px=[420,800,1180];
+  ['p1','p2','p3'].forEach((p,i)=>{const s=0.15+i*0.12;const k=back(lin(t,s,s+0.5));const out=eio(lin(t,t3-0.1,t3+0.4));
+    place(p,px[i],250+(1-k)*900+out*900,[-4,2,-2][i]+out*10,1,lin(t,s,s+0.05));K.speakerBob($(['a1','a2','a3'][i]),t+i);
+    K.captionAt($(['a1','a2','a3'][i]),CAPS[i],t,0.5,0.27,['bold','clean','karaoke'][i]);});
+  place('best',300,560,-8,back(lin(t,t2+0.35,t2+0.7)),lin(t,t2+0.35,t2+0.45)*(1-lin(t,t3-0.1,t3+0.1)));
+  // cards: fly out of phones and fan
+  const fanX=[150,480,744,1008,1338],fanR=[-8,-4,0,4,8],fanY=[330,300,290,300,330];
+  const zoom=eio(lin(t,tZ,tZ+0.45)), dl=eio(lin(t,tD-0.2,tD+0.25));
+  IMGS.forEach((f,i)=>{
+    const s=t3+0.25+i*0.12;const k=back(lin(t,s,s+0.5));
+    const sx=px[Math.min(2,Math.max(0,i-1))]-56, sy=1100;
+    let x=mix(sx,fanX[i],k),y=mix(sy,fanY[i],k),r=mix(20,fanR[i],k),sc=1,o=lin(t,s,s+0.05);
+    // zoom: quote_01 center big, others aside
+    if(i===1){x=mix(x,744,zoom);y=mix(y,250,zoom);r=mix(r,-2,zoom);sc=mix(1,1.42,zoom)}else{x=mix(x,fanX[i]+(i<1?-500:600),zoom);o*=1-zoom}
+    o*=1-dl;
+    place('q'+i,x,y,r,sc,o);$('q'+i).style.zIndex=i===1?5:1;
+  });
+  place('new',1530,250,10,back(lin(t,t3+0.5,t3+0.85)),lin(t,t3+0.5,t3+0.6)*(1-zoom));
+  // marker sweep over quote text on zoomed card (card at 744,250 scale 1.42 around center)
+  place('vb',1310,420,6,back(lin(t,tZ+0.9,tZ+1.25)),lin(t,tZ+0.9,tZ+1.0)*(1-dl));
+  place('ts',1300,760,-4,back(lin(t,tZ+1.7,tZ+2.05)),lin(t,tZ+1.7,tZ+1.8)*(1-dl));
+  // downloads
+  const bIn=back(lin(t,tD,tD+0.4));$('btns').style.opacity=lin(t,tD,tD+0.1)*(1-lin(t,tC,tC+0.1));$('btns').style.transform=`scale(${bIn})`;
+  const tP=tD+0.55,tZp=tD+1.5;
+  [['bpdf',tP],['bzip',tZp]].forEach(([id,ct])=>{const pr=clamp(1-Math.abs(t-ct-0.03)/0.1);$(id).style.transform=`translate(${3*pr}px,${3*pr}px)`;$(id).style.boxShadow=pr>0?`${5-4*pr}px ${5-4*pr}px 0 #1d1534`:''});
+  const fl=back(lin(t,tP+0.1,tP+0.55)),fp=back(lin(t,tZp+0.1,tZp+0.55));
+  place('fl',330,240+(1-fl)*900,-2,1,t>tP?1:0);place('fp',1180,240+(1-fp)*900,3,1,t>tZp?1:0);
+  place('fpdf',330,190,-5,back(lin(t,tP+0.05,tP+0.35)),lin(t,tP+0.05,tP+0.1)*(1-lin(t,tP+0.9,tP+1.1)));
+  place('fzip',1260,190,4,back(lin(t,tZp+0.05,tZp+0.35)),lin(t,tZp+0.05,tZp+0.1)*(1-lin(t,tZp+0.9,tZp+1.1)));
+  // carousels auto-swipe
+  [['sl','dl',488,tP+0.6],['sp','dp',384,tZp+0.5]].forEach(([s,d,w,st])=>{const n=clamp((t-st)/0.45,0,4);const i=Math.floor(n),f=eio(n-i);const pos=Math.min(4,i+f);
+    $(s).style.transform=`translateX(${-pos*w}px)`;[...$(d).children].forEach((e,j)=>e.classList.toggle('on',j===Math.round(pos)))});
+  // cursor
+  const bp=$('bpdf').getBoundingClientRect(),bz=$('bzip').getBoundingClientRect();
+  K.moveCursor(cur,t,[[tD,1500,900],[tP-0.15,bp.left+bp.width/2,bp.top+bp.height/2+6],[tP+0.2,bp.left+bp.width/2,bp.top+bp.height/2+6],[tZp-0.15,bz.left+bz.width/2,bz.top+bz.height/2+6],[tC,bz.left+bz.width/2+40,bz.top+bz.height+80]],[tP,tZp],[tD,tC]);
+  K.closerAt(clo,t,tC);
+};
+</script></body></html>
