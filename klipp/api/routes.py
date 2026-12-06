@@ -1,0 +1,290 @@
+"""Jobb-API: opprett, status, ny rendering og signerte nedlastinger."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+from typing import Annotated
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
+
+from api.dispatch import Dispatcher
+from api.ratelimit import SlidingWindowRateLimiter
+from api.schemas import ClipOut, ErrorOut, JobOut, RerenderIn
+from core import metrics
+from core.config import Settings
+from core.errors import InputValidationError
+from core.ingest import save_stream, sniff_mime, upload_extension, validate_url
+from core.logging import job_context
+from core.probe import probe, validate_media
+from core.security import sanitize_filename, sign_key, verify_signature
+from core.storage import LocalStorage, get_storage
+from db import repo
+from db.models import Clip, ClipStatus, Job, JobStatus
+from db.session import get_sessionmaker
+
+log = logging.getLogger("klipp.api")
+router = APIRouter(prefix="/api")
+
+
+def get_app_settings(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+def get_db(request: Request) -> Iterator[Session]:
+    session = get_sessionmaker(request.app.state.settings.database_url)()
+    try:
+        yield session
+        session.commit()
+    except BaseException:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+def get_dispatcher(request: Request) -> Dispatcher:
+    dispatcher: Dispatcher = request.app.state.dispatcher
+    return dispatcher
+
+
+SettingsDep = Annotated[Settings, Depends(get_app_settings)]
+DbDep = Annotated[Session, Depends(get_db)]
+DispatcherDep = Annotated[Dispatcher, Depends(get_dispatcher)]
+
+
+def client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _signed_url(
+    settings: Settings, key: str | None, *, download_name: str | None = None
+) -> str | None:
+    if not key:
+        return None
+    params = sign_key(settings.secret_key.get_secret_value(), key, settings.signed_url_ttl_seconds)
+    if download_name:
+        params["dl"] = download_name
+    return "/api/files?" + urlencode(params)
+
+
+def serialize_job(job: Job, settings: Settings) -> JobOut:
+    clips: list[ClipOut] = []
+    for c in job.clips:
+        ready = c.status == ClipStatus.READY
+        clips.append(
+            ClipOut(
+                index=c.index,
+                title=c.title,
+                hook=c.hook,
+                reason=c.reason,
+                score=c.score,
+                start=c.start,
+                end=c.end,
+                duration=c.duration,
+                subtitle_style=c.subtitle_style,
+                status=c.status,
+                width=c.width,
+                height=c.height,
+                video_url=_signed_url(settings, c.video_key) if ready else None,
+                thumbnail_url=_signed_url(settings, c.thumb_key) if ready else None,
+                download_url=_signed_url(
+                    settings, c.video_key, download_name=f"klipp-{c.index:02d}.mp4"
+                )
+                if ready
+                else None,
+                error=c.error_message,
+            )
+        )
+    error = (
+        ErrorOut(code=job.error_code, message=job.error_message or "") if job.error_code else None
+    )
+    return JobOut(
+        id=job.id,
+        status=job.status,
+        step=job.step,
+        progress=round(job.progress, 3),
+        source_type=job.source_type,
+        source=job.source_url or job.original_filename,
+        title=job.title,
+        duration_seconds=job.duration_seconds,
+        subtitle_style=job.subtitle_style,
+        created_at=job.created_at,
+        finished_at=job.finished_at,
+        error=error,
+        clips=clips,
+    )
+
+
+def _parse_bool(value: str | None) -> bool:
+    return (value or "").strip().lower() in {"1", "true", "on", "yes", "ja"}
+
+
+@router.post("/jobs", status_code=202, response_model=JobOut)
+async def create_job(
+    request: Request,
+    settings: SettingsDep,
+    db: DbDep,
+    dispatcher: DispatcherDep,
+    url: Annotated[str | None, Form()] = None,
+    file: UploadFile | None = None,
+    rights_confirmed: Annotated[str | None, Form()] = None,
+    subtitle_style: Annotated[str | None, Form()] = None,
+) -> JobOut:
+    if not _parse_bool(rights_confirmed):
+        raise InputValidationError(
+            "rettigheter ikke bekreftet",
+            user_message="Du må bekrefte at du har rettigheter til å bruke videoen.",
+        )
+    has_file = file is not None and bool(file.filename)
+    if bool(url and url.strip()) == has_file:
+        raise InputValidationError("url xor fil", user_message="Oppgi enten en lenke eller en fil.")
+    style = subtitle_style or settings.default_subtitle_style
+    if style not in {"bold", "clean", "karaoke"}:
+        raise InputValidationError("ugyldig stil", user_message="Ukjent undertekststil.")
+
+    limiter: SlidingWindowRateLimiter = request.app.state.rate_limiter
+    ip = client_ip(request)
+    retry_after = limiter.hit(ip)
+    if retry_after is not None:
+        return JSONResponse(  # type: ignore[return-value]
+            status_code=429,
+            headers={"Retry-After": str(int(retry_after) + 1)},
+            content={
+                "error": {"code": "rate_limited", "message": "For mange jobber. Prøv igjen senere."}
+            },
+        )
+
+    storage = get_storage(settings)
+    job_id = repo.new_job_id()
+    with job_context(job_id):
+        if has_file:
+            assert file is not None
+            await _save_upload(file, storage, job_id, settings)
+            source_type, source_url = "upload", None
+            original = sanitize_filename(file.filename or "video")
+        else:
+            assert url is not None
+            source_url = await run_in_threadpool(validate_url, url)
+            source_type, original = "url", None
+
+        job = repo.create_job(
+            db,
+            id=job_id,
+            source_type=source_type,
+            source_url=source_url,
+            original_filename=original,
+            subtitle_style=style,
+            client_ip=ip,
+            rights_confirmed=True,
+        )
+        db.commit()
+        metrics.JOBS_CREATED.labels(source=source_type).inc()
+        log.info("job created", extra={"source_type": source_type})
+        dispatcher.process_job(job_id)
+        db.refresh(job)
+        return serialize_job(job, settings)
+
+
+async def _save_upload(
+    file: UploadFile, storage: LocalStorage, job_id: str, settings: Settings
+) -> None:
+    head = await file.read(8192)
+    await file.seek(0)
+    mime = sniff_mime(head)
+    ext = upload_extension(file.filename, mime or "")
+    job_dir = storage.job_dir(job_id)
+    dest = job_dir / f"source{ext}"
+
+    async def chunks() -> AsyncIterator[bytes]:
+        while chunk := await file.read(1024 * 1024):
+            yield chunk
+
+    try:
+        await save_stream(chunks(), dest, settings.max_upload_bytes)
+        info = await run_in_threadpool(probe, dest)
+        validate_media(
+            info, min_seconds=settings.min_video_seconds, max_seconds=settings.max_video_seconds
+        )
+    except BaseException:
+        storage.delete_job(job_id)
+        raise
+
+
+def _load_job(db: Session, job_id: str) -> Job:
+    if not job_id.isalnum() or len(job_id) != 32:
+        raise HTTPException(status_code=404, detail="Fant ikke jobben.")
+    job = repo.get_job(db, job_id, with_clips=True)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Fant ikke jobben.")
+    return job
+
+
+@router.get("/config")
+def public_config(settings: SettingsDep) -> dict[str, object]:
+    """Ikke-sensitive grenser som frontend viser til brukeren."""
+    return {
+        "max_upload_mb": settings.max_upload_mb,
+        "max_video_minutes": int(settings.max_video_seconds // 60),
+        "clip_count": settings.clip_count,
+        "clip_min_seconds": settings.clip_min_seconds,
+        "clip_max_seconds": settings.clip_max_seconds,
+        "subtitle_styles": ["bold", "clean", "karaoke"],
+        "default_subtitle_style": settings.default_subtitle_style,
+    }
+
+
+@router.get("/jobs/{job_id}", response_model=JobOut)
+def get_job(job_id: str, settings: SettingsDep, db: DbDep) -> JobOut:
+    return serialize_job(_load_job(db, job_id), settings)
+
+
+@router.post("/jobs/{job_id}/clips/{index}/rerender", status_code=202, response_model=JobOut)
+def rerender(
+    job_id: str,
+    index: int,
+    body: RerenderIn,
+    settings: SettingsDep,
+    db: DbDep,
+    dispatcher: DispatcherDep,
+) -> JobOut:
+    job = _load_job(db, job_id)
+    if job.status != JobStatus.SUCCEEDED:
+        raise HTTPException(status_code=409, detail="Jobben er ikke ferdig ennå.")
+    clip: Clip | None = next((c for c in job.clips if c.index == index), None)
+    if clip is None:
+        raise HTTPException(status_code=404, detail="Fant ikke klippet.")
+    if clip.status == ClipStatus.RENDERING:
+        raise HTTPException(status_code=409, detail="Klippet rendres allerede.")
+    clip.status = ClipStatus.RENDERING
+    clip.subtitle_style = body.subtitle_style
+    db.commit()
+    dispatcher.rerender_clip(job_id, index, body.subtitle_style)
+    db.refresh(job)
+    return serialize_job(job, settings)
+
+
+@router.get("/files")
+def serve_file(
+    k: str, e: str, s: str, settings: SettingsDep, dl: str | None = None
+) -> FileResponse:
+    if not verify_signature(settings.secret_key.get_secret_value(), k, e, s):
+        raise HTTPException(status_code=403, detail="Lenken er ugyldig eller utløpt.")
+    path: Path = get_storage(settings).path(k)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Filen finnes ikke lenger.")
+    media = "video/mp4" if path.suffix == ".mp4" else "image/jpeg"
+    filename = sanitize_filename(dl) if dl else None
+    return FileResponse(
+        path,
+        media_type=media,
+        filename=filename,
+        content_disposition_type="attachment" if filename else "inline",
+        headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"},
+    )

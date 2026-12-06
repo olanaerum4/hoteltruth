@@ -1,0 +1,170 @@
+import asyncio
+from pathlib import Path
+
+import pytest
+
+from core.config import Settings
+from core.errors import DownloadError, InputValidationError, TransientDownloadError
+from core.ingest import (
+    check_video_mime,
+    download_url,
+    find_source,
+    save_stream,
+    upload_extension,
+    validate_url,
+)
+
+MP4_HEAD = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" + b"\x00" * 64
+PNG_HEAD = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+def test_mime_accepts_mp4_and_rejects_png():
+    assert check_video_mime(MP4_HEAD) == "video/mp4"
+    with pytest.raises(InputValidationError, match="avvist"):
+        check_video_mime(PNG_HEAD)
+    with pytest.raises(InputValidationError):
+        check_video_mime(b"just text pretending to be .mp4")
+
+
+def test_upload_extension():
+    assert upload_extension("x.weird", "video/quicktime") == ".mov"
+    assert upload_extension(None, "video/webm") == ".webm"
+
+
+async def _agen(chunks):
+    for c in chunks:
+        yield c
+
+
+def test_save_stream_ok(tmp_path):
+    dest = tmp_path / "source.mp4"
+    n = asyncio.run(save_stream(_agen([MP4_HEAD[:10], b"", MP4_HEAD[10:]]), dest, 1000))
+    assert n == len(MP4_HEAD) and dest.read_bytes() == MP4_HEAD
+
+
+def test_save_stream_too_large(tmp_path):
+    dest = tmp_path / "source.mp4"
+    with pytest.raises(InputValidationError, match="for stor"):
+        asyncio.run(save_stream(_agen([MP4_HEAD, MP4_HEAD]), dest, len(MP4_HEAD) + 5))
+    assert not dest.exists() and list(tmp_path.iterdir()) == []
+
+
+def test_save_stream_empty_and_wrong_type(tmp_path):
+    with pytest.raises(InputValidationError, match="tom"):
+        asyncio.run(save_stream(_agen([]), tmp_path / "a.mp4", 100))
+    with pytest.raises(InputValidationError):
+        asyncio.run(save_stream(_agen([PNG_HEAD]), tmp_path / "b.mp4", 1000))
+    assert list(tmp_path.iterdir()) == []
+
+
+def public(_host):
+    return ["93.184.216.34"]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "ftp://example.com/x",
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        "https://",
+        "https://u:p@example.com/v",
+        "https://x.com/" + "a" * 3000,
+    ],
+)
+def test_validate_url_rejects(url):
+    with pytest.raises(InputValidationError):
+        validate_url(url, resolver=public)
+
+
+@pytest.mark.parametrize(
+    "ip", ["127.0.0.1", "10.0.0.5", "169.254.169.254", "::1", "192.168.1.1", "fd00::1"]
+)
+def test_validate_url_blocks_private(ip):
+    with pytest.raises(InputValidationError, match="ikke-offentlig"):
+        validate_url("https://internal.example/v", resolver=lambda h: [ip])
+
+
+def test_validate_url_ok_and_dns_error():
+    assert (
+        validate_url("  https://www.youtube.com/watch?v=abc ", resolver=public)
+        == "https://www.youtube.com/watch?v=abc"
+    )
+
+    def boom(_):
+        raise OSError("nx")
+
+    with pytest.raises(InputValidationError, match="DNS"):
+        validate_url("https://nope.invalid", resolver=boom)
+
+
+class FakeYDL:
+    behaviour = "ok"
+    last_opts: dict = {}
+
+    def __init__(self, opts):
+        FakeYDL.last_opts = opts
+        self.opts = opts
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def extract_info(self, url, download):
+        b = FakeYDL.behaviour
+        if b == "long":
+            reason = self.opts["match_filter"]({"duration": 10**6})
+            raise RuntimeError(f"ERROR: {reason}")
+        if b == "live":
+            assert self.opts["match_filter"]({"is_live": True})
+            return {"title": "live", "is_live": True}
+        if b == "timeout":
+            raise RuntimeError("Read timed out")
+        if b == "404":
+            raise RuntimeError("HTTP Error 404: Not Found")
+        if b == "none":
+            return None
+        out = Path(self.opts["outtmpl"].replace("%(ext)s", "webm"))
+        out.write_bytes(b"x" * 100)
+        out.with_suffix(".part").write_bytes(b"y")
+        return {"title": "Min video", "duration": 30}
+
+
+@pytest.fixture
+def s(tmp_path):
+    return Settings(_env_file=None, max_video_seconds=600)
+
+
+def test_download_ok(tmp_path, s):
+    FakeYDL.behaviour = "ok"
+    res = download_url("https://example.com/v", tmp_path, s, ydl_factory=FakeYDL)
+    assert res.path == tmp_path / "source.webm" and res.path.exists()
+    assert res.title == "Min video"
+    assert not (tmp_path / ".download").exists()
+    assert FakeYDL.last_opts["noplaylist"] is True
+    assert FakeYDL.last_opts["match_filter"]({"duration": 30}) is None
+    assert find_source(tmp_path) == res.path
+
+
+@pytest.mark.parametrize(
+    "behaviour,exc,msg",
+    [
+        ("long", DownloadError, "for lang"),
+        ("live", DownloadError, "Direktesending"),
+        ("timeout", TransientDownloadError, "laste ned"),
+        ("404", DownloadError, "laste ned"),
+        ("none", DownloadError, "laste ned"),
+    ],
+)
+def test_download_errors(tmp_path, s, behaviour, exc, msg):
+    FakeYDL.behaviour = behaviour
+    with pytest.raises(exc) as ei:
+        download_url("https://example.com/v", tmp_path, s, ydl_factory=FakeYDL)
+    assert type(ei.value) is exc
+    assert msg in ei.value.user_message
+
+
+def test_find_source_none(tmp_path):
+    assert find_source(tmp_path) is None
