@@ -208,3 +208,30 @@ def test_track_faces_sticks_to_previous_face():
 
     xs = [x for _, x in track_faces([(i * 0.5, "img") for i in range(6)], Det())]
     assert len(set(xs)) == 1
+
+
+def test_find_speaker_prefers_moving_mouth_over_bigger_face():
+    import numpy as np
+
+    from core.render.face import find_speaker
+
+    # Venstre ansikt er størst, men det er munnen til det høyre som beveger seg.
+    big = Face(0.25, 0.5, 0.20, 0.9, mouth=(0.25, 0.6), eyes=(0.25, 0.45))
+    talker = Face(0.75, 0.5, 0.15, 0.9, mouth=(0.75, 0.6), eyes=(0.75, 0.45))
+
+    class Det:
+        def detect(self, rgb):
+            return [big, talker]
+
+    frames = []
+    for i in range(30):
+        img = np.full((90, 160, 3), 120, dtype=np.uint8)
+        if i % 2:
+            img[50:58, 112:128] = 250  # «munnen» åpner og lukker seg
+        frames.append((i / 6, img))
+    xs = [x for _, x in find_speaker(frames, Det())]
+    assert xs and all(x == 0.75 for x in xs[1:])
+
+    # Ingen beveger munnen: største ansikt vinner.
+    still = [(i / 6, np.full((90, 160, 3), 120, dtype=np.uint8)) for i in range(12)]
+    assert {x for _, x in find_speaker(still, Det())} == {0.25}

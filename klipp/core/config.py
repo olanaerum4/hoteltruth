@@ -99,7 +99,7 @@ class Settings(BaseSettings):
     default_subtitle_style: SubtitleStyleName = "bold"
     # face = følg ansiktet (MediaPipe), center = alltid midt i bildet
     crop_mode: Literal["face", "center"] = "face"
-    face_model_path: Path = Path("./data/models/blaze_face_short_range.tflite")
+    face_model_path: Path = Path("./data/models/blaze_face_full_range.tflite")
     # Fargede nøkkelord og emojier valgt av AI-redaktøren (ett ekstra, billig LLM-kall)
     caption_extras: bool = True
     emoji_font_path: Path = Path("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf")

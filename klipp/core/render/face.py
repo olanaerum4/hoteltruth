@@ -1,9 +1,12 @@
 """Ansiktssentrert 9:16-beskjæring.
 
-1. Henter små bilder fra klippet (2 per sekund, 480 px brede) med ffmpeg, ett om gangen.
-2. Finner ansikter med MediaPipe Face Detector (BlazeFace). Største ansikt vinner,
-   men ansiktet vi fulgte sist foretrekkes når to er omtrent like store.
-3. Glatter posisjonene og lager «kameraposisjoner»: utsnittet står stille og
+1. Henter bilder fra klippet (6 per sekund, 960 px brede) med ffmpeg, ett om gangen.
+2. Finner ansikter med MediaPipe Face Detector (BlazeFace full range, som også finner
+   ansikter et stykke unna kamera, f.eks. en taler på en scene).
+3. Følger hvert ansikt over tid og måler hvor mye munnen beveger seg (minus bevegelsen
+   rundt øynene, så kamerabevegelse ikke teller). Den som snakker får utsnittet;
+   ansiktsstørrelse avgjør når ingen tydelig snakker.
+4. Glatter posisjonene og lager «kameraposisjoner»: utsnittet står stille og
    hopper bare når ansiktet har flyttet seg tydelig i over ett sekund (som et
    klipp mellom to talere). Det ser roligere ut enn en kontinuerlig panorering.
 
@@ -31,10 +34,12 @@ log = logging.getLogger("klipp.face")
 
 FACE_MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/face_detector/"
-    "blaze_face_short_range/float16/1/blaze_face_short_range.tflite"
+    "blaze_face_full_range/float16/1/blaze_face_full_range.tflite"
 )
-SAMPLE_FPS = 2.0
-SAMPLE_WIDTH = 480
+SAMPLE_FPS = 6.0  # tett nok til å se leppebevegelser
+SAMPLE_WIDTH = 960  # så munnen er stor nok til å måle også på små ansikter
+DECISION_STEP = 0.5  # sekunder mellom hver avgjørelse om hvem som er i bildet
+DECISION_WINDOW = 1.5  # sekunder med munnbevegelse hver avgjørelse ser på
 # Under denne andelen bilder med ansikt stoler vi ikke på treffene (kan være feil), og
 # bruker senter i stedet.
 MIN_HIT_RATIO = 0.2
@@ -48,6 +53,9 @@ class Face:
     cy: float
     w: float  # bredde, 0–1
     score: float
+    # Munn og midt mellom øynene (0–1), når detektoren gir nøkkelpunkter.
+    mouth: tuple[float, float] | None = None
+    eyes: tuple[float, float] | None = None
 
 
 class FaceDetector(Protocol):
@@ -86,12 +94,18 @@ class MediaPipeDetector:
         for d in self._detector().detect(image).detections:
             box = d.bounding_box
             score = d.categories[0].score if d.categories else 0.0
+            kp = getattr(d, "keypoints", None) or []
+            # BlazeFace: 0 høyre øye, 1 venstre øye, 2 nesetipp, 3 munn, 4–5 ører
+            mouth = (kp[3].x, kp[3].y) if len(kp) > 3 else None
+            eyes = ((kp[0].x + kp[1].x) / 2, (kp[0].y + kp[1].y) / 2) if len(kp) > 1 else None
             faces.append(
                 Face(
                     cx=(box.origin_x + box.width / 2) / w,
                     cy=(box.origin_y + box.height / 2) / h,
                     w=box.width / w,
                     score=float(score),
+                    mouth=mouth,
+                    eyes=eyes,
                 )
             )
         return faces
@@ -208,6 +222,124 @@ def track_faces(
         if best is not None:
             prev = best.cx
         out.append((t, best.cx if best else None))
+    return out
+
+
+@dataclass
+class _Track:
+    cx: float
+    cy: float
+    w: float
+    last: int  # bildenummer sist sett
+
+
+def _patch_diff(a: Any, b: Any, x: float, y: float, half_w: int, half_h: int) -> float:
+    """Gjennomsnittlig forskjell (0–255) i et lite område rundt (x, y) mellom to gråbilder."""
+    h, w = a.shape
+    px, py = round(x * w), round(y * h)
+    x0, x1 = max(0, px - half_w), min(w, px + half_w + 1)
+    y0, y1 = max(0, py - half_h), min(h, py + half_h + 1)
+    if x1 - x0 < 3 or y1 - y0 < 3:
+        return 0.0
+    pa = a[y0:y1, x0:x1].astype("int16")
+    pb = b[y0:y1, x0:x1].astype("int16")
+    return float(abs(pa - pb).mean())
+
+
+def mouth_activity(prev: Any, cur: Any, face: Face) -> float:
+    """Hvor mye munnen beveget seg siden forrige bilde, minus halve bevegelsen rundt øynene.
+
+    Å trekke fra øynene demper kamerabevegelse og et ansikt som går gjennom bildet.
+    Bare halvparten, fordi blunking og hodebevegelser hos den som snakker ellers ville
+    spist opp signalet.
+    """
+    if face.mouth is None:
+        return 0.0
+    w = cur.shape[1]
+    face_px = face.w * w
+    half_w, half_h = max(2, round(face_px * 0.3)), max(2, round(face_px * 0.18))
+    mouth = _patch_diff(prev, cur, *face.mouth, half_w, half_h)
+    if face.eyes is None:
+        return mouth
+    eyes = _patch_diff(prev, cur, *face.eyes, half_w, half_h)
+    return max(0.0, mouth - 0.5 * eyes)
+
+
+def find_speaker(
+    frames: Iterable[tuple[float, Any]], detector: FaceDetector
+) -> list[tuple[float, float | None]]:
+    """(tid, x 0–1 for den som snakker) hvert `DECISION_STEP` sekund.
+
+    Ansikter følges fra bilde til bilde. For hvert vindu får hvert ansikt poeng for
+    munnbevegelse (60 %) og størrelse (40 %), relativt til de andre i vinduet. Uten
+    tydelig munnbevegelse vinner største ansikt. Den vi fulgte sist får et lite fortrinn.
+    """
+    tracks: list[_Track] = []
+    # (tid, spor, x, størrelse, munnbevegelse eller None)
+    obs: list[tuple[float, int, float, float, float | None]] = []
+    prev_gray: Any = None
+    prev_seen: dict[int, int] = {}
+    times: list[float] = []
+    for i, (t, rgb) in enumerate(frames):
+        times.append(t)
+        gray = rgb.mean(axis=2) if getattr(rgb, "ndim", 0) == 3 else None
+        seen: dict[int, int] = {}
+        for f in detector.detect(rgb):
+            # Koble til nærmeste spor som ble sett nylig.
+            best, best_d = -1, 1e9
+            for k, tr in enumerate(tracks):
+                d = abs(f.cx - tr.cx) + abs(f.cy - tr.cy) * 0.56
+                if i - tr.last <= 3 and d < max(f.w, tr.w) * 0.8 and d < best_d and k not in seen:
+                    best, best_d = k, d
+            if best < 0:
+                tracks.append(_Track(f.cx, f.cy, f.w, i))
+                best = len(tracks) - 1
+            else:
+                tracks[best] = _Track(f.cx, f.cy, f.w, i)
+            seen[best] = i
+            act = None
+            if gray is not None and prev_gray is not None and prev_seen.get(best) == i - 1:
+                act = mouth_activity(prev_gray, gray, f)
+            obs.append((t, best, f.cx, f.w * f.score, act))
+        prev_gray, prev_seen = gray, seen
+    if not times:
+        return []
+
+    out: list[tuple[float, float | None]] = []
+    chosen: int | None = None
+    t = times[0]
+    end = times[-1]
+    while t <= end + 1e-6:
+        lo, hi = t - DECISION_WINDOW / 2, t + DECISION_WINDOW / 2
+        per: dict[int, list[tuple[float, float, float | None]]] = {}
+        for ot, k, x, size, act in obs:
+            if lo <= ot < hi:
+                per.setdefault(k, []).append((x, size, act))
+        if not per:
+            out.append((t, None))
+            t += DECISION_STEP
+            continue
+        sizes = {k: statistics.mean(v[1] for v in vals) for k, vals in per.items()}
+        acts = {
+            k: statistics.mean(a for _, _, a in vals if a is not None)
+            if any(a is not None for _, _, a in vals)
+            else 0.0
+            for k, vals in per.items()
+        }
+        max_size = max(sizes.values()) or 1.0
+        max_act = max(acts.values())
+        talking = max_act >= 1.5  # under det er det bare støy
+        score = {}
+        for k in per:
+            s = sizes[k] / max_size
+            if talking:
+                s = 0.4 * s + 0.6 * acts[k] / max_act
+            if k == chosen:
+                s += 0.15
+            score[k] = s
+        chosen = max(score, key=lambda k: score[k])
+        out.append((t, statistics.median(x for x, _, _ in per[chosen])))
+        t += DECISION_STEP
     return out
 
 

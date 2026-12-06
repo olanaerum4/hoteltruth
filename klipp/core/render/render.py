@@ -23,7 +23,7 @@ from core.render.edits import (
     manual_crop,
     style_with_edits,
 )
-from core.render.face import get_detector, plan_keyframes, sample_frames, track_faces
+from core.render.face import find_speaker, get_detector, plan_keyframes, sample_frames
 from core.render.timeline import Timeline
 from core.storage import atomic_path, atomic_write_text
 from core.subtitles.ass import generate_ass
@@ -33,7 +33,7 @@ from core.transcribe.base import Word
 
 log = logging.getLogger("klipp.render")
 
-FACE_CACHE_VERSION = 2  # øk når sporingen endres, så gamle utsnitt beregnes på nytt
+FACE_CACHE_VERSION = 3  # øk når sporingen endres, så gamle utsnitt beregnes på nytt
 
 
 @dataclass(frozen=True)
@@ -279,7 +279,7 @@ def plan_crop(
             return crop
         try:
             frames = sample_frames(source, spec.start, spec.end, src_size=src_size)
-            positions = track_faces(frames, detector)
+            positions = find_speaker(frames, detector)
             keyframes = plan_keyframes(positions, src_w=src_size[0], crop_w=crop.width)
         except KlippError as exc:
             log.warning("face tracking failed", extra={"clip": spec.index, "detail": exc.detail})
