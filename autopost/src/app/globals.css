@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@fontsource-variable/inter";
-@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource-variable/bricolage-grotesque";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -72,7 +72,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -88,23 +88,22 @@
 @layer base {
   h1, h2, h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
+    font-variation-settings: "opsz" 48;
   }
 }
 
 @utility bg-brand {
-  background-image: linear-gradient(135deg, #ec4899 0%, #f43f5e 45%, #f97316 100%);
+  background-color: var(--primary);
 }
 @utility text-brand {
-  background-image: linear-gradient(135deg, #db2777 0%, #e11d48 45%, #ea580c 100%);
-  background-clip: text;
-  color: transparent;
+  color: var(--primary);
 }
 @utility shadow-soft {
   box-shadow: 0 1px 2px rgb(24 24 40 / 0.04), 0 8px 24px -8px rgb(24 24 40 / 0.08);
 }
 @utility shadow-lift {
-  box-shadow: 0 2px 4px rgb(24 24 40 / 0.04), 0 24px 48px -16px rgb(219 39 119 / 0.18);
+  box-shadow: 0 2px 4px rgb(24 24 40 / 0.04), 0 24px 48px -20px rgb(24 24 40 / 0.18);
 }
 @utility bg-grid {
   background-image: linear-gradient(to right, rgb(24 24 40 / 0.04) 1px, transparent 1px),
