@@ -26,8 +26,9 @@ mark{background:var(--pink);color:var(--ink);padding:0 .12em;border-radius:.08em
 .phone .notch{position:absolute;top:16px;left:50%;width:110px;height:14px;margin-left:-55px;border-radius:99px;background:var(--ink)}
 .phone .meta{position:absolute;top:46px;left:24px;right:24px;display:flex;justify-content:space-between;align-items:center;font-size:24px}
 .phone .meta b{background:var(--ink);color:#fff;border-radius:99px;padding:2px 14px;font-weight:500}
-.phone .who{position:absolute;left:50%;top:150px;width:200px;height:200px;margin-left:-100px;border-radius:50%;border:7px solid var(--ink);background:rgba(255,255,255,.55)}
-.phone .who::after{content:"";position:absolute;left:50%;top:205px;width:300px;height:220px;margin-left:-150px;border-radius:150px 150px 0 0;border:7px solid var(--ink);background:rgba(255,255,255,.55)}
+.phone .who{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.phone .notch,.phone .meta,.phone .cap{z-index:2}
+.phone .meta span{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
 .cap{position:absolute;left:20px;right:20px;bottom:110px;text-align:center;line-height:1.12}
 .cap span{display:inline-block;margin:0 .14em}
 .c-bold{font-weight:900;font-size:44px;color:#fff;text-shadow:0 0 3px var(--ink),4px 4px 0 var(--ink),-2px -2px 0 var(--ink),2px -2px 0 var(--ink),-2px 2px 0 var(--ink)}
@@ -71,9 +72,9 @@ mark{background:var(--pink);color:var(--ink);padding:0 .12em;border-radius:.08em
   <!-- S3 phones -->
   <div class="scene" id="s3">
     <h1 class="abs" id="s3t" style="left:0;right:0;top:70px;text-align:center;font-size:86px">Cropped to 9:16. <mark style="background:var(--sun)">Captioned.</mark></h1>
-    <div class="phone" id="p1" style="background:var(--pink)"><div class="notch"></div><div class="meta mono"><b>92 pts</b><span>0:37</span></div><div class="who"></div><div class="cap c-bold" id="c1"></div></div>
-    <div class="phone" id="p2" style="background:var(--sun)"><div class="notch"></div><div class="meta mono"><b>87 pts</b><span>0:33</span></div><div class="who"></div><div class="cap c-clean" id="c2"></div></div>
-    <div class="phone" id="p3" style="background:var(--lime)"><div class="notch"></div><div class="meta mono"><b>81 pts</b><span>0:46</span></div><div class="who"></div><div class="cap c-kara" id="c3"></div></div>
+    <div class="phone" id="p1" style="background:var(--pink)"><div class="notch"></div><div class="meta mono"><b>92 pts</b><span>0:37</span></div><video class="who" muted playsinline preload="auto" src="stock/s1.webm"></video><div class="cap c-bold" id="c1"></div></div>
+    <div class="phone" id="p2" style="background:var(--sun)"><div class="notch"></div><div class="meta mono"><b>87 pts</b><span>0:33</span></div><video class="who" muted playsinline preload="auto" src="stock/s2.webm"></video><div class="cap c-clean" id="c2"></div></div>
+    <div class="phone" id="p3" style="background:var(--lime)"><div class="notch"></div><div class="meta mono"><b>81 pts</b><span>0:46</span></div><video class="who" muted playsinline preload="auto" src="stock/s3.webm"></video><div class="cap c-kara" id="c3"></div></div>
     <div class="sticker" id="st1" style="background:var(--sky)">BOLD</div>
     <div class="sticker" id="st2" style="background:#fff">Clean</div>
     <div class="sticker" id="st3" style="background:var(--orange)">Karaoke</div>
@@ -181,5 +182,8 @@ window.render=function(t){
    const n=back(lin(t,24.2,24.6));op('nos',lin(t,24.2,24.3));tf('nos',`rotate(8deg) scale(${n})`);
   }
 };
+window.vids=[...document.querySelectorAll('video.who')];
+window.videosReady=()=>Promise.all(vids.map(v=>v.readyState>=2?0:new Promise(r=>v.addEventListener('loadeddata',r,{once:true}))));
+window.syncVideos=t=>Promise.all(vids.map((v,i)=>{const d=v.duration||1;const target=Math.round((Math.max(0,t-7+i*1.5)%d)*30)/30;if(Math.abs(v.currentTime-target)<1e-3)return 0;return new Promise(r=>{v.addEventListener('seeked',r,{once:true});v.currentTime=target})}));
 window.render(0);
 </script></body></html>

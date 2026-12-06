@@ -43,12 +43,30 @@ window.K = (() => {
     c.style.opacity = Math.min(lin(t, show[0], show[0] + 0.2), 1 - lin(t, show[1] - 0.2, show[1]));
   }
 
-  // Illustrated vertical clip: tint background, speaker, caption
-  function clipArt(el, tint = "#ff5ca8") {
+  // Vertical clip: real stock footage (Pexels, see stock.sh) under the caption.
+  // The video is seeked frame-exactly by sync(), so renders stay deterministic.
+  const STOCK = ["s1", "s2", "s3", "s4", "s5"];
+  const vids = [];
+  let nextStock = 0;
+  function clipArt(el, tint = "#ff5ca8", src) {
     el.classList.add("k-clip");
     el.style.setProperty("--tint", tint);
-    el.innerHTML = '<div class="k-bg"></div><div class="k-spk"><div class="k-head"></div><div class="k-body"></div><div class="k-mic"></div></div><div class="k-emoji"></div><div class="k-cap"></div>';
+    const name = src || STOCK[nextStock++ % STOCK.length];
+    el.innerHTML = '<div class="k-bg"></div><video muted playsinline preload="auto" src="stock/' + name + '.webm" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video><div class="k-emoji"></div><div class="k-cap"></div>';
+    const v = el.querySelector("video");
+    v._t = 0; vids.push(v);
     return el;
+  }
+  function videosReady() {
+    return Promise.all(vids.map(v => v.readyState >= 2 ? 0 : new Promise(r => v.addEventListener("loadeddata", r, { once: true }))));
+  }
+  async function sync() {
+    await Promise.all(vids.map(v => {
+      const d = v.duration || 1;
+      const target = Math.round((((v._t % d) + d) % d) * 30) / 30;
+      if (Math.abs(v.currentTime - target) < 1e-3 && v.readyState >= 2) return 0;
+      return new Promise(r => { v.addEventListener("seeked", r, { once: true }); v.currentTime = target; });
+    }));
   }
   // style: bold | clean | karaoke ; words: array ; active: index of spoken word
   function caption(el, words, active, style = "bold", pop = 0) {
@@ -64,9 +82,10 @@ window.K = (() => {
     }).join(" ");
     cap.innerHTML = style === "clean" ? `<div class="box">${html}</div>` : html;
   }
-  function speakerBob(el, t, k = 1) {
-    const s = el.querySelector(".k-spk");
-    s.style.transform = `translateY(${Math.sin(t * 7.3) * 3 * k}px) rotate(${Math.sin(t * 2.1) * 1.2 * k}deg)`;
+  // Advances the clip's footage to time t (seconds into the stock clip).
+  function speakerBob(el, t) {
+    const v = el.querySelector("video");
+    if (v) v._t = Math.max(0, t);
   }
   // caption timeline: groups of words, each word lasting wd seconds
   function captionAt(el, groups, t, t0, wd, style, loop = true) {
@@ -112,5 +131,5 @@ window.K = (() => {
   }
   function decorAt(ds, t) { ds.forEach((d, i) => { d.style.transform = `translate(${Math.sin(t * 1.3 + i) * 12}px,${Math.cos(t + i * 2) * 12}px) scale(${eo(lin(t, 0.05 + i * 0.06, 0.45 + i * 0.06))})`; }); }
 
-  return { clamp, lin, eo, eio, back, mix, $, track, cursor, moveCursor, clipArt, caption, captionAt, speakerBob, closer, closerAt, decor, decorAt };
+  return { clamp, lin, eo, eio, back, mix, $, track, cursor, moveCursor, clipArt, videosReady, sync, caption, captionAt, speakerBob, closer, closerAt, decor, decorAt };
 })();

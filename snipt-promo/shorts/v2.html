@@ -7,6 +7,7 @@
 html,body{margin:0;width:1920px;height:1080px;overflow:hidden}
 .pod{position:absolute;overflow:hidden;background:#2a2438}
 .pod .cam{position:absolute;top:0;bottom:0;width:50%;filter:saturate(.35) brightness(.92)}
+.pod .cam .k-clip{inset:0;left:0;top:0;width:100%;height:100%}
 .pod .cam.l{left:0}.pod .cam.r{right:0}
 .pod .table{position:absolute;left:0;right:0;bottom:0;height:14%;background:#5a5068;border-top:4px solid #1d1534;z-index:3}
 .pod .barw{position:absolute;left:3%;right:3%;bottom:4%;height:10px;background:rgba(255,255,255,.35);border-radius:9px;z-index:4}
@@ -42,7 +43,7 @@ const stage=$('stage');let T,dec,clo;
 const CAP=[["NOBODY","TELLS","YOU","THIS*"],["THE","LAUNCH","IS","THE","EASY*","PART"]];
 window.ready=(async()=>{
   T=(await (await fetch('/timing.json')).json()).v2;
-  [['camL','#e8b4cb'],['camR','#e9dca2'],['mL','#e8b4cb'],['mR','#e9dca2']].forEach(([id,c])=>{const d=document.createElement('div');$(id).style.background=c;$(id).appendChild(d);K.clipArt(d,c);$(id)._a=d});K.clipArt($('art'),'#ff5ca8');
+  [['camL','#e8b4cb','s4'],['camR','#e9dca2','s5'],['mL','#e8b4cb','s4'],['mR','#e9dca2','s5']].forEach(([id,c,v])=>{const d=document.createElement('div');$(id).style.background=c;$(id).appendChild(d);K.clipArt(d,c,v);$(id)._a=d});K.clipArt($('art'),'#ff5ca8','s4');
   dec=K.decor(stage);clo=K.closer(stage,'Made for the <mark>feed</mark>.','Try Snipt →','same video, more reach');
   await document.fonts.ready;window.render(0);
 })();
@@ -52,7 +53,7 @@ window.render=function(t){
   const tShrink=L[1].start-0.1, tSplit=L[2].start-0.05, tC=L[4].start+1.15;
   // 16:9 podcast
   const sec=41+Math.floor(t*1);$('tc').textContent=`00:${String(sec).padStart(2,'0')} / 48:12`;$('bar').style.width=(1.4+t*0.035)+'%';
-  ['camL','camR','mL','mR'].forEach((id,i)=>K.speakerBob($(id)._a,t*0.6+i,0.6));
+  ['camL','camR','mL','mR'].forEach(id=>K.speakerBob($(id)._a,t));
   const ib=back(lin(t,0,0.5));
   const sh=eio(lin(t,tShrink,tShrink+0.45));
   // big frame morphs toward the phone's mini slot

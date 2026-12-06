@@ -16,3 +16,18 @@ Three short videos built from Snipt's real web UI (`klipp/web/styles.css` and pa
 4. Audio + encode: put `music_v1.mp3` … next to it and run `python3 mux.py`
 
 The pages show the real UI driven by a timeline; job data and clip artwork are illustrative.
+
+## Stock footage
+
+The people inside the phones are real Pexels clips (free Pexels license), not illustrations.
+Run `../stock.sh` to download and build `stock/s1..s5.webm` (git-ignored), then copy or link
+`stock/` next to the served pages. `kit.js` seeks each `<video>` frame-exactly (`K.sync()`),
+so renders stay deterministic.
+
+| File | Pexels video |
+| --- | --- |
+| s1 | https://www.pexels.com/video/8048443/ |
+| s2 | https://www.pexels.com/video/6892735/ |
+| s3 | https://www.pexels.com/video/8246857/ |
+| s4 | https://www.pexels.com/video/6878208/ |
+| s5 | https://www.pexels.com/video/4540101/ |
