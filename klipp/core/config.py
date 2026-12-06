@@ -100,6 +100,8 @@ class Settings(BaseSettings):
     face_model_path: Path = Path("./data/models/blaze_face_short_range.tflite")
     # Fargede nøkkelord og emojier valgt av AI-redaktøren (ett ekstra, billig LLM-kall)
     caption_extras: bool = True
+    # Sitatkort: de beste setningene som delbare bilder (PNG-er, PDF-karusell for LinkedIn, ZIP)
+    quote_cards: bool = True
     emoji_font_path: Path = Path("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf")
     # B-roll fra stockvideo: auto = Pexels hvis nøkkel finnes, ellers Pixabay, ellers av
     broll_provider: Literal["auto", "pexels", "pixabay", "none"] = "auto"

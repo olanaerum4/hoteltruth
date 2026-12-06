@@ -546,6 +546,40 @@ function initJob() {
     $("#results-empty").hidden = job.clips.length > 0;
     showCredits();
     job.clips.forEach((clip) => renderClip(job, clip));
+    renderQuotes(job.quote_cards);
+  }
+
+  /* Quote cards: carousel preview + downloads */
+  let quotesShown = null;
+  function renderQuotes(cards) {
+    const section = $("#quotes");
+    if (!section) return;
+    section.hidden = !cards;
+    if (!cards) return;
+    $("#quotes-pdf").href = cards.pdf_url;
+    $("#quotes-zip").href = cards.zip_url;
+    const key = cards.slides.map((s) => `${s.kind}:${s.clip ?? ""}`).join("|");
+    if (key === quotesShown) return;
+    quotesShown = key;
+    const total = cards.slides.length;
+    $("#slides").replaceChildren(...cards.slides.map((s, i) => {
+      const li = document.createElement("li");
+      li.className = `slide ${s.kind}`;
+      const img = document.createElement("img");
+      img.src = s.image_url;
+      img.loading = "lazy";
+      img.width = 1080;
+      img.height = 1350;
+      img.alt = s.kind === "quote" ? `Quote card: “${s.quote}”` : (s.kind === "cover" ? "Cover slide" : "Closing slide");
+      const a = document.createElement("a");
+      a.href = s.download_url;
+      a.className = "btn secondary small";
+      a.setAttribute("download", "");
+      a.textContent = "Download";
+      a.setAttribute("aria-label", `Download slide ${i + 1} of ${total}`);
+      li.append(img, a);
+      return li;
+    }));
   }
 
   function renderSteps(steps, current, status) {

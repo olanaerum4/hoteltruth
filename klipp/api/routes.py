@@ -22,6 +22,8 @@ from api.schemas import (
     EditIn,
     ErrorOut,
     JobOut,
+    QuoteCardsOut,
+    QuoteSlideOut,
     RerenderIn,
     WordOut,
 )
@@ -33,6 +35,7 @@ from core.errors import InputValidationError
 from core.ingest import save_stream, sniff_mime, upload_extension, validate_url
 from core.logging import job_context
 from core.probe import probe, validate_media
+from core.render.cards import load_manifest
 from core.render.timeline import Timeline, cuts_for_removed_words
 from core.security import sanitize_filename, sign_key, verify_signature
 from core.storage import LocalStorage, get_storage
@@ -41,6 +44,13 @@ from db import repo
 from db.models import Clip, ClipStatus, Job, JobStatus, User
 
 log = logging.getLogger("klipp.api")
+MEDIA_TYPES = {
+    ".mp4": "video/mp4",
+    ".jpg": "image/jpeg",
+    ".png": "image/png",
+    ".pdf": "application/pdf",
+    ".zip": "application/zip",
+}
 router = APIRouter(prefix="/api")
 
 
@@ -53,6 +63,37 @@ def _signed_url(
     if download_name:
         params["dl"] = download_name
     return "/api/files?" + urlencode(params)
+
+
+def _quote_cards(job: Job, settings: Settings) -> QuoteCardsOut | None:
+    """Sitatkortene fra `cards/cards.json`, når jobben er ferdig og kortene finnes."""
+    if job.status != JobStatus.SUCCEEDED or not settings.quote_cards:
+        return None
+    storage = get_storage(settings)
+    slides = load_manifest(storage.path(f"jobs/{job.id}"))
+    if not slides:
+        return None
+    base = f"jobs/{job.id}/cards"
+
+    def url(name: str, dl: str | None = None) -> str:
+        signed = _signed_url(settings, f"{base}/{name}", download_name=dl)
+        assert signed is not None
+        return signed
+
+    return QuoteCardsOut(
+        slides=[
+            QuoteSlideOut(
+                kind=sl.kind,
+                clip=sl.clip,
+                quote=sl.quote,
+                image_url=url(sl.file),
+                download_url=url(sl.file, f"snipt-{n:02d}-{sl.kind}.png"),
+            )
+            for n, sl in enumerate(slides, start=1)
+        ],
+        pdf_url=url("carousel.pdf", "snipt-carousel.pdf"),
+        zip_url=url("carousel.zip", "snipt-carousel.zip"),
+    )
 
 
 def serialize_job(job: Job, settings: Settings) -> JobOut:
@@ -102,6 +143,7 @@ def serialize_job(job: Job, settings: Settings) -> JobOut:
         finished_at=job.finished_at,
         error=error,
         clips=clips,
+        quote_cards=_quote_cards(job, settings),
     )
 
 
@@ -407,7 +449,7 @@ def serve_file(
     path: Path = get_storage(settings).path(k)
     if not path.is_file():
         raise HTTPException(status_code=404, detail="The file no longer exists.")
-    media = "video/mp4" if path.suffix == ".mp4" else "image/jpeg"
+    media = MEDIA_TYPES.get(path.suffix, "application/octet-stream")
     filename = sanitize_filename(dl) if dl else None
     return FileResponse(
         path,

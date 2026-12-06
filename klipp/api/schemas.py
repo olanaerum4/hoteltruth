@@ -38,6 +38,20 @@ class ClipOut(BaseModel):
     edited: bool = False
 
 
+class QuoteSlideOut(BaseModel):
+    kind: str  # cover | quote | end
+    clip: int | None = None
+    quote: str | None = None
+    image_url: str
+    download_url: str
+
+
+class QuoteCardsOut(BaseModel):
+    slides: list[QuoteSlideOut]
+    pdf_url: str  # karusell for LinkedIn (dokumentinnlegg)
+    zip_url: str  # PNG-er for Instagram
+
+
 class ErrorOut(BaseModel):
     code: str
     message: str
@@ -59,6 +73,7 @@ class JobOut(BaseModel):
     finished_at: datetime | None
     error: ErrorOut | None
     clips: list[ClipOut]
+    quote_cards: QuoteCardsOut | None = None
 
 
 class WordOut(BaseModel):

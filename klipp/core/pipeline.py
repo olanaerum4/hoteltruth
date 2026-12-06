@@ -24,6 +24,7 @@ from core.llm.select import select_moments
 from core.llm.validate import Moment
 from core.logging import step_context
 from core.probe import MediaInfo, probe, validate_media
+from core.render.cards import render_cards
 from core.render.render import ClipSpec, RenderResult, render_clips
 from core.storage import LocalStorage, atomic_write_text
 from core.transcribe.base import Transcriber, Transcript
@@ -93,6 +94,7 @@ class Pipeline:
         moments = self._select(transcript, job_dir, source=source, visual=job.visual_mode)
         extras = self._enrich(transcript, moments, job_dir)
         results = self._render(source, job_dir, info, transcript, moments, extras)
+        self._cards(job_dir, transcript, moments, extras, [r.index for r in results if not r.error])
         self.reporter.step("done", PROGRESS["done"])
         return results
 
@@ -207,7 +209,7 @@ class Pipeline:
         """Fargede nøkkelord, emojier og B-roll. Feil her stopper aldri jobben."""
         s = self.settings
         provider = get_provider(s) if s.broll_max_per_clip else None
-        if not s.caption_extras and provider is None:
+        if not s.caption_extras and provider is None and not s.quote_cards:
             return {}
         self.reporter.step("enrich", PROGRESS["enrich"])
         with step_context("enrich", log):
@@ -280,6 +282,31 @@ class Pipeline:
                 has_audio=info.has_audio,
                 extras=extras,
             )
+
+    def _cards(
+        self,
+        job_dir: Path,
+        transcript: Transcript,
+        moments: list[Moment],
+        extras: dict[int, ClipExtras] | None,
+        indices: list[int],
+    ) -> None:
+        """Sitatkort og karusell for deling. Best effort: feil her stopper aldri jobben."""
+        if not self.settings.quote_cards or not indices:
+            return
+        with step_context("cards", log):
+            title = _read_json(job_dir / "meta.json").get("title")
+            try:
+                render_cards(
+                    job_dir,
+                    moments,
+                    sorted(indices),
+                    transcript.words,
+                    extras,
+                    title=title if isinstance(title, str) else None,
+                )
+            except Exception:
+                log.exception("quote cards failed, continuing without")
 
 
 def _read_json(path: Path) -> dict[str, object]:

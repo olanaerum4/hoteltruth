@@ -14,6 +14,7 @@ import pytest
 from core.errors import DownloadError, TransientDownloadError
 from core.ingest import DownloadResult
 from core.probe import probe
+from core.render.cards import load_manifest
 from core.storage import LocalStorage
 from db import repo
 from db.models import ClipStatus, JobStatus
@@ -85,6 +86,12 @@ def test_full_pipeline(pipeline_settings, sample_video):
     if s.emoji_font_path.is_file():
         assert list((job_dir / "emoji").glob("*.png"))
     assert job.llm_calls >= 2  # valg + berikelse
+    # Sitatkort: forside, ett kort per klipp med sitat, sluttkort, PDF og ZIP
+    slides = load_manifest(job_dir)
+    assert slides[0].kind == "cover" and slides[-1].kind == "end"
+    assert all(s.quote for s in slides if s.kind == "quote")
+    for name in ("carousel.pdf", "carousel.zip", *(s.file for s in slides)):
+        assert (job_dir / "cards" / name).stat().st_size > 0
 
 
 def test_rerun_is_idempotent(pipeline_settings, sample_video, monkeypatch):

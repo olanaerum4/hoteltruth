@@ -74,6 +74,7 @@ Alle innstillinger leses fra miljøvariabler (se `.env.example`, som dokumentere
 | `LLM_MAX_CALLS_PER_JOB` / `LLM_MAX_TOKENS_PER_JOB` | 8 / 200 000 | Hard grense per jobb. Jobben stoppes med en tydelig feil hvis den nås |
 | `VISUAL_MODE` / `VISUAL_MAX_MINUTES` | `auto` / 45 | Visuell modus (Gemini ser videoen). Tilbys i skjemaet når `GEMINI_API_KEY` er satt |
 | `CAPTION_EXTRAS` | `true` | Fargede nøkkelord og emojier (ett ekstra LLM-kall per jobb) |
+| `QUOTE_CARDS` | `true` | Sitatkort: den beste setningen per klipp som delbart bilde, pluss karusell som PDF (LinkedIn) og ZIP (Instagram). Sitatet velges i berikelseskallet |
 | `BROLL_PROVIDER` / `BROLL_MAX_PER_CLIP` | `auto` / 2 | B-roll fra `pexels` eller `pixabay` (`auto` velger den som har nøkkel; `none` slår av) |
 | `PEXELS_API_KEY` / `PIXABAY_API_KEY` | – | Gratis nøkler til stockvideo |
 | `CROP_MODE` | `face` | `face` følger ansiktet med MediaPipe, `center` beskjærer alltid midt i bildet |

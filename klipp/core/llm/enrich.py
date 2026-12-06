@@ -1,4 +1,4 @@
-"""Berikelse av valgte klipp: fargede nøkkelord, emojier og søkeord for B-roll.
+"""Berikelse av valgte klipp: fargede nøkkelord, emojier, søkeord for B-roll og et sitat.
 
 Ett LLM-kall for alle klippene i jobben (kun klippenes egen tekst sendes, så det er
 billig). Svaret valideres strengt, og alt som ikke passer forkastes stille.
@@ -79,8 +79,17 @@ ENRICH_SCHEMA: dict[str, Any] = {
                             "additionalProperties": False,
                         },
                     },
+                    "quote": {
+                        "type": "object",
+                        "properties": {
+                            "start_word": {"type": "integer"},
+                            "end_word": {"type": "integer"},
+                        },
+                        "required": ["start_word", "end_word"],
+                        "additionalProperties": False,
+                    },
                 },
-                "required": ["clip", "highlights", "emojis", "broll"],
+                "required": ["clip", "highlights", "emojis", "broll", "quote"],
                 "additionalProperties": False,
             },
         }
@@ -103,20 +112,24 @@ class ClipExtras:
     highlights: dict[float, str] = field(default_factory=dict)  # ordets starttid → farge (#hex)
     emojis: list[tuple[float, str]] = field(default_factory=list)  # (kildetid, emoji)
     broll: list[BRoll] = field(default_factory=list)
+    quote: str | None = None  # ordrett setning til sitatkort
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "highlights": [{"t": t, "color": c} for t, c in sorted(self.highlights.items())],
             "emojis": [{"t": t, "emoji": e} for t, e in self.emojis],
             "broll": [asdict(b) for b in self.broll],
+            "quote": self.quote,
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ClipExtras:
+        quote = data.get("quote")
         return cls(
             highlights={float(h["t"]): str(h["color"]) for h in data.get("highlights", [])},
             emojis=[(float(e["t"]), str(e["emoji"])) for e in data.get("emojis", [])],
             broll=[BRoll(**b) for b in data.get("broll", [])],
+            quote=quote if isinstance(quote, str) and quote.strip() else None,
         )
 
 
@@ -146,6 +159,28 @@ def _is_emoji(text: str) -> bool:
     if not text or len(text) > 8 or any(ch.isalnum() for ch in text):
         return False
     return any(ord(ch) >= 0x2190 for ch in text)
+
+
+QUOTE_MIN_WORDS = 5
+QUOTE_MAX_WORDS = 40
+QUOTE_MAX_CHARS = 220
+_FILLER = {"um", "uh", "erm", "eh", "hmm", "so", "and", "but", "like", "yeah", "well", "okay", "ok"}
+
+
+def tidy_quote(words: list[str]) -> str | None:
+    """Gjør et ordrett utsnitt om til et sitat: uten fyllord i starten, stor forbokstav, punktum."""
+    tokens = [w.strip() for w in words if w.strip()]
+    while tokens and tokens[0].strip(",.;:!?-–—\"'").lower() in _FILLER:
+        tokens.pop(0)
+    if len(tokens) < QUOTE_MIN_WORDS:
+        return None
+    text = " ".join(tokens).strip(" ,;:-–—")
+    text = text[0].upper() + text[1:]
+    if text[-1] not in ".!?…":
+        text += "."
+    if len(text) > QUOTE_MAX_CHARS:
+        return None
+    return text
 
 
 def validate_extras(
@@ -214,6 +249,17 @@ def validate_extras(
             if any(start < o.end and end > o.start for o in ex.broll):
                 continue
             ex.broll.append(BRoll(round(start, 3), round(end, 3), " ".join(query.split()[:6])))
+
+        q = item.get("quote")
+        if isinstance(q, dict):
+            si, ei = q.get("start_word"), q.get("end_word")
+            if (
+                isinstance(si, int)
+                and isinstance(ei, int)
+                and 0 <= si <= ei < n
+                and ei - si + 1 <= QUOTE_MAX_WORDS
+            ):
+                ex.quote = tidy_quote([w.text for w in words[si : ei + 1]])
     return out
 
 
@@ -256,6 +302,7 @@ def enrich_clips(
             "highlights": sum(len(e.highlights) for e in extras.values()),
             "emojis": sum(len(e.emojis) for e in extras.values()),
             "broll": sum(len(e.broll) for e in extras.values()),
+            "quotes": sum(1 for e in extras.values() if e.quote),
         },
     )
     return extras

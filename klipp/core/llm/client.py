@@ -400,7 +400,7 @@ _WORD = re.compile(r"\[(\d+)(?:@(\d+(?:\.\d+)?))?\]")
 
 
 def _fake_enrichment(prompt: str) -> dict[str, Any]:
-    """Deterministisk berikelse for demo/test: farger, én emoji og ett B-roll-forslag."""
+    """Deterministisk berikelse for demo/test: farger, én emoji, ett B-roll-forslag og et sitat."""
     colors = ["yellow", "green", "red", "cyan", "pink"]
     clips = []
     blocks = _CLIP_HEAD.split(prompt)[1:]
@@ -417,7 +417,16 @@ def _fake_enrichment(prompt: str) -> dict[str, Any]:
             if broll_word is not None and broll_word + 6 < n - 8
             else []
         )
-        clips.append({"clip": int(num), "highlights": highlights, "emojis": emojis, "broll": broll})
+        quote = {"start_word": 0, "end_word": min(n, 14) - 1}
+        clips.append(
+            {
+                "clip": int(num),
+                "highlights": highlights,
+                "emojis": emojis,
+                "broll": broll,
+                "quote": quote,
+            }
+        )
     return {"clips": clips}
 
 

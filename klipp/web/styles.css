@@ -351,6 +351,18 @@ details p { margin: .7rem 0 0; color: var(--ink-2); max-width: 60ch; }
 .plans .btn { margin-top: auto; align-self: flex-start; }
 
 /* ------------------------------------------------------------ Jobbside */
+/* Sitatkort */
+.quotes { margin-top: 3.2rem; }
+.quotes-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.2rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
+.quotes-head h2 { display: flex; align-items: center; gap: .6rem; }
+.quotes-head p { margin: 0; }
+.quotes-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.slides { list-style: none; margin: 0; padding: .4rem .2rem 1.2rem; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 240px); gap: 1.3rem; overflow-x: auto; scroll-snap-type: x mandatory; }
+.slide { scroll-snap-align: start; display: flex; flex-direction: column; align-items: flex-start; gap: .7rem; }
+.slide img { width: 100%; height: auto; display: block; border: 2.5px solid var(--line); border-radius: var(--r-sm); box-shadow: 4px 4px 0 var(--shadow); background: var(--card); }
+.slide:nth-child(odd) img { transform: rotate(-1deg); }
+.slide:nth-child(even) img { transform: rotate(1deg); }
+
 .state { text-align: center; padding: 5rem 1rem; }
 .state .btn { margin-top: .5rem; }
 .job-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin: 2.8rem 0 1.3rem; }
