@@ -281,13 +281,23 @@ def public_config(settings: SettingsDep) -> dict[str, object]:
         "visual_max_minutes": int(settings.visual_max_minutes),
         "accounts": settings.accounts_enabled,
         "billing": settings.billing_enabled,
-        "plans": [plan_limits(settings, p).__dict__ for p in visible_plans(settings)]
-        if settings.accounts_enabled
-        else [],
+        "plans": [plan_limits(settings, p).__dict__ for p in visible_plans(settings)],
+        "examples": _example_clips(),
         "topup": {"minutes": settings.topup_minutes, "price_label": settings.topup_price_label}
         if settings.topup_enabled
         else None,
     }
+
+
+EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "web" / "examples"
+
+
+def _example_clips() -> list[str]:
+    """Ekte eksempelklipp til telefonene på forsiden: web/examples/*.mp4 (maks tre)."""
+    if not EXAMPLES_DIR.is_dir():
+        return []
+    files = sorted(f.name for f in EXAMPLES_DIR.glob("*.mp4") if f.is_file())
+    return [f"/examples/{name}" for name in files[:3]]
 
 
 def _broll_credit(settings: Settings) -> dict[str, str] | None:

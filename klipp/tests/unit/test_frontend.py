@@ -114,3 +114,31 @@ def test_editor_page_served(client):
     job = client.get("/job.html").text
     assert "clip-edit" in job
     assert "/editor.html?id=" in client.get("/app.js").text
+
+
+def test_landing_sections_and_pricing_preview(client, monkeypatch, tmp_path):
+    import re
+
+    from api import routes
+
+    page = client.get("/").text
+    for anchor in ('id="why"', 'id="for-whom"', 'id="frames"', 'id="why-price"'):
+        assert anchor in page
+    # Prisene skjules ikke lenger i HTML-en; JS skjuler dem bare uten backend.
+    assert not re.search(r'id="pricing"[^>]*hidden', page)
+
+    cfg = client.get("/api/config").json()
+    # Uten kontoer og betaling vises alle planene som en forsmak.
+    assert [p["name"] for p in cfg["plans"]] == ["free", "pro", "studio"]
+    assert cfg["examples"] == []
+
+    examples = tmp_path / "examples"
+    examples.mkdir()
+    for name in ("c.mp4", "a.mp4", "b.mp4", "d.mp4", "notes.txt"):
+        (examples / name).write_bytes(b"x")
+    monkeypatch.setattr(routes, "EXAMPLES_DIR", examples)
+    assert client.get("/api/config").json()["examples"] == [
+        "/examples/a.mp4",
+        "/examples/b.mp4",
+        "/examples/c.mp4",
+    ]

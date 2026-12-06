@@ -109,6 +109,13 @@ Når serveren kjører på for eksempel `https://api.snipt.no`:
 
 Enklest er likevel å la serveren servere alt (steg 4). Da trengs ikke Vercel.
 
+## 4c. Eksempelklipp på forsiden (valgfritt)
+
+Legg opptil tre korte, stumme klipp (9:16, helst under 3 MB hver) i `web/examples/`
+som `.mp4`. De vises i telefonene på forsiden, i alfabetisk rekkefølge, og spilles av i
+loop. Bruk bare klipp du har rettighetene til (eget opptak eller stock fra f.eks. Pexels).
+Uten filer vises de tegnede telefonene som før.
+
 ## 5. Drift
 
 - **Sikkerhetskopi:** `make backup` lagrer databasen i `backups/`. Legg det i cron, for eksempel hver natt:

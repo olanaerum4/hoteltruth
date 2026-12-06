@@ -182,8 +182,13 @@ def plan_limits(settings: Settings, plan: str) -> PlanLimits:
 
 
 def visible_plans(settings: Settings) -> list[str]:
-    """Planene som vises på pris-siden. Studio bare når den har en Stripe-pris."""
-    return ["free", "pro", *(["studio"] if settings.price_ids("studio") else [])]
+    """Planene som vises på pris-siden.
+
+    Uten betaling vises alle planene som en forsmak («kommer snart»). Med betaling vises
+    Studio bare når den har en Stripe-pris, så ingen ser en plan de ikke kan kjøpe.
+    """
+    show_studio = not settings.billing_enabled or bool(settings.price_ids("studio"))
+    return ["free", "pro", *(["studio"] if show_studio else [])]
 
 
 def allowed_seconds(
