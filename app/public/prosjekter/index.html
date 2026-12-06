@@ -115,6 +115,7 @@
           <div class="hjem-kol">
             <section class="card panel" id="hjem-uke"></section>
             <section class="card panel" id="hjem-fokus"></section>
+            <section class="card panel" id="hjem-gjort"></section>
             <section class="card panel" id="hjem-snart"></section>
           </div>
         </div>
@@ -276,6 +277,13 @@
         <div class="ny-oppgave">
           <input id="ny-oppgave" placeholder="Ny oppgave … (Enter) – f.eks. «skrive tekst i morgen»" autocomplete="off">
           <button type="button" class="btn" id="legg-til-oppgave">Legg til</button>
+        </div>
+        <h3 class="gjort-tittel">✅ Har gjort <span class="muted liten">(fylles også når du huker av oppgaver)</span></h3>
+        <ul id="gjort-liste" class="liste innfelt"></ul>
+        <div class="ny-oppgave">
+          <input id="ny-gjort" placeholder="Hva har du gjort? (Enter)" autocomplete="off" maxlength="300">
+          <input id="ny-gjort-dato" type="date" title="Dato" class="dato-smal">
+          <button type="button" class="btn" id="legg-til-gjort">Logg</button>
         </div>
       </div>
 
