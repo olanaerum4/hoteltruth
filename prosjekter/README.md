@@ -9,6 +9,7 @@ En privat oversikt over egne prosjekter. Selve siden ligger i `app/public/prosje
 - 🔍 **Kommandopalett (Ctrl/⌘ K):** søk i alt og kjør handlinger. Ingen treff? Trykk Enter for å lage en oppgave.
 - ⏱️ **Stoppeklokke:** start fra toppen, et prosjektkort eller med `T`. Ved stopp foreslås tiden avrundet til nærmeste kvarter. Klokka overlever at du lukker fanen.
 - 🗂️ **Prosjekter:** som kort eller som Kanban-tavle med dra og slipp. Status, prioritet, frist, neste steg, notater, lenker, tagger, farge, fremdrift, kostnad og timer.
+- ✅ **Har gjort:** logg over det du har fått gjort på hvert prosjekt. Oppgaver du huker av dukker opp her automatisk, og du kan logge ting manuelt. Vises også på «I dag».
 - ✅ **To do:** alle oppgaver samlet og gruppert etter frist. Oppgaver på prosjekter dukker opp automatisk.
 - 💰 **Kostnader** og 🌐 **domener** med totalsum per måned, fordeling og varsel før domener går ut.
 - 📊 **Timer:** aktivitetskart for de siste 26 ukene, ukemål, sammenligning med uka før og hurtigvalg.

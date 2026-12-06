@@ -43,7 +43,7 @@ const hent = (k, def) => { try { const v = localStorage.getItem("prosjekter." + 
 const husk = (k, v) => { try { v === null ? localStorage.removeItem("prosjekter." + k) : localStorage.setItem("prosjekter." + k, JSON.stringify(v)); } catch {} };
 
 // ---------- Tilstand ----------
-let D = { prosjekter: [], oppgaver: [], kostnader: [], domener: [], timer: [] };
+let D = { prosjekter: [], oppgaver: [], kostnader: [], domener: [], timer: [], gjort: [] };
 let fane = "hjem";
 let filter = "alle";
 let todoVis = "apne";
@@ -350,7 +350,7 @@ async function start() {
 
 // ---------- Data ----------
 async function last() {
-  const tabeller = ["prosjekter", "oppgaver", "kostnader", "domener", "timer"];
+  const tabeller = ["prosjekter", "oppgaver", "kostnader", "domener", "timer", "gjort"];
   const svar = await Promise.all(tabeller.map((tb) => sb.from(tb).select("*").order("opprettet")));
   const feil = svar.find((r) => r.error);
   if (feil) return toast("Kunne ikke hente data: " + feil.error.message, true);
@@ -388,12 +388,13 @@ async function slettMedAngre(tabell, rad, tekst) {
 function tegnAlt() {
   tegnVarsler();
   tegnHjem();
+  tegnHjemGjort();
   tegnProsjekter();
   tegnTodo();
   tegnKostnader();
   tegnDomener();
   tegnTimer();
-  if (redigerer && $("#dialog").open) tegnOppgaver();
+  if (redigerer && $("#dialog").open) { tegnOppgaver(); tegnGjort(); }
   oppdaterKlokke();
 }
 
@@ -569,6 +570,16 @@ function tegnHjem() {
     }).join("") || `<div class="tom-panel"><span>😌</span><p>Ingen trekk, frister eller domener de neste 30 dagene.</p></div>`}`;
 }
 
+function tegnHjemGjort() {
+  const siste = [...D.gjort].sort((a, b) => b.dato.localeCompare(a.dato) || b.opprettet.localeCompare(a.opprettet)).slice(0, 5);
+  const uke = ukeDager(0);
+  const iUka = D.gjort.filter((g) => uke.includes(g.dato)).length;
+  $("#hjem-gjort").innerHTML = `
+    <div class="panel-hode"><h2>Har gjort</h2>${iUka ? `<span class="pill gronn">${iUka} denne uka</span>` : ""}</div>
+    ${siste.map((g) => `<div class="snart-rad statisk"><span>✅</span><span class="snart-tekst">${esc(g.tekst)}</span>${prosjektPill(g.prosjekt_id)}<span class="gjort-dag">${g.dato === iDag() ? "i dag" : kortDato(g.dato)}</span></div>`).join("") ||
+      `<div class="tom-panel"><span>📝</span><p>Ingenting logget ennå. Hak av en oppgave, eller logg noe på et prosjekt.</p></div>`}`;
+}
+
 const oppdaterHjemHint = koblHint($("#hjem-input"), $("#hjem-hint"));
 $("#hjem-skjema").onsubmit = async (e) => {
   e.preventDefault();
@@ -629,6 +640,8 @@ function tegnProsjekter() {
     : `<span>🗂️</span><p>Ingen prosjekter ennå.</p><button class="btn primary" onclick="document.querySelector('#nytt').click()">+ Lag ditt første prosjekt</button>`;
 }
 
+const antallGjort = (id) => D.gjort.filter((g) => g.prosjekt_id === id).length;
+
 function kort(p) {
   const st = STATUS[p.status];
   const mine = D.oppgaver.filter((o) => o.prosjekt_id === p.id);
@@ -656,6 +669,7 @@ function kort(p) {
       ${domVarsel ? `<span class="pill rod">🌐 Domene går ut snart</span>` : ""}
       ${kost ? `<span class="pill">💰 ${kr(kost)}/mnd</span>` : ""}
       ${uke ? `<span class="pill">⏱️ ${t(uke)} denne uka</span>` : ""}
+      ${antallGjort(p.id) ? `<span class="pill gronn">✓ ${antallGjort(p.id)} gjort</span>` : ""}
       ${p.tagger.map((tg) => `<span class="pill tag">#${esc(tg)}</span>`).join("")}
     </div>
     <div class="kort-fot">
@@ -801,6 +815,8 @@ function åpne(p = null) {
     $("#dialog-klokke").textContent = klokke?.prosjekt_id === p.id ? "⏹ Stopp klokka" : "▶ Start klokke";
   }
   tegnOppgaver();
+  tegnGjort();
+  $("#ny-gjort-dato").value = iDag();
   dialog.showModal();
   if (!p) skjema.navn.focus();
 }
@@ -850,6 +866,7 @@ $("#slett").onclick = async () => {
   const p = prosjekt(redigerer);
   if (!p || !confirm(`Slette «${p.navn}»? Oppgavene slettes også. Du kan angre rett etterpå.`)) return;
   const oppg = D.oppgaver.filter((o) => o.prosjekt_id === p.id);
+  const gjortRader = D.gjort.filter((g) => g.prosjekt_id === p.id);
   const koblet = Object.fromEntries(["kostnader", "domener", "timer"].map((tb) => [tb, D[tb].filter((x) => x.prosjekt_id === p.id).map((x) => x.id)]));
   if (!(await slettRad("prosjekter", p.id))) return;
   dialog.close();
@@ -860,6 +877,7 @@ $("#slett").onclick = async () => {
       const { error } = await sb.from("prosjekter").insert(p);
       if (error) return toast("Kunne ikke gjenopprette: " + error.message, true);
       if (oppg.length) await sb.from("oppgaver").insert(oppg);
+      if (gjortRader.length) await sb.from("gjort").insert(gjortRader);
       for (const [tb, ids] of Object.entries(koblet)) if (ids.length) await sb.from(tb).update({ prosjekt_id: p.id }).in("id", ids);
       await last();
       toast("Gjenopprettet ↩");
@@ -889,6 +907,52 @@ function tegnOppgaver() {
   const mine = sorterOppgaver(D.oppgaver.filter((o) => o.prosjekt_id === redigerer));
   $("#oppgaver").innerHTML = mine.map((o) => oppgaveRad(o, false)).join("") ||
     `<li class="tom-rad">Ingen oppgaver ennå. De dukker også opp under To do og I dag.</li>`;
+}
+
+function tegnGjort() {
+  const mine = D.gjort.filter((g) => g.prosjekt_id === redigerer)
+    .sort((a, b) => b.dato.localeCompare(a.dato) || b.opprettet.localeCompare(a.opprettet));
+  $("#gjort-liste").innerHTML = mine.map((g) => `
+    <li data-gjort="${g.id}">
+      <span class="gjort-rad"><span class="gjort-tekst">${esc(g.tekst)}</span></span>
+      <span class="rad-meta"><span class="gjort-dag">${g.dato === iDag() ? "i dag" : langDato(g.dato)}</span>
+        <button type="button" class="ikonknapp" data-slett-gjort aria-label="Slett">×</button></span>
+    </li>`).join("") || `<li class="tom-rad">Ingenting logget ennå.</li>`;
+}
+
+async function leggTilGjort() {
+  const inp = $("#ny-gjort");
+  const tekst = inp.value.trim();
+  if (!tekst || !redigerer) return;
+  const dato = $("#ny-gjort-dato").value || iDag();
+  const { data, error } = await sb.from("gjort").insert({ prosjekt_id: redigerer, tekst, dato }).select().single();
+  if (error) return toast("Kunne ikke logge: " + error.message, true);
+  D.gjort.push(data);
+  inp.value = "";
+  inp.focus();
+  tegnAlt();
+  toast("✅ Logget");
+}
+$("#legg-til-gjort").onclick = leggTilGjort;
+$("#ny-gjort").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); leggTilGjort(); } };
+$("#gjort-liste").onclick = async (e) => {
+  const li = e.target.closest("li[data-gjort]");
+  if (!li || !e.target.closest("[data-slett-gjort]")) return;
+  const g = D.gjort.find((x) => x.id === li.dataset.gjort);
+  if (g) await slettMedAngre("gjort", g, "Fjernet fra loggen");
+};
+
+// Avhuking av en oppgave på et prosjekt logger den som «gjort» (og fjerner den igjen ved angring)
+async function loggOppgaveGjort(o, ferdig) {
+  if (!o.prosjekt_id) return;
+  if (ferdig) {
+    if (D.gjort.some((g) => g.oppgave_id === o.id)) return;
+    const { data } = await sb.from("gjort").insert({ prosjekt_id: o.prosjekt_id, oppgave_id: o.id, tekst: o.tekst, dato: iDag() }).select().single();
+    if (data) D.gjort.push(data);
+  } else {
+    await sb.from("gjort").delete().eq("oppgave_id", o.id);
+    D.gjort = D.gjort.filter((g) => g.oppgave_id !== o.id);
+  }
 }
 
 async function leggTilOppgave(tekst, prosjekt_id, frist) {
@@ -935,10 +999,11 @@ async function oppgaveKlikk(e) {
     const { error } = await sb.from("oppgaver").update({ ferdig }).eq("id", o.id);
     if (error) { e.target.checked = !ferdig; li.classList.toggle("ferdig", !ferdig); return toast(error.message, true); }
     o.ferdig = ferdig;
+    await loggOppgaveGjort(o, ferdig);
     if (ferdig) {
       const igjen = D.oppgaver.filter((x) => !x.ferdig && x.frist && dagerTil(x.frist) <= 0).length;
       if (igjen === 0 && o.frist && dagerTil(o.frist) <= 0) { konfetti(); toast("🎉 Alt for i dag er gjort!"); }
-      else { konfetti(35); toast("Bra jobba! ✨", { handling: "Angre", gjør: async () => { await sb.from("oppgaver").update({ ferdig: false }).eq("id", o.id); o.ferdig = false; tegnAlt(); } }); }
+      else { konfetti(35); toast("Bra jobba! ✨", { handling: "Angre", gjør: async () => { await sb.from("oppgaver").update({ ferdig: false }).eq("id", o.id); o.ferdig = false; await loggOppgaveGjort(o, false); tegnAlt(); } }); }
     }
     setTimeout(tegnAlt, 380);
   }

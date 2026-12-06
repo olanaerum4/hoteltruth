@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reset password – Snipt</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="Snipt, home"><span class="brand-cut" aria-hidden="true"></span>snipt</a>
+    <nav aria-label="Account" class="nav"><a class="btn secondary small" href="/">New video</a></nav>
+  </header>
+
+  <main id="main" class="container narrow">
+    <section class="auth card" aria-labelledby="reset-title">
+      <h1 id="reset-title">Reset password</h1>
+      <form id="forgot-form" novalidate>
+        <p class="muted">Enter your email and we'll send you a link to choose a new password.</p>
+        <label class="label" for="forgot-email">Email</label>
+        <input id="forgot-email" type="email" autocomplete="email" required>
+        <div class="actions"><button type="submit" class="btn primary">Send link</button></div>
+      </form>
+      <form id="reset-form" novalidate hidden>
+        <p class="muted">Choose a new password. You'll be logged out everywhere else.</p>
+        <label class="label" for="new-password">New password</label>
+        <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+        <p class="help">At least 8 characters.</p>
+        <div class="actions"><button type="submit" class="btn primary">Save password</button></div>
+      </form>
+      <div id="reset-msg" class="alert" role="status" tabindex="-1" hidden></div>
+    </section>
+  </main>
+  <footer class="site-footer container">
+    <p class="small"><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></p>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

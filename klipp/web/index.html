@@ -3,175 +3,192 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Snipt – long videos in, shorts that get watched out</title>
-  <meta name="description" content="Paste a link or upload a video. Snipt finds the best moments, makes them vertical and adds captions – ready for TikTok, Reels and Shorts.">
-  <meta property="og:title" content="Snipt – long videos in, shorts that get watched out">
-  <meta property="og:description" content="One long video in. Vertical clips with captions out.">
+  <title>Snipt – long video in, clips out</title>
+  <meta name="description" content="Drop in a podcast, talk or stream. Snipt picks the moments worth posting, crops them to 9:16 and burns in captions.">
+  <meta property="og:title" content="Snipt – long video in, clips out">
+  <meta property="og:description" content="Drop in a long video. Get vertical clips with captions back.">
+  <meta name="theme-color" content="#fff6ea">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="landing">
   <a class="skip" href="#main">Skip to content</a>
 
   <header class="site-header">
-    <a class="brand" href="/" aria-label="Snipt, home">
-      <svg class="brand-mark" aria-hidden="true" viewBox="0 0 32 32"><rect x="6" y="1" width="20" height="30" rx="5" fill="#4b2ee0"/><rect x="10" y="19" width="12" height="2.6" rx="1.3" fill="#fff"/><rect x="10" y="23.5" width="5" height="2.6" rx="1.3" fill="#FFE600"/><rect x="16.5" y="23.5" width="5.5" height="2.6" rx="1.3" fill="#fff"/></svg>
-      Snipt
-    </a>
+    <a class="brand" href="/" aria-label="Snipt, home"><span class="brand-cut" aria-hidden="true"></span>snipt</a>
     <nav aria-label="Main" class="nav">
-      <a href="#slik">How it works</a>
-      <a href="#hvem">Who it's for</a>
+      <a href="#how">How it works</a>
+      <a href="#pricing" id="nav-pricing" hidden>Pricing</a>
       <a href="#faq">FAQ</a>
-      <a class="btn primary small" href="#lag">Try it</a>
+      <a href="/login.html" id="nav-account" hidden>Log in</a>
     </nav>
   </header>
 
   <main id="main">
     <section class="hero container" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="eyebrow">For podcasts, talks and YouTube</p>
-        <h1 id="hero-title">One long video.<br><span class="hl">Shorts</span> that get watched.</h1>
-        <p class="lead">Paste a link or drop a file. Snipt finds the moments with the strongest hook, makes them vertical and burns in word-by-word captions – ready for TikTok, Reels and Shorts.</p>
-        <ul class="proof" aria-label="In short">
-          <li>3–5 clips per video</li>
-          <li>90+ languages</li>
-          <li>Ready in minutes</li>
+        <h1 id="hero-title">Long video in.<br><mark>Clips</mark> out.</h1>
+        <p class="lead">Drop in a podcast, a talk or a stream. Snipt picks the three to five moments worth posting, crops them to 9:16 and burns in captions that follow the voice.</p>
+        <ul class="chips" aria-label="Good to know">
+          <li class="c-pink">MP4 &amp; MOV</li>
+          <li class="c-sky">YouTube links</li>
+          <li class="c-lime">90+ languages</li>
+          <li class="c-sun">Deleted after 48 h</li>
         </ul>
       </div>
 
-      <div class="phones" aria-hidden="true">
-        <div class="phone p1"><div class="screen s1"><span class="cap">THE <b>SECRET</b> NOBODY<br>TELLS YOU</span></div></div>
-        <div class="phone p2"><div class="screen s2"><span class="cap clean">taste as you go,<br>not just at the end</span></div></div>
-        <div class="phone p3"><div class="screen s3"><span class="cap kara">My first <b>startup</b><br>went bust</span></div></div>
+      <div id="lag" class="make">
+        <p id="quota-line" class="quota-line" hidden></p>
+        <div id="offline" class="alert warning" role="status" hidden>
+          <strong>Snipt is opening soon.</strong> The video engine isn't connected yet – check back shortly.
+        </div>
+        <form id="job-form" class="panel" novalidate>
+          <div id="dropzone" class="dropzone">
+            <label for="source" class="label">Paste a link or drop a file</label>
+            <div class="input-row">
+              <input id="source" name="url" type="url" inputmode="url" autocomplete="off"
+                     placeholder="https://youtube.com/watch?v=…"
+                     aria-describedby="source-help">
+              <button type="button" id="pick-file" class="btn secondary">Browse</button>
+              <input id="file" name="file" type="file" accept="video/*" hidden>
+            </div>
+            <p id="source-help" class="help">Up to <span id="max-mb">2048</span> MB. Public links only.</p>
+            <div id="file-chip" class="file-chip" hidden>
+              <span class="mono" aria-hidden="true">FILE</span> <span id="file-name"></span>
+              <button type="button" id="clear-file" class="link" aria-label="Remove selected file">Remove</button>
+            </div>
+          </div>
+
+          <fieldset class="styles">
+            <legend class="label">Caption style</legend>
+            <div class="style-options">
+              <label class="style-option"><input type="radio" name="subtitle_style" value="bold" checked> <span class="sample sample-bold">BOLD</span></label>
+              <label class="style-option"><input type="radio" name="subtitle_style" value="clean"> <span class="sample sample-clean">Clean</span></label>
+              <label class="style-option"><input type="radio" name="subtitle_style" value="karaoke"> <span class="sample sample-karaoke">Karaoke</span></label>
+            </div>
+          </fieldset>
+
+          <label class="check" id="visual-option" hidden>
+            <input id="visual" name="visual_mode" type="checkbox" value="true">
+            <span><strong>Visual mode</strong> <span id="visual-pro" class="tag" hidden>Pro</span> The AI watches the picture too. Good for gaming and vlogs. Up to <span id="visual-max">45</span> min.</span>
+          </label>
+
+          <label class="check">
+            <input id="rights" name="rights_confirmed" type="checkbox" value="true" required>
+            <span>I own this video or have permission to edit it.</span>
+          </label>
+
+          <div id="form-error" class="alert error" role="alert" tabindex="-1" hidden></div>
+
+          <div class="actions">
+            <button id="submit" type="submit" class="btn primary">Make shorts</button>
+            <div id="upload-progress" class="upload-progress" hidden>
+              <progress id="upload-bar" max="100" value="0" aria-label="Upload"></progress>
+              <span id="upload-text" class="mono" aria-live="polite"></span>
+            </div>
+          </div>
+        </form>
       </div>
     </section>
 
-    <section id="lag" class="container narrow make" aria-labelledby="make-title">
-      <h2 id="make-title">Make your first shorts</h2>
-      <form id="job-form" class="card" novalidate>
-        <div id="dropzone" class="dropzone">
-          <label for="source" class="label">Link or file</label>
-          <div class="input-row">
-            <input id="source" name="url" type="url" inputmode="url" autocomplete="off"
-                   placeholder="https://www.youtube.com/watch?v=…"
-                   aria-describedby="source-help">
-            <button type="button" id="pick-file" class="btn secondary">Choose file</button>
-            <input id="file" name="file" type="file" accept="video/*" hidden>
-          </div>
-          <p id="source-help" class="help">You can also drag and drop a video file here. Max <span id="max-mb">2048</span> MB.</p>
-          <div id="file-chip" class="file-chip" hidden>
-            <span aria-hidden="true">🎬</span> <span id="file-name"></span>
-            <button type="button" id="clear-file" class="link" aria-label="Remove selected file">Remove</button>
-          </div>
+    <section class="timeline-band" aria-label="Example: one 48-minute episode becomes three clips">
+      <div class="container">
+        <div class="tl-head mono"><span>EPISODE_112.mp4</span><span>48:12</span></div>
+        <div class="tl" aria-hidden="true">
+          <div class="tl-wave"></div>
+          <div class="tl-seg s1"><span class="mono">07:01 – 07:38</span></div>
+          <div class="tl-seg s2"><span class="mono">22:16 – 22:49</span></div>
+          <div class="tl-seg s3"><span class="mono">38:05 – 38:51</span></div>
         </div>
-
-        <fieldset class="styles">
-          <legend class="label">Caption style</legend>
-          <div class="style-options">
-            <label class="style-option"><input type="radio" name="subtitle_style" value="bold" checked> <span class="sample sample-bold">BOLD</span> Bold</label>
-            <label class="style-option"><input type="radio" name="subtitle_style" value="clean"> <span class="sample sample-clean">clean</span> Clean</label>
-            <label class="style-option"><input type="radio" name="subtitle_style" value="karaoke"> <span class="sample sample-karaoke">word</span> Karaoke</label>
-          </div>
-        </fieldset>
-
-        <label class="check" id="visual-option" hidden>
-          <input id="visual" name="visual_mode" type="checkbox" value="true">
-          <span><strong>Visual mode</strong> – the AI also watches the video. Best for gaming, vlogs and anything where the action is on screen. Videos up to <span id="visual-max">45</span> minutes.</span>
-        </label>
-
-        <label class="check">
-          <input id="rights" name="rights_confirmed" type="checkbox" value="true" required>
-          <span>I confirm that I own this video or have permission to use and edit it.</span>
-        </label>
-
-        <div id="form-error" class="alert error" role="alert" tabindex="-1" hidden></div>
-
-        <div class="actions">
-          <button id="submit" type="submit" class="btn primary">Make shorts</button>
-          <div id="upload-progress" class="upload-progress" hidden>
-            <progress id="upload-bar" max="100" value="0" aria-label="Upload"></progress>
-            <span id="upload-text" aria-live="polite"></span>
-          </div>
-        </div>
-      </form>
+        <ol class="frames" aria-hidden="true">
+          <li class="frame f1">
+            <span class="frame-meta mono"><b>92</b> 0:37</span>
+            <span class="cap cap-bold">NOBODY TELLS YOU <em>THIS</em></span>
+          </li>
+          <li class="frame f2">
+            <span class="frame-meta mono"><b>87</b> 0:33</span>
+            <span class="cap cap-clean">taste as you go, not at the end</span>
+          </li>
+          <li class="frame f3">
+            <span class="frame-meta mono"><b>81</b> 0:46</span>
+            <span class="cap cap-kara">my first startup <em>went</em> bust</span>
+          </li>
+        </ol>
+      </div>
     </section>
 
-    <section id="slik" class="container section" aria-labelledby="how-title">
-      <h2 id="how-title">How it works</h2>
-      <ol class="steps-grid">
-        <li class="card">
-          <span class="step-no" aria-hidden="true">1</span>
-          <h3>Listens</h3>
-          <p>Speech becomes text with a timestamp for every single word – in 90+ languages.</p>
+    <section id="how" class="container section" aria-labelledby="how-title">
+      <h2 id="how-title">What happens to your video</h2>
+      <ol class="how">
+        <li>
+          <span class="num mono">01</span>
+          <h3>Transcribed</h3>
+          <p>Every word gets a timestamp, in whatever language you speak.</p>
         </li>
-        <li class="card">
-          <span class="step-no" aria-hidden="true">2</span>
-          <h3>Picks</h3>
-          <p>An AI editor looks for moments that stand on their own: a strong hook in the first seconds and a payoff at the end. Sponsor reads and small talk are skipped.</p>
+        <li>
+          <span class="num mono">02</span>
+          <h3>Edited</h3>
+          <p>An AI editor reads the whole thing and picks moments that work on their own: a hook up front, a payoff at the end. Intros, sponsor reads and small talk are skipped.</p>
         </li>
-        <li class="card">
-          <span class="step-no" aria-hidden="true">3</span>
-          <h3>Cuts</h3>
-          <p>Each clip is cropped to 9:16 and gets captions that follow the voice word by word. You download and post.</p>
+        <li>
+          <span class="num mono">03</span>
+          <h3>Cut</h3>
+          <p>Each clip is cropped around the speaker's face, captioned word by word, and gets emojis and stock B-roll where they help.</p>
         </li>
       </ol>
     </section>
 
-    <section class="container section features" aria-labelledby="feat-title">
-      <h2 id="feat-title">Built for people to watch to the end</h2>
-      <div class="feature-grid">
-        <div><h3>Hook first</h3><p>Clips start where it gets interesting – not at “hi and welcome back”.</p></div>
-        <div><h3>Captions that pop</h3><p>Three styles that highlight the word being spoken. Switch style afterwards with one click.</p></div>
-        <div><h3>Complete thoughts</h3><p>Every clip ends on a point, never mid-sentence.</p></div>
-        <div><h3>A score for every clip</h3><p>See which shorts have the most potential and post those first.</p></div>
+    <section class="container section" aria-labelledby="feat-title">
+      <h2 id="feat-title">Details we cared about</h2>
+      <dl class="specs">
+        <div><dt>Starts on the hook</dt><dd>Not on "hey guys, welcome back".</dd></div>
+        <div><dt>Ends on a full thought</dt><dd>Clips never stop mid-sentence.</dd></div>
+        <div><dt>Edit by deleting words</dt><dd>Strike out an "um" or a whole sentence in the transcript, and the video is cut to match.</dd></div>
+        <div><dt>Restyle in one click</dt><dd>Switch caption style after the fact without starting over.</dd></div>
+        <div><dt>A score per clip</dt><dd>So you know which one to post first.</dd></div>
+        <div><dt>Your files, briefly</dt><dd>Uploads and clips are deleted after 48 hours.</dd></div>
+      </dl>
+    </section>
+
+    <section id="pricing" class="container section" aria-labelledby="pricing-title" hidden>
+      <h2 id="pricing-title">Pricing</h2>
+      <div id="plans" class="plans"></div>
+    </section>
+
+    <section id="faq" class="container section faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Questions</h2>
+      <div>
+        <details>
+          <summary>Which languages work?</summary>
+          <p>English, Spanish, German, Norwegian and about 90 others. Titles are written in the language of the video.</p>
+        </details>
+        <details>
+          <summary>How long can the video be?</summary>
+          <p>Up to three hours. Ten minutes of video usually takes a few minutes to process.</p>
+        </details>
+        <details>
+          <summary>Who owns the clips?</summary>
+          <p>You do. Snipt only uses your video to make your clips.</p>
+        </details>
+        <details>
+          <summary>Can I use someone else's video?</summary>
+          <p>Only with the owner's permission. You confirm this every time.</p>
+        </details>
       </div>
     </section>
 
-    <section id="hvem" class="container section" aria-labelledby="who-title">
-      <h2 id="who-title">Who it's for</h2>
-      <ul class="who">
-        <li><strong>Podcasters</strong> turning one episode into a week of content.</li>
-        <li><strong>Talks and webinars</strong> that deserve a life after the lights go out.</li>
-        <li><strong>YouTubers</strong> reaching new viewers on Shorts, Reels and TikTok.</li>
-        <li><strong>Courses and training</strong> where the best tips get lost in long recordings.</li>
-      </ul>
-    </section>
-
-    <section id="faq" class="container narrow section" aria-labelledby="faq-title">
-      <h2 id="faq-title">FAQ</h2>
-      <details>
-        <summary>Which languages work?</summary>
-        <p>English, Spanish, German, Norwegian and 90+ other languages. Titles and hooks are written in the language of the video.</p>
-      </details>
-      <details>
-        <summary>How long can the video be?</summary>
-        <p>Up to three hours. A ten-minute video usually takes a few minutes to process.</p>
-      </details>
-      <details>
-        <summary>Who owns the clips?</summary>
-        <p>You do. Snipt only uses your video to make your clips.</p>
-      </details>
-      <details>
-        <summary>How long are videos stored?</summary>
-        <p>Files are deleted automatically after 48 hours. Download the clips you want to keep.</p>
-      </details>
-      <details>
-        <summary>Can I use other people's videos?</summary>
-        <p>Only with permission from the owner. You confirm this before every job.</p>
-      </details>
-    </section>
-
-    <section class="container cta" aria-labelledby="cta-title">
-      <h2 id="cta-title">Got a long video lying around?</h2>
-      <p>It probably has three great shorts in it.</p>
-      <a class="btn primary" href="#lag">Make shorts now</a>
+    <section class="closer" aria-labelledby="cta-title">
+      <div class="container">
+        <p class="closer-sticker" aria-hidden="true">no editing skills needed</p>
+        <h2 id="cta-title">That two-hour recording has a few good minutes in it.</h2>
+        <a class="btn yellow" href="#lag">Find them</a>
+      </div>
     </section>
   </main>
 
   <footer class="site-footer container">
-    <p><strong>Snipt</strong> – long videos in, shorts that get watched out.</p>
-    <p>Only upload content you have the rights to. Files are deleted automatically after a while.</p>
-    <p class="small"><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></p>
+    <p><span class="brand-small">snipt</span> <a href="/terms.html">Terms</a> <a href="/privacy.html">Privacy</a></p>
   </footer>
   <script type="module" src="/app.js"></script>
 </body>

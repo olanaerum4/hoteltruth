@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     log_level: str = "INFO"
     public_base_url: str = "http://localhost:8000"
+    # Ekstra nettsteder som får sende endrende forespørsler (f.eks. frontend på Vercel
+    # som videresender /api hit). Kommaseparert: https://snipt.no,https://snipt.vercel.app
+    allowed_origins: str = ""
+    # Nettsteder som får vise Snipt i en ramme, f.eks. https://huggingface.co for Spaces.
+    frame_ancestors: str = ""
     secret_key: SecretStr = Field(
         default=SecretStr("dev-insecure-change-me"),
         description="Brukes til å signere nedlastingslenker.",
@@ -102,6 +107,30 @@ class Settings(BaseSettings):
     ffmpeg_threads: int = Field(default=0, ge=0, description="0 = la ffmpeg velge")
     ffmpeg_preset: str = "veryfast"
 
+    # Kontoer og planer. Av = åpen tjeneste uten innlogging (som før).
+    accounts_enabled: bool = False
+    session_days: int = Field(default=30, ge=1)
+    # Minutter video per kalendermåned og maks lengde per video, per plan
+    plan_free_minutes: int = Field(default=30, ge=0)
+    plan_free_max_video_minutes: int = Field(default=30, ge=1)
+    plan_pro_minutes: int = Field(default=600, ge=1)
+    plan_pro_max_video_minutes: int = Field(default=180, ge=1)
+    # Vises på pris-siden; selve prisen styres av Stripe-prisen
+    plan_pro_price_label: str = "$19 / month"
+
+    # Stripe (betaling)
+    stripe_secret_key: SecretStr | None = None
+    stripe_webhook_secret: SecretStr | None = None
+    stripe_price_pro: str | None = None
+
+    # E-post (tilbakestilling av passord). Uten SMTP_HOST logges lenken i stedet.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = True
+    mail_from: str = "Snipt <no-reply@localhost>"
+
     # API-beskyttelse
     rate_limit_jobs_per_window: int = Field(default=5, ge=1)
     rate_limit_window_seconds: int = Field(default=3600, ge=1)
@@ -121,11 +150,28 @@ class Settings(BaseSettings):
         "pexels_api_key",
         "pixabay_api_key",
         "llm_fallback_backend",
+        "stripe_secret_key",
+        "stripe_webhook_secret",
+        "stripe_price_pro",
+        "smtp_host",
+        "smtp_user",
+        "smtp_password",
         mode="before",
     )
     @classmethod
     def _empty_to_none(cls, v: object) -> object:
         return None if v == "" else v
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _psycopg_driver(cls, v: object) -> object:
+        # Railway, Render, Heroku m.fl. gir «postgres://…» eller «postgresql://…».
+        # SQLAlchemy trenger driveren eksplisitt for psycopg 3.
+        if isinstance(v, str):
+            for prefix in ("postgres://", "postgresql://"):
+                if v.startswith(prefix):
+                    return "postgresql+psycopg://" + v[len(prefix) :]
+        return v
 
     @model_validator(mode="after")
     def _check(self) -> Settings:
@@ -141,6 +187,26 @@ class Settings(BaseSettings):
         if self.llm_fallback_backend is not None and self.llm_fallback_backend == self.llm_backend:
             raise ValueError("LLM_FALLBACK_BACKEND må være en annen leverandør enn LLM_BACKEND")
         return self
+
+    @property
+    def billing_enabled(self) -> bool:
+        return (
+            self.accounts_enabled
+            and self.stripe_secret_key is not None
+            and self.stripe_webhook_secret is not None
+            and bool(self.stripe_price_pro)
+        )
+
+    @property
+    def trusted_origin_hosts(self) -> frozenset[str]:
+        from urllib.parse import urlparse
+
+        urls = [self.public_base_url, *self.allowed_origins.split(",")]
+        return frozenset(urlparse(u.strip()).netloc for u in urls if u.strip())
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.public_base_url.startswith("https://")
 
     @property
     def visual_mode_available(self) -> bool:

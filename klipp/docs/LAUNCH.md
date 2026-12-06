@@ -2,6 +2,8 @@
 
 Denne guiden tar Snipt fra repoet til en kjørende tjeneste på eget domene med HTTPS. Regn med en time første gang.
 
+> **Vil du slippe server og terminal?** Følg [RAILWAY.md](RAILWAY.md) i stedet. Der klikker du alt sammen i nettleseren på rundt 15 minutter. Resten av denne guiden gjelder egen server.
+
 ## 1. Skaff API-nøklene
 
 Du trenger minst én LLM-nøkkel. Resten er valgfritt, og funksjonen slås bare av når nøkkelen mangler.
@@ -40,6 +42,30 @@ make doctor
 
 Sjekken bruker gratis kall (modellister og et søk) og bruker ingen tokens.
 
+## 2b. Kontoer og betaling (valgfritt)
+
+Med `ACCOUNTS_ENABLED=true` må brukerne logge inn. De får en gratisplan med et visst antall minutter video per måned og kan oppgradere til Pro via Stripe. `make setup` spør om alt dette.
+
+**Stripe, én gang:**
+
+1. Lag en konto på <https://dashboard.stripe.com>. Start i **testmodus** (`sk_test_…`), så du kan prøve med testkortet `4242 4242 4242 4242`.
+2. **Produkt og pris:** Product catalog → Add product → «Snipt Pro», månedlig pris. Kopier pris-ID-en (`price_…`) til `STRIPE_PRICE_PRO`.
+3. **API-nøkkel:** Developers → API keys → Secret key → `STRIPE_SECRET_KEY`.
+4. **Webhook:** Developers → Webhooks → Add endpoint
+   - URL: `https://<domene>/api/billing/webhook`
+   - Hendelser: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
+   - Kopier «Signing secret» (`whsec_…`) til `STRIPE_WEBHOOK_SECRET`.
+5. **Kundeportal:** Settings → Billing → Customer portal → aktiver. Der kan kundene si opp, bytte kort og laste ned kvitteringer.
+6. Når alt virker: gjenta trinn 2–5 i **live**-modus og bytt til `sk_live_…`-nøklene.
+
+Lokalt kan du teste webhooks med Stripe CLI: `stripe listen --forward-to localhost:8000/api/billing/webhook`.
+
+**Planene** styres i `.env`: `PLAN_FREE_MINUTES` (30), `PLAN_PRO_MINUTES` (600), maks videolengde per plan og pristeksten `PLAN_PRO_PRICE_LABEL`. Mislykkede jobber teller ikke, og kvoten nullstilles den 1. hver måned. Visuell modus er bare for Pro.
+
+**E-post:** «Glemt passord» sender en lenke via SMTP. Alle vanlige tjenester fungerer (Resend, Postmark, Mailgun, SendGrid). Uten SMTP skrives lenken til loggen, noe som er greit under testing.
+
+Uten Stripe-nøkler fungerer kontoer og kvoter fortsatt, men alle får gratisplanen og oppgraderingsknappen vises ikke.
+
 ## 3. Server og domene
 
 - **Server:** en VPS med Docker, for eksempel 4 vCPU og 8 GB RAM. Transkribering og rendering skjer på CPU, så flere kjerner gir raskere jobber. Hetzner, DigitalOcean og lignende fungerer fint.
@@ -62,6 +88,22 @@ Caddy henter HTTPS-sertifikat fra Let's Encrypt automatisk. Etter et halvt minut
 1. `https://<domene>/healthz` svarer `{"status":"ok"}`.
 2. Last opp en kort video. Første jobb laster ned whisper-modellen (~480 MB) og ansiktsmodellen (~230 kB), så den tar et par minutter ekstra.
 3. Klippene har farget tekst, emojier og eventuelt B-roll, og ansiktet holdes i bildet.
+4. Med kontoer: lag en konto, se at minuttene telles på kontosiden, og oppgrader med testkortet `4242 4242 4242 4242`. Planen skal bli Pro i løpet av noen sekunder (det er webhooken som gjør dette).
+
+## 4b. Frontend på Vercel (valgfritt)
+
+Vercel-prosjektet **snipt** publiserer `klipp/web` (forsiden, priser, innlogging og jobbsider) automatisk ved hver push. Videobehandlingen kan ikke kjøre på Vercel, så den trenger serveren fra steg 3–4. Uten backend viser siden «Snipt is opening soon».
+
+Når serveren kjører på for eksempel `https://api.snipt.no`:
+
+1. Legg dette i `klipp/web/vercel.json`, slik at Vercel sender `/api/*` videre til serveren. Da ser nettleseren alt som ett nettsted, og innloggings-cookien fungerer:
+   ```json
+   "rewrites": [{ "source": "/api/:path*", "destination": "https://api.snipt.no/api/:path*" }]
+   ```
+2. Sett `ALLOWED_ORIGINS=https://<vercel-domenet>` (og eget domene, hvis du kobler det til Vercel) i serverens `.env`, og kjør `make prod`.
+3. Sett `PUBLIC_BASE_URL` til adressen brukerne ser (Vercel-domenet), slik at lenker i e-post og Stripe peker riktig.
+
+Enklest er likevel å la serveren servere alt (steg 4). Da trengs ikke Vercel.
 
 ## 5. Drift
 
@@ -79,13 +121,14 @@ Caddy henter HTTPS-sertifikat fra Let's Encrypt automatisk. Etter et halvt minut
 - [ ] Ta stilling til nedlasting fra YouTube og andre plattformer. Det kan bryte plattformens vilkår, også for offentlige videoer. Opplasting av egne filer er alltid trygt.
 - [ ] Sett brukergrenser hos LLM-leverandørene (se steg 1).
 - [ ] Vurder `RATE_LIMIT_JOBS_PER_WINDOW` (5 jobber per time per IP som standard).
+- [ ] Med betaling: test hele kjøpet i Stripe-testmodus, og bytt så til live-nøkler. Skriv inn angrerett og refusjon i vilkårene.
 - [ ] Kjør en håndfull ekte videoer og se på klippene. Juster eventuelt `CLIP_COUNT`, `CLIP_MAX_SECONDS` og tekststil.
 
 ## 7. Naturlige neste steg
 
 Ikke nødvendig for å lansere, men aktuelt når det kommer brukere:
 
-1. **Kontoer og betaling** (for eksempel Stripe) med kvoter per bruker. I dag er tjenesten åpen og begrenses bare per IP.
+1. **Vannmerke eller lavere oppløsning på gratisplanen** for å gjøre Pro mer attraktivt, og **årsabonnement** med rabatt (en ekstra pris i Stripe).
 2. **Rate limiter i Redis**, slik at grensen deles mellom flere API-prosesser og servere.
 3. **Objektlagring** (S3/R2) i stedet for lokal disk når du trenger mer enn én server.
 4. **Raskere transkribering:** GPU (`WHISPER_DEVICE=cuda`) eller en betalt tjeneste som Deepgram (ca. $0.0043–0.0052 per minutt). Transkribering er i dag det tregeste steget på CPU.

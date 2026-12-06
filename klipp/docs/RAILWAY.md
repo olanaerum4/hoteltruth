@@ -1,0 +1,85 @@
+# Snipt på Railway – alt i nettleseren
+
+Ingen server, ingen terminal, ingen SSH. Railway bygger og kjører Snipt rett fra GitHub og gir deg HTTPS og en adresse automatisk. Regn med 15 minutter, pluss rundt 10 minutter mens den første bygget går.
+
+**Pris:** Hobby-planen koster 5 $ i måneden, og bruken trekkes fra det beløpet. Med litt trafikk havner de fleste på 5–20 $ i måneden. Du betaler bare for CPU og minne som faktisk brukes.
+
+## 1. Lag prosjektet
+
+1. Gå til <https://railway.com> og logg inn med GitHub.
+2. Trykk **New Project** → **Deploy from GitHub repo** → velg **hoteltruth**. Hvis repoet ikke vises: trykk **Configure GitHub App** og gi Railway tilgang til det.
+3. Railway starter et bygg med en gang. Det feiler, og det er helt i orden, for vi er ikke ferdige ennå.
+
+## 2. Pek tjenesten til riktig mappe
+
+Klikk på tjenesten (boksen som heter **hoteltruth**) → **Settings**:
+
+- **Source → Root Directory:** `klipp`
+- **Deploy → Custom Start Command:** `bash scripts/railway-start.sh`
+- **Deploy → Healthcheck Path:** `/healthz`. Sett også **Healthcheck Timeout** til `300`.
+
+Railway finner `Dockerfile` i mappen selv. (`railway.json` beskriver de samme innstillingene, men Railway leser ikke lenger slike filer automatisk.)
+
+## 3. Legg til database og Redis
+
+I prosjektoversikten: trykk **+ Create** (eller **New**) → **Database** → **PostgreSQL**. Gjør det samme en gang til og velg **Redis**.
+
+## 4. Legg til lagring
+
+Høyreklikk på **hoteltruth**-tjenesten → **Attach volume**. Sett **Mount path** til `/data`. Der lagres videoer, klipp og AI-modellene.
+
+## 5. Lim inn innstillingene
+
+Tjenesten → **Variables** → **Raw Editor**. Lim inn dette og bytt ut nøkkelen med din egen:
+
+```
+DATABASE_URL=${{Postgres.DATABASE_URL}}
+REDIS_URL=${{Redis.REDIS_URL}}
+RAILWAY_RUN_UID=0
+ANTHROPIC_API_KEY=sk-ant-din-nøkkel-her
+```
+
+Trykk **Update Variables**. Linjene med `${{…}}` kobler Snipt til databasen og Redis automatisk. `RAILWAY_RUN_UID=0` sørger for at Snipt får skrive til volumet.
+
+**Valgfritt:** du kan legge til flere linjer:
+
+| Linje | Gir |
+|---|---|
+| `GEMINI_API_KEY=…` | Visuell modus |
+| `PEXELS_API_KEY=…` | B-roll fra stockvideo (gratis) |
+| `ACCOUNTS_ENABLED=true` | Innlogging, kvoter og gratisplan |
+| `STRIPE_SECRET_KEY=…`, `STRIPE_WEBHOOK_SECRET=…`, `STRIPE_PRICE_PRO=…` | Betaling (se «2b» i `LAUNCH.md`) |
+
+## 6. Få en adresse
+
+Tjenesten → **Settings → Networking → Generate Domain**. Du får en adresse som `hoteltruth-production.up.railway.app`.
+
+## 7. Bygg
+
+Trykk **Deploy** (eller vent, Railway bygger ofte av seg selv etter endringene). Første bygg tar 5–10 minutter. Når boksen blir grønn, åpner du adressen fra steg 6.
+
+**Første video** tar et par minutter ekstra, fordi transkriberingsmodellen (~480 MB) lastes ned. Etter det ligger den i volumet.
+
+## Hva skjer automatisk
+
+- Databasen settes opp og oppdateres ved hver ny versjon.
+- En hemmelig nøkkel lages første gang og lagres i volumet.
+- HTTPS og adresse ordnes av Railway.
+- Hver gang noe slås sammen inn i `main` på GitHub, bygger Railway en ny versjon.
+- Gamle videoer slettes etter 48 timer.
+
+## Eget domene (valgfritt)
+
+**Settings → Networking → Custom Domain** → skriv inn for eksempel `snipt.no`. Railway viser en CNAME-post som du legger inn hos domeneleverandøren. Legg deretter til variabelen `PUBLIC_BASE_URL=https://snipt.no`, så e-poster og betalingslenker peker riktig.
+
+## Og Vercel?
+
+Railway viser hele nettsiden selv, så Vercel trengs ikke lenger. Du kan slette Vercel-prosjektet, eller la det stå.
+
+## Hvis noe går galt
+
+- **Bygget feiler:** sjekk at Root Directory er `klipp` og at startkommandoen er satt (steg 2).
+- **«Permission denied» på /data:** sjekk at `RAILWAY_RUN_UID=0` står under Variables.
+- **Siden virker, men jobbene blir stående i kø:** sjekk at `REDIS_URL` står under Variables, og at Redis-boksen er grønn.
+- **Klippene blir dårlige eller mangler titler:** sjekk at AI-nøkkelen er riktig.
+- Loggene finner du under tjenesten → **Deployments** → **View logs**. Lim gjerne inn det som står der, så hjelper jeg deg.

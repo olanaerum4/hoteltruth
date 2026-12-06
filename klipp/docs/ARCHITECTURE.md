@@ -24,6 +24,8 @@
 | `worker/` | Celery-oppgaver som binder `core.pipeline` til DB via `DbReporter`, retry og opprydding | `core`, `db` |
 | `web/` | Statisk frontend (HTML/CSS/vanilla JS) | API-et |
 
+**Kontoer (valgfritt):** `core/accounts.py` (passord, tilbakestillingstokens og planer), `core/billing.py` (Stripe via REST og webhook-signaturer), `core/mail.py` (SMTP), `api/auth.py` (innlogging, konto, betaling og CSRF-mellomvare) og `api/deps.py` (DB-økt og innlogget bruker). Tabellene `users` og `auth_sessions`, pluss `jobs.user_id`. Forbruk regnes som summen av `duration_seconds` for brukerens jobber denne måneden, minus mislykkede jobber.
+
 `core.pipeline.Pipeline` vet ingenting om databasen. Den rapporterer gjennom `Reporter`-protokollen (`step`, `source_info`, `moments`, `clip_rendered`, `llm_usage`), og `worker.reporter.DbReporter` skriver dette til databasen.
 
 ## Dataflyt for en jobb

@@ -43,8 +43,21 @@ def read_env(path: Path) -> dict[str, str]:
         for raw in path.read_text().splitlines():
             m = LINE.match(raw)
             if m:
-                out[m.group(1)] = m.group(2).strip()
+                out[m.group(1)] = unquote(m.group(2).strip())
     return out
+
+
+def unquote(value: str) -> str:
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+        return value[1:-1]
+    return value
+
+
+def quote(value: str) -> str:
+    """Enkle anførselstegn rundt verdier med $, så Docker Compose ikke tolker dem som variabler."""
+    if "$" in value or "#" in value:
+        return "'" + value.replace("'", "") + "'"
+    return value
 
 
 def render(template: str, values: dict[str, str], *, disabled: frozenset[str] = frozenset()) -> str:
@@ -60,12 +73,12 @@ def render(template: str, values: dict[str, str], *, disabled: frozenset[str] = 
             lines.append(f"# {raw.strip()}  (settes av docker-compose.prod.yml)")
         elif m and m.group(1) in values:
             seen.add(m.group(1))
-            lines.append(f"{m.group(1)}={values[m.group(1)]}")
+            lines.append(f"{m.group(1)}={quote(values[m.group(1)])}")
         else:
             lines.append(raw)
     rest = [k for k in values if k not in seen]
     if rest:
-        lines += ["", "# --- Lagt til av setup ---"] + [f"{k}={values[k]}" for k in rest]
+        lines += ["", "# --- Lagt til av setup ---"] + [f"{k}={quote(values[k])}" for k in rest]
     return "\n".join(lines) + "\n"
 
 
@@ -89,6 +102,46 @@ def ask(prompt: str, default: str = "") -> str:
     suffix = f" [{default}]" if default else ""
     answer = input(f"{prompt}{suffix}: ").strip()
     return answer or default
+
+
+def yes(answer: str) -> bool:
+    return answer.strip().lower() in {"j", "ja", "y", "yes"}
+
+
+def setup_accounts(values: dict[str, str]) -> None:
+    """Kontoer, Stripe og e-post. Hemmeligheter leses uten å vises."""
+    current = values.get("ACCOUNTS_ENABLED", "false").lower() == "true"
+    if not yes(ask("Slå på kontoer, kvoter og betaling? (j/n)", "j" if current else "n")):
+        values["ACCOUNTS_ENABLED"] = "false"
+        return
+    values["ACCOUNTS_ENABLED"] = "true"
+    print(
+        "\nStripe (https://dashboard.stripe.com/apikeys). Enter hopper over = ingen betaling ennå."
+    )
+    for key, label in (
+        ("STRIPE_SECRET_KEY", "Stripe secret key (sk_live_… eller sk_test_…)"),
+        ("STRIPE_WEBHOOK_SECRET", "Stripe webhook signing secret (whsec_…)"),
+    ):
+        state = "satt – Enter beholder" if values.get(key) else "tom"
+        entered = getpass.getpass(f"{label} ({state}): ").strip()
+        if entered:
+            values[key] = entered
+    values["STRIPE_PRICE_PRO"] = ask(
+        "Pris-ID for Pro (price_…)", values.get("STRIPE_PRICE_PRO", "")
+    )
+    values["PLAN_PRO_PRICE_LABEL"] = ask(
+        "Pris slik den vises på siden", values.get("PLAN_PRO_PRICE_LABEL", "$19 / month")
+    )
+    print("\nE-post for «glemt passord» (SMTP fra Resend, Postmark, Mailgun e.l.).")
+    values["SMTP_HOST"] = ask("SMTP-server (Enter = hopp over)", values.get("SMTP_HOST", ""))
+    if values["SMTP_HOST"]:
+        values["SMTP_PORT"] = ask("SMTP-port", values.get("SMTP_PORT", "587"))
+        values["SMTP_USER"] = ask("SMTP-brukernavn", values.get("SMTP_USER", ""))
+        state = "satt – Enter beholder" if values.get("SMTP_PASSWORD") else "tom"
+        entered = getpass.getpass(f"SMTP-passord ({state}): ").strip()
+        if entered:
+            values["SMTP_PASSWORD"] = entered
+        values["MAIL_FROM"] = ask("Avsender", values.get("MAIL_FROM", "Snipt <no-reply@localhost>"))
 
 
 def setup(*, production: bool | None) -> int:
@@ -141,6 +194,9 @@ def setup(*, production: bool | None) -> int:
         # Compose-filen for produksjon setter disse selv.
         for k in PROD_MANAGED:
             values.pop(k, None)
+
+    print()
+    setup_accounts(values)
 
     if values.get("SECRET_KEY", "") in {"", "dev-insecure-change-me"}:
         values["SECRET_KEY"] = secrets.token_urlsafe(48)
@@ -198,6 +254,17 @@ def check_key(key: str, value: str, values: dict[str, str]) -> tuple[bool, str]:
             "https://api.pexels.com/videos/search?query=city&per_page=1", {"Authorization": value}
         )
         model = ""
+    elif key == "STRIPE_SECRET_KEY":
+        price = values.get("STRIPE_PRICE_PRO", "")
+        path = f"prices/{q(price)}" if price else "balance"
+        status, body = _get(
+            f"https://api.stripe.com/v1/{path}", {"Authorization": f"Bearer {value}"}
+        )
+        if status == 404 and price:
+            return False, f"fant ikke prisen {price} – sjekk STRIPE_PRICE_PRO"
+        model = ""
+        if status == 200 and value.startswith("sk_test_"):
+            return True, "OK (testmodus – bytt til sk_live_ før lansering)"
     elif key == "PIXABAY_API_KEY":
         status, body = _get(f"https://pixabay.com/api/videos/?key={q(value)}&q=city&per_page=3")
         model = ""
@@ -234,8 +301,23 @@ def check() -> int:
         ok &= good
         print(f"  {'✓' if good else '✗'}  {label}: {msg}")
 
+    if values.get("STRIPE_SECRET_KEY"):
+        good, msg = check_key("STRIPE_SECRET_KEY", values["STRIPE_SECRET_KEY"], values)
+        ok &= good
+        print(f"  {'✓' if good else '✗'}  Stripe: {msg}")
+
     backend = values.get("LLM_BACKEND", "anthropic")
     problems = []
+    if values.get("ACCOUNTS_ENABLED", "").lower() == "true":
+        missing = [
+            k
+            for k in ("STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_PRO")
+            if not values.get(k)
+        ]
+        if missing:
+            print(f"  –  Betaling er av (mangler {', '.join(missing)}). Alle får gratisplanen.")
+        if not values.get("SMTP_HOST"):
+            print("  –  SMTP er ikke satt: lenker for «glemt passord» havner bare i loggen.")
     if backend != "fake" and not values.get(f"{backend.upper()}_API_KEY"):
         problems.append(f"LLM_BACKEND={backend}, men {backend.upper()}_API_KEY er tom")
     if values.get("ENVIRONMENT") == "production":
