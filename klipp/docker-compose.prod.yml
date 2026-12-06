@@ -1,0 +1,109 @@
+# Produksjon: docker compose -f docker-compose.prod.yml up -d --build
+# Krever .env (lag den med `make setup`). Caddy henter HTTPS-sertifikat automatisk
+# for DOMAIN når DNS peker hit og port 80/443 er åpne.
+x-app: &app
+  build: .
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    ENVIRONMENT: production
+    DATABASE_URL: postgresql+psycopg://klipp:${POSTGRES_PASSWORD:?Sett POSTGRES_PASSWORD i .env}@db:5432/klipp
+    REDIS_URL: redis://redis:6379/0
+    STORAGE_ROOT: /data/storage
+    HF_HOME: /data/models
+    PUBLIC_BASE_URL: https://${DOMAIN:?Sett DOMAIN i .env}
+  volumes:
+    - klipp-data:/data
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: klipp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Sett POSTGRES_PASSWORD i .env}
+      POSTGRES_DB: klipp
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U klipp"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  api:
+    <<: *app
+    # Ikke eksponert direkte; Caddy står foran og terminerer HTTPS.
+    # Én prosess: rate limiteren ligger i minnet. Tungt arbeid gjøres av worker.
+    command: ["uvicorn", "api.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000",
+              "--proxy-headers", "--forwarded-allow-ips", "*", "--workers", "1"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 15s
+      retries: 5
+
+  worker:
+    <<: *app
+    command: ["sh", "-c", "celery -A worker.celery_app worker --loglevel=INFO --concurrency=$${CELERY_CONCURRENCY:-2} --max-tasks-per-child=20"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  beat:
+    <<: *app
+    command: ["celery", "-A", "worker.celery_app", "beat", "--loglevel=INFO", "--schedule=/data/celerybeat-schedule"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-2048}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  klipp-data:
+  pg-data:
+  redis-data:
+  caddy-data:
+  caddy-config:

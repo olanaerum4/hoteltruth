@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from core.llm.chunking import ends_sentence
@@ -33,6 +34,8 @@ class Cue:
     words: tuple[Word, ...]
     start: float
     end: float
+    # Fast farge per ord (nøkkelord fra AI-redaktøren), justert etter `words`
+    colors: tuple[str | None, ...] = ()
 
 
 def group_words(
@@ -52,6 +55,7 @@ def group_words(
             length = len(" ".join(x.text for x in cur)) + 1 + len(w.text)
             if (
                 length > budget
+                or not _fits([x.text for x in cur] + [w.text], max_chars, max_lines)
                 or w.start - cur[-1].end > max_gap
                 or w.end - cur[0].start > max_seconds
                 or ends_sentence(cur[-1])
@@ -67,6 +71,14 @@ def group_words(
         hold = 0.35 if next_start is None else min(0.35, max(0.0, next_start - ws[-1].end))
         out.append(Cue(tuple(ws), ws[0].start, ws[-1].end + hold))
     return out
+
+
+def _fits(tokens: list[str], max_chars: int, max_lines: int) -> bool:
+    """Kan ordene brytes på `max_lines` linjer uten at noen linje blir for lang?"""
+    for line in wrap(tokens, max_chars, max_lines):
+        if sum(len(tokens[i]) for i in line) + len(line) - 1 > max_chars and len(line) > 1:
+            return False
+    return True
 
 
 def wrap(tokens: list[str], max_chars: int, max_lines: int) -> list[list[int]]:
@@ -114,10 +126,14 @@ def _cue_text(cue: Cue, style: SubtitleStyle, active: int | None) -> str:
     rendered: list[str] = []
     hl = ass_color(style.highlight_color)
     for i, tok in enumerate(tokens):
+        fixed = cue.colors[i] if i < len(cue.colors) else None
         if active == i and style.highlight == "color":
-            rendered.append(f"{{\\c{hl}}}{tok}{{\\r}}")
+            rendered.append(f"{{\\c{ass_color(fixed) if fixed else hl}}}{tok}{{\\r}}")
         elif active == i and style.highlight == "pop":
-            rendered.append(f"{{\\c{hl}\\fscx112\\fscy112}}{tok}{{\\r}}")
+            color = ass_color(fixed) if fixed else hl
+            rendered.append(f"{{\\c{color}\\fscx112\\fscy112}}{tok}{{\\r}}")
+        elif fixed:
+            rendered.append(f"{{\\c{ass_color(fixed)}}}{tok}{{\\r}}")
         else:
             rendered.append(tok)
     lines = wrap(tokens, style.max_chars_per_line, style.max_lines)
@@ -187,17 +203,29 @@ def generate_ass(
     width: int,
     height: int,
     font: str = "DejaVu Sans",
+    colors: Sequence[str | None] | None = None,
 ) -> str:
-    """Lager en komplett ASS-fil for ett klipp. Tider er relative til klippets start."""
+    """Lager en komplett ASS-fil for ett klipp. Tider er relative til klippets start.
+
+    `colors` (valgfri, samme lengde som `words`) gir enkeltord en fast farge, for
+    eksempel nøkkelord som AI-redaktøren har valgt ut.
+    """
     duration = clip_end - clip_start
-    inside = [
-        Word(
+    inside: list[Word] = []
+    color_of: dict[int, str] = {}
+    for i, w in enumerate(words):
+        if not (w.end > clip_start and w.start < clip_end and w.text.strip()):
+            continue
+        nw = Word(
             w.text, max(0.0, w.start - clip_start), min(duration, w.end - clip_start), w.probability
         )
-        for w in words
-        if w.end > clip_start and w.start < clip_end and w.text.strip()
+        if colors is not None and i < len(colors) and colors[i]:
+            color_of[id(nw)] = str(colors[i])
+        inside.append(nw)
+    cues = [
+        Cue(c.words, c.start, c.end, tuple(color_of.get(id(w)) for w in c.words))
+        for c in group_words(inside, max_chars=style.max_chars_per_line, max_lines=style.max_lines)
     ]
-    cues = group_words(inside, max_chars=style.max_chars_per_line, max_lines=style.max_lines)
     out = [build_header(style, width, height, font)]
     for cue in cues:
         cue_end = min(cue.end, duration)

@@ -184,9 +184,20 @@ def test_center_crop(src, expected):
     assert (c.width, c.height, c.x, c.y) == expected
     assert c.width % 2 == 0 and c.height % 2 == 0
     assert c.x + c.width <= src[0] and c.y + c.height <= src[1]
-    assert c.filter() == f"crop={c.width}:{c.height}:{c.x}:{c.y}"
+    assert c.filter() == f"crop=w={c.width}:h={c.height}:x={c.x}:y={c.y}"
 
 
 def test_center_crop_invalid():
     with pytest.raises(ValueError):
         center_crop(0, 100, 1080, 1920)
+
+
+def test_cues_never_need_lines_longer_than_max_chars():
+    from core.subtitles.ass import group_words, wrap
+
+    text = "you need one sharp knife and the rest is practice every single day"
+    ws = [Word(t, i * 0.3, i * 0.3 + 0.25) for i, t in enumerate(text.split())]
+    for cue in group_words(ws, max_chars=16, max_lines=2, max_seconds=10):
+        tokens = [w.text for w in cue.words]
+        for line in wrap(tokens, 16, 2):
+            assert len(" ".join(tokens[i] for i in line)) <= 16 or len(line) == 1

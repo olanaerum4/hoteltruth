@@ -56,7 +56,7 @@ class MaxBodySizeMiddleware:
             {
                 "error": {
                     "code": "payload_too_large",
-                    "message": f"Filen er for stor (maks {mb} MB).",
+                    "message": f"The file is too large (maximum {mb} MB).",
                 }
             },
             ensure_ascii=False,

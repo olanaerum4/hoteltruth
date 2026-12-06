@@ -74,3 +74,25 @@
 ### Ikke verifisert i dette miljøet
 - `docker compose up` / `make dev`: Docker-daemonen er ikke tilgjengelig her. `docker compose config` validerer, men imaget er ikke bygget.
 - Ekte whisper og Anthropic (`make test-real`): huggingface.co er blokkert av nettverksproxyen, og ingen API-nøkkel er satt. Hele stacken er kjørt lokalt (uvicorn + Celery + Redis) med fake-backends.
+
+## M10 – Flere leverandører og blindtest ✅
+- `LLM_BACKEND` = `anthropic` | `openai` | `gemini` | `fake`, med valgfri reserveleverandør ved nedetid.
+- `make compare`: blind sammenligning av modeller på ferdige jobber (rapport med skjulte navn, karakterer og kostnad).
+
+## M11 – Bedre klipp ✅
+- Prompt v2: modellen peker på linje-ID-er, ikke tidsstempler, så klippene treffer eksakte ordgrenser.
+- Ansiktsfølgende 9:16-beskjæring med MediaPipe, med glatting og minimum skuddlengde.
+- Pynting: fargede nøkkelord, emojier (fargerendret med Noto Color Emoji) og B-roll fra Pexels/Pixabay.
+- Visuell modus: Gemini ser en lavoppløst video (1 bilde/s) i tillegg til transkripsjonen.
+- Tekstredigering: klikk bort ord, så kuttes de ut av videoen, og tekstingen følger med.
+
+## M12 – Klar for lansering ✅
+- `make setup` (nøkler → `.env`, genererer hemmeligheter) og `make doctor` (tester nøklene med gratis kall).
+- `docker-compose.prod.yml` + `Caddyfile`: automatisk HTTPS, restart-policyer, databasepassord fra `.env`, Redis med persistens, loggrotasjon og `/metrics` sperret utenfra.
+- Sikkerhetshoder (CSP, HSTS m.m.), maler for vilkår og personvern, `make backup`.
+- CI bygger Docker-imaget og røyktester det.
+- [docs/LAUNCH.md](LAUNCH.md): steg for steg, sjekkliste og neste steg.
+
+### Ikke verifisert i dette miljøet
+- Docker-bygget: daemonen kjører her, men debian-pakkebrønnen er blokkert av nettverksproxyen. CI-jobben `docker` bygger og røyktester imaget på GitHub. `docker compose -f docker-compose.prod.yml config` validerer.
+- Ekte kall til OpenAI, Gemini, Pexels og Pixabay: ingen nøkler her. Klientene er testet mot mockede SDK-er og svarformater. `make doctor` gir ekte svar så snart nøklene er lagt inn.
