@@ -48,10 +48,13 @@ def sq_view(b, pad=.05):
     return f"{b[0] - m - (s - w - 2 * m) / 2:.0f} {b[1] - m - (s - h - 2 * m) / 2:.0f} {s:.0f} {s:.0f}"
 
 
+OG_IMG = SITE + '/og.png'
+
 HEAD = '''<!doctype html><html lang="nb"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">'''
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">'''
 
 PAGE_CSS = '''<style>
 :root{color-scheme:light dark;--bg:light-dark(#e4f1fd,#0a1828);--sea:light-dark(#cfe6fb,#0c1d31);--card:light-dark(#fff,#13263f);--ink:light-dark(#0d2643,#eaf2fb);--muted:light-dark(#4d6683,#9fb5cd);--edge:light-dark(#cfe0f1,#24405f);--gold:light-dark(#ffd23f,#f2c437);--gold-hot:light-dark(#ffab00,#ffd866);--gold-soft:light-dark(#fff4c7,#3a3418);--silk:light-dark(#bdd9f3,#2e4a6d);--fline:light-dark(#2d6cb6,#86b8ef);--blue:light-dark(#1d62b5,#79b2f2)}
@@ -123,6 +126,9 @@ def main():
     shutil.rmtree(DIST, ignore_errors=True)
     os.makedirs(DIST)
     shutil.copy(os.path.join(ROOT, 'kart.json'), DIST)
+    shutil.copy(os.path.join(ROOT, 'steder.json'), DIST)
+    for f in ('favicon.ico', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'site.webmanifest', 'og.png'):
+        shutil.copy(os.path.join(ROOT, 'icons', f), DIST)
     if os.path.exists(os.path.join(ROOT, 'fakta.json')):
         shutil.copy(os.path.join(ROOT, 'fakta.json'), DIST)
     url, key = os.environ.get('SUPABASE_URL', ''), os.environ.get('SUPABASE_ANON_KEY', '')
@@ -133,11 +139,25 @@ def main():
     else:
         shutil.copy(os.path.join(ROOT, 'config.js'), DIST)
     game = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
-    og = f'<link rel="canonical" href="{SITE}/"><meta property="og:title" content="døgn – kan du alle kommunene i Norge?"><meta property="og:description" content="Skriv inn alle fylker og kommuner og se kartet fylles. Ny utfordring hvert døgn."><meta property="og:type" content="website">'
-    with open(os.path.join(DIST, 'index.html'), 'w', encoding='utf-8') as f:
+    # Head tags meant for the standalone artifact; the page shell below supplies its own
+    for tag in ('<title>Døgn</title>\n', '<link rel="artifact-thumbnail" href="thumb.png">\n'):
+        assert tag in game, tag
+        game = game.replace(tag, '', 1)
+    game = re.sub(r'<meta name="description"[^>]*>\n', '', game, count=1)
+    # The game lives at /spill, so its data files are loaded from the site root
+    for a, b in (('fetch("kart.json")', 'fetch("/kart.json")'), ('fetch("fakta.json")', 'fetch("/fakta.json")'),
+                 ('<script src="config.js">', '<script src="/config.js">'), ('fetch("steder.json")', 'fetch("/steder.json")')):
+        assert a in game, a
+        game = game.replace(a, b)
+    og = (f'<title>Spill døgn – kan du alle kommunene i Norge?</title><link rel="canonical" href="{SITE}/spill">'
+          '<meta name="description" content="Skriv inn alle fylker og kommuner i Norge og se kartet fylles. Ny utfordring hvert døgn.">'
+          '<meta property="og:title" content="døgn – kan du alle kommunene i Norge?"><meta property="og:description" content="Skriv inn alle fylker og kommuner og se kartet fylles. Ny utfordring hvert døgn."><meta property="og:type" content="website">'
+          f'<meta property="og:url" content="{SITE}/spill"><meta property="og:locale" content="nb_NO"><meta property="og:image" content="{OG_IMG}"><meta name="twitter:card" content="summary_large_image">')
+    os.makedirs(os.path.join(DIST, 'spill'))
+    with open(os.path.join(DIST, 'spill', 'index.html'), 'w', encoding='utf-8') as f:
         f.write(HEAD + og + '<style>body{margin:0}</style></head><body>' + game + '</body></html>')
 
-    urls = [SITE + '/', SITE + '/kommuner']
+    urls = [SITE + '/', SITE + '/spill', SITE + '/kommuner']
     fpath = lambda fid: '/oslo' if fid == '03' else '/fylke/' + slugify(FYLKER[fid])
     e = html.escape
     FK = load_facts()
@@ -148,14 +168,15 @@ def main():
         return FK.get(k['nr'], {}).get('p', 0)
 
     def page_shell(title, desc, url, body, og_img=None, ld=None):
+        og_img = og_img or OG_IMG
         lds = ''.join('<script type="application/ld+json">' + json.dumps(x, ensure_ascii=False).replace('<', '\\u003c') + '</script>' for x in (ld or []))
         img = f'<meta property="og:image" content="{e(og_img)}"><meta name="twitter:card" content="summary_large_image">' if og_img else ''
         return f'''{HEAD}<title>{e(title)}</title><meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{url}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:type" content="article"><meta property="og:url" content="{url}"><meta property="og:locale" content="nb_NO">{img}
 {lds}{PAGE_CSS}</head><body><main>
-<header class="top"><a class="logo cond" href="/">{SUN}døgn</a><nav class="topnav"><a href="/kommuner">Alle kommuner</a><a class="btn gold" href="/">Spill</a></nav></header>
+<header class="top"><a class="logo cond" href="/">{SUN}døgn</a><nav class="topnav"><a href="/kommuner">Alle kommuner</a><a class="btn gold" href="/spill">Spill</a></nav></header>
 {body}
-<footer class="foot">Fakta: {e(", ".join(meta.get("kilder", {}).values()))}. Folketall og areal per 1. januar {year}. Funfacts er regnet ut fra disse tallene og kartet. <a href="/kommuner">Alle kommuner</a> · <a href="/">Spill døgn</a></footer>
+<footer class="foot">Fakta: {e(", ".join(meta.get("kilder", {}).values()))}. Folketall og areal per 1. januar {year}. Funfacts er regnet ut fra disse tallene og kartet. <a href="/kommuner">Alle kommuner</a> · <a href="/spill">Spill døgn</a></footer>
 </main></body></html>'''
 
     for k in K:
@@ -192,6 +213,7 @@ def main():
         if hp:
             cards.append((e(hp[0]), f"høyeste punkt{f', {nb(hp[1])} moh.' if hp[1] else ''}", 1))
         cards.append((str(len(nbs)), "nabokommune på land" if len(nbs) == 1 else "nabokommuner på land"))
+        cards.append((f"{k.get('pt', 1)} poeng", "i døgn: sjelden kommune!" if k.get('pt', 1) >= 4 else "i døgn-spillet"))
         cards_html = ''.join(f'<div><b class="cond{" t" if len(c) > 2 else ""}">{c[0]}</b><small>{e(c[1])}</small></div>' for c in cards)
 
         img = fx.get('img')
@@ -230,7 +252,7 @@ def main():
 <p class="lead">{e(lead)}</p>
 <div class="facts">{cards_html}</div>
 {ffl}
-<div class="cta"><a class="btn gold" href="/#fylke-{k['f']}">Kan du alle kommunene i {e(f)}?</a><a class="btn" href="/#kommuner">Alle 357 kommunene</a></div>
+<div class="cta"><a class="btn gold" href="/spill#fylke-{k['f']}">Kan du alle kommunene i {e(f)}?</a><a class="btn" href="/spill#kommuner">Alle 357 kommunene</a></div>
 </div><div class="col side">{fig}<svg class="map" viewBox="{view}" role="img" aria-label="Kart over {e(f)} med {e(k['name'])} markert">{svg}</svg></div></div>
 {about}
 <section class="card"><h2 class="cond">Nabokommuner</h2>{nbl}</section>
@@ -295,7 +317,7 @@ def main():
 <p class="lead">{e(lead)}</p>
 <div class="facts">{cards_html}</div>
 {ffl}
-<div class="cta"><a class="btn gold" href="/#fylke-{fid}">Kan du alle {len(kids)} kommunene?</a><a class="btn" href="/kommuner">Alle fylker og kommuner</a></div>
+<div class="cta"><a class="btn gold" href="/spill#fylke-{fid}">Kan du alle {len(kids)} kommunene?</a><a class="btn" href="/kommuner">Alle fylker og kommuner</a></div>
 </div><div class="col side"><svg class="map fmap" viewBox="{view}" role="img" aria-label="Kart over {e(fname)}. Trykk på en kommune for å lese om den.">{svg}</svg><p class="muted maphint">Trykk på en kommune i kartet for å lese om den.</p>{fig}</div></div>
 <section class="card"><h2 class="cond">Kommunene i {e(fname)}</h2><p class="muted">Trykk på en overskrift for å sortere.</p><div class="tw"><table class="ktab"><thead><tr><th>Kommune</th><th>Innbyggere</th><th>km²</th></tr></thead><tbody>{rows}</tbody></table></div></section>
 {about}
@@ -321,7 +343,7 @@ def main():
         secs += (f'<section class="card fy" id="fylke-{fid}"><h2 class="cond"><a class="hl" href="{fpath(fid)}">{e(FYLKER[fid])}</a> <small class="muted">{len(kids)} {"kommune" if len(kids) == 1 else "kommuner"}'
                  + (f' · {nb(fp)} innbyggere' if fp else '') + '</small></h2><ul class="klist">'
                  + ''.join(f'<li data-n="{e(" ".join(x["navn"]).lower())}"><a href="/{x["slug"]}">{e(x["name"])}</a><span>{nb(kpop(x)) if kpop(x) else ""}</span></li>' for x in kids)
-                 + '</ul>' + (f'<a class="btn sm" href="/#fylke-{fid}">Spill {e(FYLKER[fid])}</a>' if len(kids) > 1 else '') + '</section>')
+                 + '</ul>' + (f'<a class="btn sm" href="/spill#fylke-{fid}">Spill {e(FYLKER[fid])}</a>' if len(kids) > 1 else '') + '</section>')
     hub_body = f'''<h1 class="cond">Alle Norges 357 kommuner</h1>
 <p class="lead">Fakta, kart og funfacts om hver eneste kommune i Norge, fra Lindesnes i sør til Nordkapp i nord. Folketall per 1. januar {year}. Trykk på en kommune for å lese mer, eller test deg selv i spillet.</p>
 <form class="filter" role="search" onsubmit="return false"><input id="q" type="search" placeholder="Finn en kommune …" autocomplete="off" aria-label="Finn en kommune"></form>
@@ -333,6 +355,10 @@ def main():
     hub_ld = [{"@context": "https://schema.org", "@type": "CollectionPage", "name": "Alle Norges kommuner", "url": SITE + "/kommuner", "description": hub_desc}]
     with open(os.path.join(DIST, 'kommuner', 'index.html'), 'w', encoding='utf-8') as fh:
         fh.write(page_shell("Alle Norges 357 kommuner – liste med fakta og kart | døgn", hub_desc, SITE + '/kommuner', hub_body, None, hub_ld))
+
+    from landing import build_landing
+    with open(os.path.join(DIST, 'index.html'), 'w', encoding='utf-8') as fh:
+        fh.write(build_landing(K=K, KM=KM, FK=FK, by_f=by_f, FYLKER=FYLKER, fpath=fpath, SITE=SITE, HEAD=HEAD, SUN=SUN, nb=nb))
 
     with open(os.path.join(DIST, 'sitemap.xml'), 'w', encoding='utf-8') as fh:
         fh.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

@@ -1,0 +1,232 @@
+"""Inndata: opplasting (MIME-sjekk) og nedlasting fra URL med yt-dlp."""
+
+from __future__ import annotations
+
+import ipaddress
+import logging
+import socket
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import filetype
+
+from core.config import Settings
+from core.errors import DownloadError, InputValidationError, TransientDownloadError
+from core.security import sanitize_filename
+from core.storage import atomic_path
+
+log = logging.getLogger("klipp.ingest")
+
+ALLOWED_VIDEO_MIME = frozenset(
+    {
+        "video/mp4",
+        "video/x-m4v",
+        "video/quicktime",
+        "video/x-matroska",
+        "video/webm",
+        "video/x-msvideo",
+        "video/mpeg",
+        "video/x-flv",
+        "video/3gpp",
+    }
+)
+SNIFF_BYTES = 8192
+
+
+def sniff_mime(head: bytes) -> str | None:
+    kind = filetype.guess(head)
+    return kind.mime if kind else None
+
+
+def check_video_mime(head: bytes) -> str:
+    """Validerer innholdet (magiske bytes), ikke filendelsen."""
+    mime = sniff_mime(head)
+    if mime not in ALLOWED_VIDEO_MIME:
+        raise InputValidationError(
+            f"avvist MIME-type {mime!r}",
+            user_message="Filtypen støttes ikke. Last opp en video (MP4, MOV, MKV, WebM, AVI).",
+        )
+    return mime
+
+
+def upload_extension(filename: str | None, mime: str) -> str:
+    by_mime = {
+        "video/mp4": ".mp4",
+        "video/x-m4v": ".m4v",
+        "video/quicktime": ".mov",
+        "video/x-matroska": ".mkv",
+        "video/webm": ".webm",
+        "video/x-msvideo": ".avi",
+        "video/mpeg": ".mpg",
+        "video/x-flv": ".flv",
+        "video/3gpp": ".3gp",
+    }
+    if mime in by_mime:
+        return by_mime[mime]
+    suffix = Path(sanitize_filename(filename or "")).suffix.lower()  # pragma: no cover
+    return suffix if 1 < len(suffix) <= 6 else ".mp4"  # pragma: no cover
+
+
+async def save_stream(chunks: AsyncIterator[bytes], dest: Path, max_bytes: int) -> int:
+    """Skriver en opplasting til disk i biter, med størrelsesgrense og MIME-sjekk på starten."""
+    total = 0
+    head = b""
+    with atomic_path(dest) as tmp, tmp.open("wb") as fh:
+        async for chunk in chunks:
+            if not chunk:
+                continue
+            total += len(chunk)
+            if total > max_bytes:
+                raise InputValidationError(
+                    "for stor fil",
+                    user_message=f"Filen er for stor (maks {max_bytes // (1024 * 1024)} MB).",
+                )
+            if len(head) < SNIFF_BYTES:
+                head += chunk[: SNIFF_BYTES - len(head)]
+            fh.write(chunk)
+        fh.flush()
+        if total == 0:
+            raise InputValidationError("tom fil", user_message="Filen er tom.")
+        check_video_mime(head)
+    return total
+
+
+# --- URL-er -------------------------------------------------------------------------------
+
+
+def _is_public_ip(ip: str) -> bool:
+    addr = ipaddress.ip_address(ip)
+    return addr.is_global and not addr.is_multicast
+
+
+def validate_url(url: str, *, resolver: Callable[[str], list[str]] | None = None) -> str:
+    """Tillater bare http(s) til offentlige verter (beskyttelse mot SSRF)."""
+    url = url.strip()
+    if len(url) > 2048:
+        raise InputValidationError("for lang URL", user_message="Lenken er for lang.")
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise InputValidationError(
+            "ugyldig skjema", user_message="Lenken må starte med http:// eller https://."
+        )
+    if parsed.username or parsed.password:
+        raise InputValidationError(
+            "innlogging i URL", user_message="Lenker med brukernavn/passord støttes ikke."
+        )
+    host = parsed.hostname
+    resolve = resolver or _resolve
+    try:
+        ips = resolve(host)
+    except OSError as exc:
+        raise InputValidationError(
+            "DNS-feil", user_message="Fant ikke nettstedet i lenken."
+        ) from exc
+    if not ips or not all(_is_public_ip(ip) for ip in ips):
+        raise InputValidationError(
+            "ikke-offentlig vert", user_message="Lenken må peke til et offentlig nettsted."
+        )
+    return url
+
+
+def _resolve(host: str) -> list[str]:
+    return sorted({str(info[4][0]) for info in socket.getaddrinfo(host, None)})
+
+
+@dataclass
+class DownloadResult:
+    path: Path
+    title: str | None
+
+
+_TRANSIENT_MARKERS = (
+    "timed out",
+    "timeout",
+    "temporarily",
+    "http error 5",
+    "http error 429",
+    "connection reset",
+)
+
+
+def download_url(
+    url: str, dest_dir: Path, settings: Settings, *, ydl_factory: Any = None
+) -> DownloadResult:
+    """Laster ned med yt-dlp til `dest_dir/source.<ext>`."""
+    import yt_dlp
+
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    tmp_dir = dest_dir / ".download"
+    tmp_dir.mkdir(exist_ok=True)
+    max_seconds = settings.max_video_seconds
+
+    def _match(info: dict[str, Any], *, incomplete: bool = False) -> str | None:
+        if info.get("is_live"):
+            return "Direktesendinger støttes ikke."
+        duration = info.get("duration")
+        if duration and duration > max_seconds:
+            return f"Videoen er for lang (maks {int(max_seconds // 60)} minutter)."
+        return None
+
+    opts: dict[str, Any] = {
+        "format": "bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
+        "merge_output_format": "mp4",
+        "outtmpl": str(tmp_dir / "download.%(ext)s"),
+        "noplaylist": True,
+        "quiet": True,
+        "no_warnings": True,
+        "noprogress": True,
+        "socket_timeout": 30,
+        "retries": 3,
+        "max_filesize": settings.max_upload_bytes,
+        "match_filter": _match,
+        "restrictfilenames": True,
+        "logger": log,
+    }
+    factory = ydl_factory or yt_dlp.YoutubeDL
+    try:
+        with factory(opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+    except Exception as exc:
+        msg = str(exc)
+        reason = _match_reason(msg)
+        if reason:
+            raise DownloadError(msg, user_message=reason) from exc
+        if any(m in msg.lower() for m in _TRANSIENT_MARKERS):
+            raise TransientDownloadError(msg) from exc
+        raise DownloadError(msg) from exc
+    if info is None:
+        raise DownloadError("yt-dlp returnerte ingen info")
+    files = sorted(
+        (p for p in tmp_dir.iterdir() if p.is_file() and not p.name.endswith((".part", ".ytdl"))),
+        key=lambda p: p.stat().st_size,
+        reverse=True,
+    )
+    if not files:
+        reason = _match({**info})
+        raise DownloadError(
+            "ingen fil lastet ned", user_message=reason or DownloadError.user_message
+        )
+    final = dest_dir / f"source{files[0].suffix.lower() or '.mp4'}"
+    files[0].replace(final)
+    for leftover in tmp_dir.iterdir():
+        leftover.unlink(missing_ok=True)
+    tmp_dir.rmdir()
+    title = info.get("title")
+    return DownloadResult(path=final, title=str(title)[:500] if title else None)
+
+
+def _match_reason(msg: str) -> str | None:
+    for reason in ("Direktesendinger støttes ikke.", "Videoen er for lang"):
+        if reason in msg:
+            return msg[msg.index(reason) :].split("\n")[0]
+    return None
+
+
+def find_source(job_dir: Path) -> Path | None:
+    for p in sorted(job_dir.glob("source.*")):
+        if p.is_file():
+            return p
+    return None
