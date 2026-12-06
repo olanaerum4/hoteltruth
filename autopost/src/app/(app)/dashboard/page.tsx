@@ -7,6 +7,7 @@ import { PostCard } from "@/components/post-card";
 import { PageHeader } from "@/components/page-header";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { cn } from "@/lib/utils";
+import { ResendVerification } from "../settings/forms";
 
 export const metadata = { title: "Dashboard" };
 
@@ -23,7 +24,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const { tab: rawTab } = await searchParams;
   const tab: TabKey = typeof rawTab === "string" && rawTab in TABS ? (rawTab as TabKey) : "upcoming";
 
-  const [counts, accounts, posts] = await Promise.all([
+  const [me, counts, accounts, posts] = await Promise.all([
+    db.user.findUnique({ where: { id: user.id }, select: { emailVerifiedAt: true, email: true } }),
     db.post.groupBy({ by: ["status"], where: { userId: user.id }, _count: true }),
     db.platformAccount.count({ where: { userId: user.id } }),
     db.post.findMany({
@@ -55,6 +57,16 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         }
       />
 
+      {me && !me.emailVerifiedAt && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm">
+          <span>
+            <span className="font-semibold">Confirm your email.</span>
+            <span className="text-muted-foreground"> We sent a link to {me.email}.</span>
+          </span>
+          <ResendVerification />
+        </div>
+      )}
+
       {accounts === 0 && (
         <Link
           href="/accounts"
@@ -62,7 +74,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         >
           <span>
             <span className="font-semibold">Connect your first account</span>
-            <span className="text-muted-foreground"> – until then, posts run in demo mode.</span>
+            <span className="text-muted-foreground">
+              {process.env.DEMO_MODE === "off" ? " to start publishing." : " – until then, posts run in demo mode."}
+            </span>
           </span>
           <ArrowRight className="size-4" />
         </Link>

@@ -13,10 +13,36 @@ model User {
   id           String            @id @default(cuid())
   email        String            @unique
   name         String?
-  passwordHash String
-  createdAt    DateTime          @default(now())
-  posts        Post[]
-  accounts     PlatformAccount[]
+  passwordHash    String
+  emailVerifiedAt DateTime?
+  /// Bumped to invalidate every existing session (password reset, account security).
+  sessionVersion  Int               @default(0)
+  createdAt       DateTime          @default(now())
+  posts           Post[]
+  accounts        PlatformAccount[]
+  tokens          AuthToken[]
+}
+
+/// One-time tokens for email verification and password reset. Only a SHA-256 hash is stored.
+model AuthToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// verify | reset
+  type      String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, type])
+}
+
+/// Fixed-window rate limit counters (works across serverless instances).
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
 }
 
 /// A connected social account. `credentials` is an AES-256-GCM encrypted JSON blob

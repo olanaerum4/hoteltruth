@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function LoginForm({ registered }: { registered: boolean }) {
+export function LoginForm({ notice }: { notice?: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -21,7 +21,7 @@ export function LoginForm({ registered }: { registered: boolean }) {
     const fd = new FormData(e.currentTarget);
     const res = await signIn("credentials", { email: fd.get("email"), password: fd.get("password"), redirect: false });
     setLoading(false);
-    if (res?.error) return setError("Wrong email or password");
+    if (res?.error) return setError(res.error === "CredentialsSignin" ? "Wrong email or password" : res.error);
     router.push("/dashboard");
     router.refresh();
   }
@@ -29,18 +29,20 @@ export function LoginForm({ registered }: { registered: boolean }) {
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="text-3xl font-bold">{registered ? "You're all set 🎉" : "Welcome back"}</h1>
-        <p className="text-muted-foreground mt-2">
-          {registered ? "Your account is ready. Sign in to start posting." : "Sign in to manage your scheduled posts."}
-        </p>
+        <h1 className="text-3xl font-bold">Welcome back</h1>
+        <p className="text-muted-foreground mt-2">Sign in to manage your scheduled posts.</p>
       </div>
+      {notice && <p className="-mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         <div className="grid gap-2">
           <Label htmlFor="email">Email</Label>
           <Input id="email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" className="h-11" />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="password">Password</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password">Password</Label>
+            <Link href="/forgot-password" className="text-muted-foreground hover:text-foreground text-xs">Forgot password?</Link>
+          </div>
           <Input id="password" name="password" type="password" required autoComplete="current-password" className="h-11" />
         </div>
         {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
