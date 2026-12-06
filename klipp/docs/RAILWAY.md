@@ -68,6 +68,18 @@ Trykk **Deploy** (eller vent, Railway bygger ofte av seg selv etter endringene).
 - Hver gang noe slås sammen inn i `main` på GitHub, bygger Railway en ny versjon.
 - Gamle videoer slettes etter 48 timer.
 
+## YouTube-lenker
+
+YouTube stopper ofte nedlastinger fra skyservere som Railway («Sign in to confirm you're not a bot»). Opplasting av filer virker alltid. For at lenker skal virke, trenger Snipt en **proxy med hjemme-adresser** (residential eller ISP-proxy):
+
+1. Kjøp en proxy hos en leverandør. Det finnes mange; se etter «residential» eller «static residential/ISP». Du får en adresse på formen `http://bruker:passord@vert:port`.
+2. Legg den inn under **Variables**: `YTDLP_PROXY=http://bruker:passord@vert:port`
+3. Valgfritt: `YTDLP_MAX_HEIGHT=720` halverer trafikken gjennom proxyen. Klippene blir litt mindre skarpe.
+
+**Pris:** proxyer betales enten per GB (en 10 minutters video i 1080p er ofte 200–400 MB) eller per adresse per måned med fri trafikk. Ved jevn bruk er fast pris per adresse som regel billigst.
+
+**Vær klar over:** YouTubes vilkår forbyr nedlasting uten tillatelse, uansett metode. Brukerne bekrefter at de eier videoen eller har lov til å bruke den, men ansvaret for tjenesten er ditt.
+
 ## Eget domene (valgfritt)
 
 **Settings → Networking → Custom Domain** → skriv inn for eksempel `snipt.no`. Railway viser en CNAME-post som du legger inn hos domeneleverandøren. Legg deretter til variabelen `PUBLIC_BASE_URL=https://snipt.no`, så e-poster og betalingslenker peker riktig.

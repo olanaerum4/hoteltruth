@@ -86,6 +86,8 @@ Alle innstillinger leses fra miljøvariabler (se `.env.example`, som dokumentere
 | `OUTPUT_WIDTH` × `OUTPUT_HEIGHT` | 1080 × 1920 | Utdataoppløsning |
 | `DEFAULT_SUBTITLE_STYLE` | `bold` | `bold`, `clean` eller `karaoke` |
 | `MAX_UPLOAD_MB`, `MAX_VIDEO_SECONDS` | 2048, 10 800 | Grenser for inndata |
+| `YTDLP_PROXY` | – | Proxy for nedlasting fra lenker, f.eks. `http://bruker:passord@vert:port`. Trengs ofte for YouTube fra skyservere |
+| `YTDLP_MAX_HEIGHT` | 1080 | Høyeste oppløsning som lastes ned fra lenker. 720 sparer proxy-trafikk |
 | `RETENTION_HOURS` | 48 | Filer slettes automatisk etter dette (Celery beat, hver time) |
 | `RENDER_CONCURRENCY`, `CELERY_CONCURRENCY`, `FFMPEG_THREADS` | 2, 2, 0 | Ytelse |
 | `RATE_LIMIT_JOBS_PER_WINDOW` / `RATE_LIMIT_WINDOW_SECONDS` | 5 / 3600 | Nye jobber per IP |

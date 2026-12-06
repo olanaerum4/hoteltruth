@@ -173,3 +173,25 @@ def test_download_errors(tmp_path, s, behaviour, exc, msg):
 
 def test_find_source_none(tmp_path):
     assert find_source(tmp_path) is None
+
+
+def test_download_uses_proxy_and_hides_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("YTDLP_PROXY", "http://user:hemmelig@proxy.example:8000")
+    monkeypatch.setenv("YTDLP_MAX_HEIGHT", "720")
+    from core.config import Settings
+
+    s = Settings(_env_file=None)
+    proxy = "http://user:hemmelig@proxy.example:8000"
+
+    class ProxyYDL(FakeYDL):
+        def extract_info(self, url, download):
+            raise RuntimeError(f"Unable to connect to {proxy}: Sign in to confirm you're not a bot")
+
+    with pytest.raises(DownloadError) as ei:
+        download_url("https://example.com/v", tmp_path, s, ydl_factory=ProxyYDL)
+    assert FakeYDL.last_opts["proxy"] == proxy
+    assert "height<=720" in FakeYDL.last_opts["format"]
+    assert "hemmelig" not in str(ei.value) and "hemmelig" not in repr(ei.value)
+    assert ei.value.__cause__ is None
+    assert "upload the file" in ei.value.user_message
+    assert "hemmelig" not in repr(s)

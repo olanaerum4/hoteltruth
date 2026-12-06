@@ -161,6 +161,7 @@ def download_url(
     tmp_dir = dest_dir / ".download"
     tmp_dir.mkdir(exist_ok=True)
     max_seconds = settings.max_video_seconds
+    h = settings.ytdlp_max_height
 
     def _match(info: dict[str, Any], *, incomplete: bool = False) -> str | None:
         if info.get("is_live"):
@@ -171,7 +172,7 @@ def download_url(
         return None
 
     opts: dict[str, Any] = {
-        "format": "bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
+        "format": f"bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b",
         "merge_output_format": "mp4",
         "outtmpl": str(tmp_dir / "download.%(ext)s"),
         "noplaylist": True,
@@ -185,18 +186,22 @@ def download_url(
         "restrictfilenames": True,
         "logger": log,
     }
+    if settings.ytdlp_proxy is not None:
+        opts["proxy"] = settings.ytdlp_proxy.get_secret_value()
     factory = ydl_factory or yt_dlp.YoutubeDL
     try:
         with factory(opts) as ydl:
             info = ydl.extract_info(url, download=True)
     except Exception as exc:
         msg = str(exc)
+        if settings.ytdlp_proxy is not None:
+            msg = msg.replace(settings.ytdlp_proxy.get_secret_value(), "[proxy]")
         reason = _match_reason(msg)
         if reason:
-            raise DownloadError(msg, user_message=reason) from exc
+            raise DownloadError(msg, user_message=reason) from None
         if any(m in msg.lower() for m in _TRANSIENT_MARKERS):
-            raise TransientDownloadError(msg) from exc
-        raise DownloadError(msg) from exc
+            raise TransientDownloadError(msg) from None
+        raise DownloadError(msg) from None
     if info is None:
         raise DownloadError("yt-dlp returnerte ingen info")
     files = sorted(

@@ -72,6 +72,10 @@ class Settings(BaseSettings):
 
     # Inndata
     max_upload_mb: int = Field(default=2048, ge=1)
+    # Nedlasting fra lenker. Skyservere blir ofte stoppet av YouTube; en proxy med
+    # «hjemme-adresser» (f.eks. http://bruker:passord@vert:port) løser det.
+    ytdlp_proxy: SecretStr | None = None
+    ytdlp_max_height: int = Field(default=1080, ge=144)
     max_video_seconds: float = Field(default=3 * 3600, gt=0)
     min_video_seconds: float = Field(default=20, ge=1)
     download_timeout_seconds: int = Field(default=900, ge=10)
@@ -156,6 +160,7 @@ class Settings(BaseSettings):
         "smtp_host",
         "smtp_user",
         "smtp_password",
+        "ytdlp_proxy",
         mode="before",
     )
     @classmethod
