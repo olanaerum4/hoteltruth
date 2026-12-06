@@ -218,10 +218,26 @@ def download_url(
     return DownloadResult(path=final, title=str(title)[:500] if title else None)
 
 
+BLOCKED_MESSAGE = (
+    "The video site blocked the download from our server. "
+    "Download the video yourself and upload the file here instead."
+)
+# Tegn på at nettstedet stopper nedlastinger fra skyservere (f.eks. YouTubes
+# «Sign in to confirm you're not a bot»). Å prøve igjen hjelper ikke.
+_BLOCKED_MARKERS = (
+    "confirm you\u2019re not a bot",
+    "confirm you're not a bot",
+    "sign in to confirm",
+    "http error 403",
+)
+
+
 def _match_reason(msg: str) -> str | None:
     for reason in ("Live streams are not supported.", "The video is too long"):
         if reason in msg:
             return msg[msg.index(reason) :].split("\n")[0]
+    if any(m in msg.lower() for m in _BLOCKED_MARKERS):
+        return BLOCKED_MESSAGE
     return None
 
 

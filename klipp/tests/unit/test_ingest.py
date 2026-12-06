@@ -124,6 +124,10 @@ class FakeYDL:
             raise RuntimeError("Read timed out")
         if b == "404":
             raise RuntimeError("HTTP Error 404: Not Found")
+        if b == "bot":
+            raise RuntimeError(
+                "ERROR: [youtube] abc: Sign in to confirm you\u2019re not a bot. Use --cookies"
+            )
         if b == "none":
             return None
         out = Path(self.opts["outtmpl"].replace("%(ext)s", "webm"))
@@ -155,6 +159,7 @@ def test_download_ok(tmp_path, s):
         ("live", DownloadError, "Live streams"),
         ("timeout", TransientDownloadError, "download"),
         ("404", DownloadError, "download"),
+        ("bot", DownloadError, "upload the file"),
         ("none", DownloadError, "download"),
     ],
 )
