@@ -74,7 +74,7 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
     @app.exception_handler(KlippError)
     async def _klipp_error(_: Request, exc: KlippError) -> JSONResponse:
         log.warning("request failed", extra={"code": exc.code, "detail": exc.detail})
-        status = 400 if exc.code == "invalid_input" else 500
+        status = {"invalid_input": 400, "billing_error": 503}.get(exc.code, 500)
         return JSONResponse(
             status_code=status, content={"error": {"code": exc.code, "message": exc.user_message}}
         )
