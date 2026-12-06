@@ -18,7 +18,7 @@ export function AppNav({ email, name }: { email?: string | null; name?: string |
     <nav className="flex flex-1 items-center gap-2 md:flex-col md:items-stretch md:gap-1">
       <Link
         href="/posts/new"
-        className="bg-brand mb-0 flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-white shadow-md shadow-pink-500/20 transition-opacity hover:opacity-95 md:mb-4"
+        className="bg-brand mb-0 flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95 md:mb-4"
       >
         <Plus className="size-4" /> <span className="hidden sm:inline">New post</span>
       </Link>
@@ -30,7 +30,7 @@ export function AppNav({ email, name }: { email?: string | null; name?: string |
             href={href}
             className={cn(
               "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-              active ? "bg-pink-50 text-pink-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              active ? "bg-slate-100 text-slate-900" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             )}
           >
             <Icon className="size-4" /> <span className="hidden sm:inline">{label}</span>
@@ -39,7 +39,7 @@ export function AppNav({ email, name }: { email?: string | null; name?: string |
       })}
       <div className="mt-auto hidden md:block">
         <div className="flex items-center gap-3 rounded-xl border bg-slate-50/70 p-3">
-          <span className="bg-brand flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-sm font-semibold text-slate-700">
             {initials}
           </span>
           <div className="min-w-0 flex-1">

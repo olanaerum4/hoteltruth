@@ -36,20 +36,20 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const count = (...s: string[]) => counts.filter((c) => s.includes(c.status)).reduce((n, c) => n + c._count, 0);
 
   const stats = [
-    { label: "Scheduled", value: count("SCHEDULED", "PUBLISHING"), icon: CalendarClock, tab: "upcoming", tone: "bg-sky-50 text-sky-600 ring-sky-100" },
-    { label: "Published", value: count("PUBLISHED", "PARTIAL"), icon: CheckCircle2, tab: "published", tone: "bg-emerald-50 text-emerald-600 ring-emerald-100" },
-    { label: "Failed", value: count("FAILED"), icon: AlertTriangle, tab: "failed", tone: "bg-rose-50 text-rose-600 ring-rose-100" },
-    { label: "Connected accounts", value: accounts, icon: Plug, href: "/accounts", tone: "bg-pink-50 text-pink-600 ring-pink-100" },
+    { label: "Scheduled", value: count("SCHEDULED", "PUBLISHING"), icon: CalendarClock, tab: "upcoming", tone: "text-sky-600" },
+    { label: "Published", value: count("PUBLISHED", "PARTIAL"), icon: CheckCircle2, tab: "published", tone: "text-emerald-600" },
+    { label: "Failed", value: count("FAILED"), icon: AlertTriangle, tab: "failed", tone: "text-rose-600" },
+    { label: "Connected accounts", value: accounts, icon: Plug, href: "/accounts", tone: "text-slate-400" },
   ];
 
   return (
     <div>
       <AutoRefresh />
       <PageHeader
-        title={`Welcome back${user.name ? `, ${user.name.split(" ")[0]}` : ""} 👋`}
+        title={user.name ? `Hi, ${user.name.split(" ")[0]}` : "Dashboard"}
         description="Here's what's going out across your channels."
         action={
-          <Button asChild size="lg" className="bg-brand rounded-full shadow-md shadow-pink-500/20 hover:opacity-95">
+          <Button asChild size="lg" className="rounded-full">
             <Link href="/posts/new"><Plus /> New post</Link>
           </Button>
         }
@@ -58,13 +58,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       {accounts === 0 && (
         <Link
           href="/accounts"
-          className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-pink-200 bg-gradient-to-r from-pink-50 to-orange-50 px-5 py-4 text-sm transition-colors hover:border-pink-300"
+          className="mb-6 flex items-center justify-between gap-4 rounded-xl border bg-white px-5 py-4 text-sm transition-colors hover:border-slate-300"
         >
           <span>
             <span className="font-semibold">Connect your first account</span>
             <span className="text-muted-foreground"> – until then, posts run in demo mode.</span>
           </span>
-          <ArrowRight className="size-4 text-pink-600" />
+          <ArrowRight className="size-4" />
         </Link>
       )}
 
@@ -73,13 +73,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <Link
             key={s.label}
             href={s.href ?? `/dashboard?tab=${s.tab}`}
-            className="shadow-soft rounded-2xl border bg-white p-5 transition-all hover:-translate-y-0.5 hover:shadow-lift"
+            className="rounded-xl border bg-white p-5 transition-colors hover:border-slate-300"
           >
-            <div className={cn("mb-4 flex size-10 items-center justify-center rounded-xl ring-1", s.tone)}>
-              <s.icon className="size-5" />
-            </div>
-            <p className="font-[family-name:var(--font-display)] text-3xl font-bold">{s.value}</p>
-            <p className="text-muted-foreground mt-0.5 text-sm">{s.label}</p>
+            <p className="text-muted-foreground flex items-center justify-between text-sm">
+              {s.label} <s.icon className={cn("size-4", s.tone)} />
+            </p>
+            <p className="mt-3 font-[family-name:var(--font-display)] text-4xl font-semibold tabular-nums">{s.value}</p>
           </Link>
         ))}
       </div>
@@ -101,9 +100,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
       {posts.length === 0 ? (
         <div className="flex flex-col items-center rounded-2xl border border-dashed bg-white px-6 py-16 text-center">
-          <div className="bg-brand mb-4 flex size-14 items-center justify-center rounded-2xl text-white shadow-lg shadow-pink-500/20">
-            <CalendarClock className="size-6" />
-          </div>
+          <CalendarClock className="mb-4 size-8 text-slate-300" />
           <h3 className="text-lg font-semibold">Nothing here yet</h3>
           <p className="text-muted-foreground mt-1 mb-6 max-w-sm text-sm">
             {tab === "upcoming" ? "Schedule a post and it will show up here until it goes live." : "Posts will appear here as you create them."}

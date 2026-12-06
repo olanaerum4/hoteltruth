@@ -1,11 +1,17 @@
 import Link from "next/link";
-import { CheckCircle2 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { PlatformIcon } from "@/components/platform-badge";
 
+const queue = [
+  { id: "tiktok", time: "Today, 18:00", text: "Behind the scenes from the shoot" },
+  { id: "instagram", time: "Today, 18:00", text: "Behind the scenes from the shoot" },
+  { id: "youtube", time: "Tomorrow, 09:30", text: "Full studio tour – 12 min" },
+  { id: "linkedin", time: "Thu, 08:15", text: "We're hiring a second editor" },
+];
+
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <main className="grid min-h-screen lg:grid-cols-2">
+    <main className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
       <div className="flex flex-col px-6 py-8 sm:px-12">
         <Logo />
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">{children}</div>
@@ -14,22 +20,25 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <Link href="/terms" className="hover:text-foreground">Terms</Link>
         </nav>
       </div>
-      <aside className="bg-brand relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-center lg:p-16">
-        <div className="bg-grid pointer-events-none absolute inset-0 opacity-30" />
-        <div className="relative max-w-md text-white">
-          <h2 className="text-4xl leading-tight font-bold">Schedule once. Publish everywhere.</h2>
-          <ul className="mt-8 space-y-3 text-white/90">
-            {["One upload for every platform", "Posts go out on time, automatically", "Live status with links to every post"].map((t) => (
-              <li key={t} className="flex items-center gap-3">
-                <CheckCircle2 className="size-5 shrink-0" /> {t}
+      <aside className="hidden bg-[#111114] p-16 text-white lg:flex lg:flex-col lg:justify-center">
+        <div className="max-w-md">
+          <p className="text-sm text-white/50">Up next</p>
+          <ul className="mt-4 divide-y divide-white/10 border-y border-white/10">
+            {queue.map((q, i) => (
+              <li key={i} className="flex items-center gap-4 py-4">
+                <PlatformIcon id={q.id} className="size-9 rounded-lg" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm">{q.text}</span>
+                  <span className="text-xs text-white/50">{q.time}</span>
+                </span>
               </li>
             ))}
           </ul>
-          <div className="mt-10 flex flex-wrap gap-2">
-            {["tiktok", "instagram", "youtube", "facebook", "x", "linkedin", "discord", "telegram"].map((id) => (
-              <PlatformIcon key={id} id={id} className="size-9 rounded-xl text-sm ring-2 ring-white/40" />
-            ))}
-          </div>
+          <h2 className="mt-12 text-3xl leading-tight font-semibold">
+            Write it once.
+            <br />
+            <span className="text-white/50">It goes out everywhere, on time.</span>
+          </h2>
         </div>
       </aside>
     </main>

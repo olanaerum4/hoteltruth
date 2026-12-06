@@ -25,7 +25,7 @@ export const linkedin: PlatformDefinition = {
   auth: "oauth",
   maxCaptionLength: 3000,
   supports: { text: true, image: true, video: true },
-  setupHint: "Krever LinkedIn-app med «Share on LinkedIn» og «Sign In with LinkedIn using OpenID Connect».",
+  setupHint: "Needs a LinkedIn app with the “Share on LinkedIn” and “Sign In with LinkedIn using OpenID Connect” products.",
   oauth: {
     authorizeUrl: "https://www.linkedin.com/oauth/v2/authorization",
     tokenUrl: "https://www.linkedin.com/oauth/v2/accessToken",

@@ -8,6 +8,7 @@ import { Upload, X, Send, CalendarClock, FileText, FlaskConical, Zap, Check, Loa
 import type { PlatformInfo } from "@/lib/platforms";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { PlatformIcon } from "@/components/platform-badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -189,7 +190,7 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
                 dragging ? "border-pink-400 bg-pink-50" : "border-slate-200 hover:border-pink-300 hover:bg-pink-50/40"
               )}
             >
-              <span className="bg-brand flex size-12 items-center justify-center rounded-2xl text-white shadow-md shadow-pink-500/20">
+              <span className="bg-brand flex size-12 items-center justify-center rounded-2xl text-white">
                 <Upload className="size-5" />
               </span>
               <span className="text-sm font-medium">Drag & drop, or click to browse</span>
@@ -238,13 +239,11 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
                   onClick={() => toggle(p.id)}
                   className={cn(
                     "relative flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition-all",
-                    on ? "border-pink-400 bg-pink-50/60 ring-2 ring-pink-200" : "hover:border-slate-300 hover:bg-slate-50",
+                    on ? "border-slate-900 bg-slate-50 ring-1 ring-slate-900" : "hover:border-slate-300 hover:bg-slate-50",
                     reason && !on && "opacity-45"
                   )}
                 >
-                  <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold shadow-sm", p.color)}>
-                    {p.id === "x" ? "𝕏" : p.name[0]}
-                  </span>
+                  <PlatformIcon id={p.id} className="size-9 rounded-lg" />
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold">{p.name}</span>
                     <span className="text-muted-foreground flex items-center gap-1 text-xs">
@@ -260,7 +259,7 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
                     </span>
                   </span>
                   {on && (
-                    <span className="bg-brand absolute top-2 right-2 flex size-5 items-center justify-center rounded-full text-white">
+                    <span className="absolute top-2 right-2 bg-slate-900 flex size-5 items-center justify-center rounded-full text-white">
                       <Check className="size-3" />
                     </span>
                   )}
@@ -319,7 +318,7 @@ export function NewPostForm({ platforms, connected, storage, demo }: Props) {
             </div>
           )}
 
-          <Button type="submit" size="lg" disabled={busy} className="bg-brand mt-4 h-11 w-full rounded-xl shadow-md shadow-pink-500/20 hover:opacity-95">
+          <Button type="submit" size="lg" disabled={busy} className="bg-brand mt-4 h-11 w-full rounded-xl">
             {busy ? (
               <><Loader2 className="animate-spin" /> {progress! < 100 ? `Uploading… ${progress}%` : mode === "now" ? "Publishing…" : "Saving…"}</>
             ) : mode === "now" ? (
