@@ -56,7 +56,11 @@ Alle innstillinger leses fra miljøvariabler (se `.env.example`, som dokumentere
 
 | Variabel | Standard | Beskrivelse |
 |---|---|---|
+| `LLM_BACKEND` | `anthropic` | Leverandør for valg av øyeblikk: `anthropic`, `openai`, `gemini` eller `fake` |
+| `LLM_FALLBACK_BACKEND` | – | Valgfri reserveleverandør ved nedetid eller rate limit |
 | `ANTHROPIC_API_KEY` | – | Nøkkel til Claude. Påkrevd når `LLM_BACKEND=anthropic` |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` | – / `gpt-6-luna` | OpenAI. Samme pris som Haiku ($0.10/$0.50 per M tokens) |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | – / `gemini-3.5-flash-lite` | Google Gemini ($0.30/$2.50 per M tokens). Trengs også for visuell modus |
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Modell for valg av øyeblikk. Haiku er billigst. `claude-sonnet-5-5` eller `claude-opus-5-5` gir trolig bedre utvalg, men koster 20–40 ganger mer |
 | `ANTHROPIC_EFFORT` | `low` | Hvor grundig modellen tenker (`low` … `max`). Høyere gir dyrere og tregere kall |
 | `LLM_MAX_CALLS_PER_JOB` / `LLM_MAX_TOKENS_PER_JOB` | 8 / 200 000 | Hard grense per jobb. Jobben stoppes med en tydelig feil hvis den nås |
@@ -94,6 +98,17 @@ Tallene er målt på den faktiske prompten: en video på 10 minutter gir ~1 400 
 **Eksempel – en skaper med 100 videoer à 30 min i måneden:** Haiku ≈ $0.40 (~4 kr), Sonnet ≈ $7 (~75 kr), Opus ≈ $15 (~160 kr) per måned. Whisper og rendering kjører på egen maskin og koster bare strøm. På en skyserver betaler du for serveren (fast månedspris), ikke per video.
 
 Det faktiske forbruket logges per kall (`llm call` med `input_tokens`/`output_tokens`) og summeres på jobben (`llm_calls`, `llm_input_tokens`, `llm_output_tokens` i databasen). Prometheus-tellerne `klipp_llm_tokens_total` og `klipp_llm_calls_total` ligger på `/metrics`. Lange videoer deles i vinduer på 20 minutter, så kostnaden vokser omtrent lineært med lengden. Grensene i `LLM_MAX_*` stopper løpske jobber.
+
+### Velg modell med blindtest
+
+Haiku 5.5 og GPT-6 Luna koster det samme, og det finnes ingen nøytrale tall for hvem som velger best klipp for akkurat dine videoer. Test det selv:
+
+```bash
+make compare BACKENDS="anthropic openai gemini"   # bruker transkripsjonene fra ferdige jobber
+open compare-report/report.html
+```
+
+Rapporten viser klippene fra hver modell som «Modell A/B/C» i tilfeldig rekkefølge. Gi hvert klipp 1–5, og trykk «Vis fasit» for å se hvilken modell som var hvem, med snittkarakter, kostnad og tid. En backend kan få en annen modell, for eksempel `anthropic:claude-sonnet-5-5`.
 
 ## Drift og observerbarhet
 

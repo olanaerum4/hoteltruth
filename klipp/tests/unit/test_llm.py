@@ -476,15 +476,21 @@ def test_scripted_client_exhausted():
 
 
 @pytest.mark.real_models
-def test_real_anthropic_selects_moments():
+@pytest.mark.parametrize(
+    ("backend", "env"),
+    [
+        ("anthropic", "ANTHROPIC_API_KEY"),
+        ("openai", "OPENAI_API_KEY"),
+        ("gemini", "GEMINI_API_KEY"),
+    ],
+)
+def test_real_provider_selects_moments(backend, env):
     import os
 
-    s = Settings(_env_file=None)
-    if not (s.anthropic_api_key or os.environ.get("ANTHROPIC_API_KEY")):
-        pytest.skip("ingen ANTHROPIC_API_KEY")
-    client = get_llm_client(
-        Settings(_env_file=None, anthropic_api_key=os.environ.get("ANTHROPIC_API_KEY"))
-    )
+    key = os.environ.get(env)
+    if not key:
+        pytest.skip(f"ingen {env}")
+    client = get_llm_client(Settings(_env_file=None, llm_backend=backend, **{env.lower(): key}))
     moments = _select(
         client, transcript=fake_transcript(120), min_seconds=10, max_seconds=40, count=2
     )

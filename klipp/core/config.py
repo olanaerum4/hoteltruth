@@ -37,7 +37,15 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-haiku-5-5"
     anthropic_effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
     anthropic_fallbacks: bool = True
-    llm_backend: Literal["anthropic", "fake"] = "anthropic"
+    openai_api_key: SecretStr | None = None
+    openai_model: str = "gpt-6-luna"
+    openai_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] = "low"
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_thinking_level: Literal["minimal", "low", "medium", "high"] = "low"
+    llm_backend: Literal["anthropic", "openai", "gemini", "fake"] = "anthropic"
+    # Reserve ved forbigående feil (nedetid, rate limit) hos hovedleverandøren
+    llm_fallback_backend: Literal["anthropic", "openai", "gemini"] | None = None
     llm_max_calls_per_job: int = Field(default=8, ge=1)
     llm_max_tokens_per_job: int = Field(default=200_000, ge=1000)
     llm_max_output_tokens: int = Field(default=8000, ge=256)
@@ -88,7 +96,15 @@ class Settings(BaseSettings):
     def _upper(cls, v: str) -> str:
         return v.upper()
 
-    @field_validator("whisper_language", "max_request_mb", "anthropic_api_key", mode="before")
+    @field_validator(
+        "whisper_language",
+        "max_request_mb",
+        "anthropic_api_key",
+        "openai_api_key",
+        "gemini_api_key",
+        "llm_fallback_backend",
+        mode="before",
+    )
     @classmethod
     def _empty_to_none(cls, v: object) -> object:
         return None if v == "" else v
@@ -104,6 +120,8 @@ class Settings(BaseSettings):
             and self.secret_key.get_secret_value() == "dev-insecure-change-me"
         ):
             raise ValueError("SECRET_KEY må settes i produksjon")
+        if self.llm_fallback_backend is not None and self.llm_fallback_backend == self.llm_backend:
+            raise ValueError("LLM_FALLBACK_BACKEND må være en annen leverandør enn LLM_BACKEND")
         return self
 
     @property

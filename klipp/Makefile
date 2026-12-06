@@ -1,4 +1,4 @@
-.PHONY: dev dev-local down install test test-fast test-real check lint fmt typecheck migrate cov clean
+.PHONY: dev dev-local down install test test-fast test-real compare check lint fmt typecheck migrate cov clean
 
 UV ?= uv
 RUN = $(UV) run
@@ -32,9 +32,15 @@ test:
 test-fast:
 	$(RUN) pytest -m "not integration and not e2e" -q
 
-## Kjør i tillegg tester mot ekte whisper og Anthropic (krever modell og API-nøkkel)
+## Kjør i tillegg tester mot ekte whisper og LLM-leverandører (hoppes over uten API-nøkkel)
 test-real:
 	$(RUN) pytest --run-real-models -m real_models -v
+
+## Blind modelltest på ferdige jobber: make compare BACKENDS="anthropic openai gemini"
+BACKENDS ?= anthropic openai gemini
+TRANSCRIPTS ?= $(wildcard data/storage/jobs/*/transcript.json)
+compare:
+	$(RUN) python -m core.llm.compare $(TRANSCRIPTS) --backends $(BACKENDS) --out compare-report
 
 ## Lint + formatsjekk + typesjekk (brukes i CI)
 check: lint typecheck
