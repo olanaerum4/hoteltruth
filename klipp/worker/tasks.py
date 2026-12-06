@@ -55,7 +55,13 @@ def run_job(
                 log.info("job already finished", extra={"status": job.status})
                 return job.status
             job.status = JobStatus.RUNNING
-            job_input = JobInput(job.id, job.source_type, job.source_url, job.subtitle_style)
+            job_input = JobInput(
+                job.id,
+                job.source_type,
+                job.source_url,
+                job.subtitle_style,
+                visual_mode=bool(job.visual_mode),
+            )
 
         pipeline = Pipeline(
             settings,

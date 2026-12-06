@@ -116,6 +116,7 @@ def serialize_job(job: Job, settings: Settings) -> JobOut:
         title=job.title,
         duration_seconds=job.duration_seconds,
         subtitle_style=job.subtitle_style,
+        visual_mode=bool(job.visual_mode),
         created_at=job.created_at,
         finished_at=job.finished_at,
         error=error,
@@ -137,6 +138,7 @@ async def create_job(
     file: UploadFile | None = None,
     rights_confirmed: Annotated[str | None, Form()] = None,
     subtitle_style: Annotated[str | None, Form()] = None,
+    visual_mode: Annotated[str | None, Form()] = None,
 ) -> JobOut:
     if not _parse_bool(rights_confirmed):
         raise InputValidationError(
@@ -149,6 +151,11 @@ async def create_job(
     style = subtitle_style or settings.default_subtitle_style
     if style not in {"bold", "clean", "karaoke"}:
         raise InputValidationError("ugyldig stil", user_message="Unknown caption style.")
+    visual = _parse_bool(visual_mode)
+    if visual and not settings.visual_mode_available:
+        raise InputValidationError(
+            "visuell modus ikke tilgjengelig", user_message="Visual mode is not available."
+        )
 
     limiter: SlidingWindowRateLimiter = request.app.state.rate_limiter
     ip = client_ip(request)
@@ -187,6 +194,7 @@ async def create_job(
             subtitle_style=style,
             client_ip=ip,
             rights_confirmed=True,
+            visual_mode=visual,
         )
         db.commit()
         metrics.JOBS_CREATED.labels(source=source_type).inc()
@@ -242,6 +250,8 @@ def public_config(settings: SettingsDep) -> dict[str, object]:
         "subtitle_styles": ["bold", "clean", "karaoke"],
         "default_subtitle_style": settings.default_subtitle_style,
         "broll_credit": _broll_credit(settings),
+        "visual_mode": settings.visual_mode_available,
+        "visual_max_minutes": int(settings.visual_max_minutes),
     }
 
 

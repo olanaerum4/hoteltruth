@@ -27,6 +27,7 @@ from core.probe import MediaInfo, probe, validate_media
 from core.render.render import ClipSpec, RenderResult, render_clips
 from core.storage import LocalStorage, atomic_write_text
 from core.transcribe.base import Transcriber, Transcript
+from core.visual import select_moments_visual
 
 log = logging.getLogger("klipp.pipeline")
 
@@ -60,6 +61,7 @@ class JobInput:
     source_type: str
     source_url: str | None
     subtitle_style: str
+    visual_mode: bool = False
 
 
 class Pipeline:
@@ -71,12 +73,14 @@ class Pipeline:
         *,
         transcriber_factory: Callable[[], Transcriber],
         llm_factory: Callable[[], LLMClient],
+        visual_select: Callable[..., list[Moment]] | None = None,
     ) -> None:
         self.settings = settings
         self.storage = storage
         self.reporter = reporter
         self.transcriber_factory = transcriber_factory
         self.llm_factory = llm_factory
+        self.visual_select = visual_select or select_moments_visual
 
     # -- steg --------------------------------------------------------------------------
 
@@ -86,7 +90,7 @@ class Pipeline:
         info = self._probe(source, job_dir, title)
         audio = self._extract_audio(source, job_dir)
         transcript = self._transcribe(audio, job_dir)
-        moments = self._select(transcript, job_dir)
+        moments = self._select(transcript, job_dir, source=source, visual=job.visual_mode)
         extras = self._enrich(transcript, moments, job_dir)
         results = self._render(source, job_dir, info, transcript, moments, extras)
         self.reporter.step("done", PROGRESS["done"])
@@ -151,7 +155,14 @@ class Pipeline:
             )
             return transcript
 
-    def _select(self, transcript: Transcript, job_dir: Path) -> list[Moment]:
+    def _select(
+        self,
+        transcript: Transcript,
+        job_dir: Path,
+        *,
+        source: Path | None = None,
+        visual: bool = False,
+    ) -> list[Moment]:
         self.reporter.step("select", PROGRESS["select"])
         with step_context("select", log):
             path = job_dir / "moments.json"
@@ -159,23 +170,32 @@ class Pipeline:
                 log.info("moments exist, skipping llm")
                 return [Moment(**m) for m in json.loads(path.read_text())]
             s = self.settings
+            use_visual = visual and source is not None and s.visual_mode_available
+            if use_visual and transcript.duration > s.visual_max_minutes * 60:
+                log.warning("video too long for visual mode, using transcript only")
+                use_visual = False
             budget = LLMBudget(
-                max_calls=s.llm_max_calls_per_job, max_tokens=s.llm_max_tokens_per_job
+                max_calls=s.llm_max_calls_per_job,
+                max_tokens=s.visual_max_tokens_per_job if use_visual else s.llm_max_tokens_per_job,
             )
             try:
-                moments = select_moments(
-                    transcript,
-                    self.llm_factory(),
-                    budget,
-                    count=s.clip_count,
-                    min_seconds=s.clip_min_seconds,
-                    max_seconds=s.clip_max_seconds,
-                    max_revisions=s.llm_max_revisions,
-                    max_output_tokens=s.llm_max_output_tokens,
-                    chunk_seconds=s.llm_chunk_seconds,
-                    overlap_seconds=s.llm_chunk_overlap_seconds,
-                    structured_output=s.llm_backend != "fake",
-                )
+                if use_visual:
+                    assert source is not None
+                    moments = self.visual_select(transcript, source, job_dir, s, budget)
+                else:
+                    moments = select_moments(
+                        transcript,
+                        self.llm_factory(),
+                        budget,
+                        count=s.clip_count,
+                        min_seconds=s.clip_min_seconds,
+                        max_seconds=s.clip_max_seconds,
+                        max_revisions=s.llm_max_revisions,
+                        max_output_tokens=s.llm_max_output_tokens,
+                        chunk_seconds=s.llm_chunk_seconds,
+                        overlap_seconds=s.llm_chunk_overlap_seconds,
+                        structured_output=s.llm_backend != "fake",
+                    )
             finally:
                 self.reporter.llm_usage(budget)
             atomic_write_text(path, json.dumps([m.to_dict() for m in moments], ensure_ascii=False))

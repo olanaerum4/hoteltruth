@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_thinking_level: Literal["minimal", "low", "medium", "high"] = "low"
+    # Visuell modus: Gemini ser en nedskalert versjon av videoen (1 bilde/s) når klipp velges.
+    # auto = tilgjengelig som valg i skjemaet når GEMINI_API_KEY er satt.
+    visual_mode: Literal["auto", "off"] = "auto"
+    visual_max_minutes: float = Field(default=45, gt=0)
+    visual_max_tokens_per_job: int = Field(default=800_000, ge=10_000)
     llm_backend: Literal["anthropic", "openai", "gemini", "fake"] = "anthropic"
     # Reserve ved forbigående feil (nedetid, rate limit) hos hovedleverandøren
     llm_fallback_backend: Literal["anthropic", "openai", "gemini"] | None = None
@@ -136,6 +141,10 @@ class Settings(BaseSettings):
         if self.llm_fallback_backend is not None and self.llm_fallback_backend == self.llm_backend:
             raise ValueError("LLM_FALLBACK_BACKEND må være en annen leverandør enn LLM_BACKEND")
         return self
+
+    @property
+    def visual_mode_available(self) -> bool:
+        return self.visual_mode == "auto" and self.gemini_api_key is not None
 
     @property
     def max_upload_bytes(self) -> int:

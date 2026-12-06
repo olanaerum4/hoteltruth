@@ -66,6 +66,10 @@ function initLanding() {
     $("#max-mb").textContent = cfg.max_upload_mb;
     const def = form.querySelector(`input[name=subtitle_style][value="${cfg.default_subtitle_style}"]`);
     if (def) def.checked = true;
+    if (cfg.visual_mode) {
+      $("#visual-option").hidden = false;
+      $("#visual-max").textContent = cfg.visual_max_minutes;
+    }
   }).catch(() => {});
 
   const showError = (msg) => {
@@ -114,6 +118,7 @@ function initLanding() {
     if (file) data.append("file", file); else data.append("url", url);
     data.append("rights_confirmed", "true");
     data.append("subtitle_style", form.querySelector("input[name=subtitle_style]:checked").value);
+    if ($("#visual")?.checked) data.append("visual_mode", "true");
 
     submit.disabled = true;
     submit.textContent = file ? "Uploading …" : "Starting …";

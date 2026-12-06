@@ -207,6 +207,7 @@ class GeminiClient:
         model: str,
         thinking_level: str = "low",
         sdk_client: Any = None,
+        media_parts: list[Any] | None = None,
     ) -> None:
         if sdk_client is None:
             from google import genai
@@ -225,6 +226,8 @@ class GeminiClient:
         self.client = sdk_client
         self.model = model
         self.thinking_level = thinking_level
+        # Video/bilder som legges foran den første brukermeldingen (visuell modus)
+        self.media_parts = media_parts or []
 
     def complete(
         self,
@@ -239,9 +242,9 @@ class GeminiClient:
         contents = [
             types.Content(
                 role="model" if m["role"] == "assistant" else "user",
-                parts=[types.Part(text=str(m["content"]))],
+                parts=[*(self.media_parts if i == 0 else []), types.Part(text=str(m["content"]))],
             )
-            for m in messages
+            for i, m in enumerate(messages)
         ]
         config = types.GenerateContentConfig(
             system_instruction=system,
@@ -253,6 +256,8 @@ class GeminiClient:
         if json_schema is not None:
             config.response_mime_type = "application/json"
             config.response_json_schema = json_schema
+        if self.media_parts:
+            config.media_resolution = types.MediaResolution.MEDIA_RESOLUTION_LOW
         try:
             resp = self.client.models.generate_content(
                 model=self.model, contents=contents, config=config

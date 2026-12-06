@@ -15,6 +15,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.sql.expression import false
 
 
 def utcnow() -> datetime:
@@ -61,6 +62,8 @@ class Job(Base):
     llm_output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     client_ip: Mapped[str | None] = mapped_column(String(64))
     rights_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Valgfri visuell modus: Gemini ser også videoen når øyeblikkene velges
+    visual_mode: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True
     )
@@ -94,6 +97,8 @@ class Clip(Base):
     width: Mapped[int | None] = mapped_column(Integer)
     height: Mapped[int | None] = mapped_column(Integer)
     error_message: Mapped[str | None] = mapped_column(Text)
+    # Tekstredigering: JSON-liste med [start, slutt] (kildetid) som er klippet bort
+    cuts: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow

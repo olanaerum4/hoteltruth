@@ -252,3 +252,29 @@ def test_unhandled_errors_are_hidden(migrated_settings):
     r = c.post("/api/jobs", data={"url": "https://example.com/v", "rights_confirmed": "1"})
     assert r.status_code == 500
     assert "secret" not in r.text and r.json()["error"]["code"] == "internal_error"
+
+
+def test_visual_mode_only_when_available(client, migrated_settings, dispatcher):
+    data = {"url": "https://example.com/v", "rights_confirmed": "true", "visual_mode": "true"}
+    r = client.post("/api/jobs", data=data)
+    assert r.status_code == 400 and "Visual mode" in r.json()["error"]["message"]
+    assert client.get("/api/config").json()["visual_mode"] is False
+
+    from pydantic import SecretStr
+
+    migrated_settings.gemini_api_key = SecretStr("g-key")
+    cfg = client.get("/api/config").json()
+    assert cfg["visual_mode"] is True and cfg["visual_max_minutes"] == 45
+    r = client.post("/api/jobs", data=data)
+    assert r.status_code == 202, r.text
+    assert r.json()["visual_mode"] is True
+    with session_scope(migrated_settings.database_url) as s:
+        assert repo.get_job(s, r.json()["id"]).visual_mode is True
+
+
+def test_config_broll_credit(client, migrated_settings):
+    from pydantic import SecretStr
+
+    assert client.get("/api/config").json()["broll_credit"] is None
+    migrated_settings.pexels_api_key = SecretStr("p")
+    assert client.get("/api/config").json()["broll_credit"]["name"] == "Pexels"

@@ -281,3 +281,35 @@ def test_pipeline_with_broll(pipeline_settings, sample_video, monkeypatch):
     files = [b["file"] for c in enrich.values() for b in c["broll"] if b["file"]]
     assert files and all((job_dir / f).is_file() for f in files)
     assert all(c.status == ClipStatus.READY for c in _job(s, job_id).clips)
+
+
+def test_visual_job_uses_visual_selection(pipeline_settings, sample_video, monkeypatch):
+    from pydantic import SecretStr
+
+    from core import pipeline
+    from core.llm.validate import Moment
+
+    calls = []
+
+    def fake_visual(transcript, source, job_dir, settings, budget):
+        calls.append((source, budget.max_tokens))
+        return [Moment(5.0, 20.0, "Visual pick", "hook", 88, "Something happens on screen.")]
+
+    monkeypatch.setattr(pipeline, "select_moments_visual", fake_visual)
+    s = pipeline_settings
+    s.gemini_api_key = SecretStr("g")
+    job_id = _upload_job(s, sample_video)
+    with session_scope(s.database_url) as ses:
+        repo.update_job(ses, job_id, visual_mode=True)
+    assert tasks.run_job(job_id, s) == JobStatus.SUCCEEDED
+    assert len(calls) == 1 and calls[0][1] == s.visual_max_tokens_per_job
+    job = _job(s, job_id)
+    assert [c.title for c in job.clips] == ["Visual pick"]
+
+    # For lang video → tekstmodus
+    s.visual_max_minutes = 0.5
+    job2 = _upload_job(s, sample_video)
+    with session_scope(s.database_url) as ses:
+        repo.update_job(ses, job2, visual_mode=True)
+    assert tasks.run_job(job2, s) == JobStatus.SUCCEEDED
+    assert len(calls) == 1

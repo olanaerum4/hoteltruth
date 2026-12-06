@@ -53,6 +53,7 @@ class JobOut(BaseModel):
     title: str | None
     duration_seconds: float | None
     subtitle_style: str
+    visual_mode: bool = False
     created_at: datetime
     finished_at: datetime | None
     error: ErrorOut | None

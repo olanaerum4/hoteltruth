@@ -79,6 +79,7 @@ def select_moments(
     chunk_seconds: float,
     overlap_seconds: float,
     structured_output: bool = True,
+    extra_instructions: str = "",
 ) -> list[Moment]:
     lines = build_lines(transcript)
     if not lines:
@@ -112,6 +113,7 @@ def select_moments(
                 max_revisions=max_revisions,
                 max_output_tokens=max_output_tokens,
                 structured_output=structured_output,
+                extra_instructions=extra_instructions,
                 label=f"chunk {n}/{len(chunks)}",
             )
         )
@@ -139,12 +141,15 @@ def _select_in_chunk(
     max_output_tokens: int,
     structured_output: bool,
     label: str,
+    extra_instructions: str = "",
 ) -> list[Moment]:
     if chunk.end - chunk.start < min_seconds:
         return []
     system = render_system(
         template, chunk=chunk, count=count, min_seconds=min_seconds, max_seconds=max_seconds
     )
+    if extra_instructions:
+        system = f"{system.rstrip()}\n\n{extra_instructions.strip()}\n"
     messages: list[Message] = [
         {
             "role": "user",
