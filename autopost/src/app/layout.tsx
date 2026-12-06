@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "AutoPost – Schedule once, publish everywhere", template: "%s · AutoPost" },
+  title: { default: "Postkite – Schedule once, publish everywhere", template: "%s · Postkite" },
   description:
-    "Upload a video or image once, pick your platforms, set a time. AutoPost publishes to TikTok, Instagram, YouTube, Facebook, X, LinkedIn and more.",
+    "Upload a video or image once, pick your platforms, set a time. Postkite publishes to TikTok, Instagram, YouTube, Facebook, X, LinkedIn and more.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
