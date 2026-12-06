@@ -223,3 +223,29 @@ def test_render_with_edits(settings, wide_video, tmp_path):
     assert "HALLO" in ass and "Se her" in ass and ",5," in ass.split("Style: Default,")[1][:200]
     # Manuelt utsnitt: ingen ansiktssporing (ingen cache skrevet).
     assert not (job_dir / "face").exists()
+
+
+# --- Vannmerke -------------------------------------------------------------------
+
+
+def test_watermark_in_ass():
+    base = dict(clip_start=0.0, clip_end=4.0, style=get_style("clean"), width=1080, height=1920)
+    marked = generate_ass([Word("hei", 0.0, 0.5)], watermark=True, **base)
+    assert "Style: Mark," in marked
+    line = next(x for x in marked.splitlines() if ",Mark," in x)
+    assert line.startswith("Dialogue: 2,0:00:00.00,0:00:04.00,Mark,") and "snipt" in line
+    assert "\\p1" in line and "\\pos(" in line
+    plain = generate_ass([Word("hei", 0.0, 0.5)], **base)
+    assert "Mark" not in plain
+
+
+def test_watermarked_rules(settings):
+    from core.accounts import watermarked
+
+    on = settings.model_copy(update={"accounts_enabled": True})
+    assert watermarked(on, "free") and watermarked(on, None)
+    assert not watermarked(on, "pro") and not watermarked(on, "studio")
+    # Uten kontoer: ingen merke, med mindre WATERMARK er slått på for alle.
+    assert not watermarked(settings, "free")
+    assert watermarked(settings.model_copy(update={"watermark": True}), "pro")
+    assert not watermarked(on.model_copy(update={"watermark_free_plan": False}), "free")

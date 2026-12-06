@@ -727,6 +727,9 @@ async function init() {
   document.title = `Edit: ${data.title} – Snipt`;
   $("#ed-title").textContent = data.title;
   $("#ed-busy").hidden = data.status !== "rendering";
+  $("#stage-mark").hidden = !data.watermark;
+  $("#mark-note").hidden = !data.watermark;
+  $("#mark-upgrade").hidden = !data.can_upgrade;
   $("#ed-loading").hidden = true;
   $("#editor").hidden = false;
 

@@ -174,8 +174,61 @@ def _hook_style_line(width: int, height: int, font: str) -> str:
     return f"Style: {','.join(fields)}\n"
 
 
+WATERMARK_TEXT = "snipt"
+WATERMARK_PINK = "#FF5CA8"
+
+
+def _mark_style_line(width: int, height: int, font: str) -> str:
+    """Stil for vannmerket: liten, halvgjennomsiktig hvit tekst med mørk kant."""
+    fields = [
+        "Mark",
+        font.replace(",", " "),
+        str(round(height * 0.024)),
+        ass_color("#FFFFFF", 30),
+        ass_color("#FFFFFF", 30),
+        ass_color("#1D1534", 40),
+        ass_color("#000000", 100),
+        "-1",
+        "0",
+        "0",
+        "0",
+        "100",
+        "100",
+        "0",
+        "0",
+        "1",
+        str(max(1, round(height * 0.0018))),
+        "0",
+        "9",
+        "0",
+        "0",
+        "0",
+        "1",
+    ]
+    return "Style: " + ",".join(fields) + "\n"
+
+
+def watermark_dialogue(duration: float, width: int, height: int) -> str:
+    """«▮ snipt» øverst til høyre gjennom hele klippet, med merkevarens rosa kutt foran."""
+    x, y = round(width * 0.955), round(height * 0.035)
+    w, h = max(2, round(height * 0.007)), round(height * 0.018)
+    pink = ass_color(WATERMARK_PINK, 30)[2:]  # &HAABBGGRR -> AABBGGRR
+    drawing = f"{{\\1c&H{pink[2:]}&\\1a&H{pink[:2]}&\\p1}}m 0 0 l {w} 0 {w} {h} 0 {h}{{\\p0}}"
+    text = f"{{\\1c&HFFFFFF&}} {WATERMARK_TEXT}"
+    return (
+        f"Dialogue: 2,{format_time(0)},{format_time(duration)},Mark,,0,0,0,,"
+        f"{{\\pos({x},{y})}}{drawing}{text}\n"
+    )
+
+
 def build_header(
-    style: SubtitleStyle, width: int, height: int, font: str, *, hook: bool = False
+    style: SubtitleStyle,
+    width: int,
+    height: int,
+    font: str,
+    *,
+    hook: bool = False,
+    mark: bool = False,
 ) -> str:
     size = style.px(style.font_size, height)
     outline = style.px(style.outline, height) if style.outline else 0
@@ -222,6 +275,7 @@ def build_header(
         "Alignment, MarginL, MarginR, MarginV, Encoding\n"
         f"Style: {','.join(fields)}\n"
         + (_hook_style_line(width, height, font) if hook else "")
+        + (_mark_style_line(width, height, font) if mark else "")
         + "\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
@@ -243,6 +297,7 @@ def generate_ass(
     font: str = "DejaVu Sans",
     colors: Sequence[str | None] | None = None,
     hook_title: str = "",
+    watermark: bool = False,
 ) -> str:
     """Lager en komplett ASS-fil for ett klipp. Tider er relative til klippets start.
 
@@ -267,7 +322,9 @@ def generate_ass(
         for c in group_words(inside, max_chars=style.max_chars_per_line, max_lines=style.max_lines)
     ]
     hook = escape_text(hook_title)
-    out = [build_header(style, width, height, font, hook=bool(hook))]
+    out = [build_header(style, width, height, font, hook=bool(hook), mark=watermark)]
+    if watermark:
+        out.append(watermark_dialogue(duration, width, height))
     if hook:
         end = min(HOOK_SECONDS, duration)
         tokens = hook.split()

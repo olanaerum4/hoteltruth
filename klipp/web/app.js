@@ -271,6 +271,9 @@ function renderPlans(cfg, me) {
       "Captions, emojis, colors and B-roll",
       "Full clip editor: trim, text, captions, framing",
     ];
+    if (cfg.watermark_free_plan) {
+      features.push(plan.name === "free" ? "Small \"snipt\" mark on clips" : "No watermark");
+    }
     if (plan.visual_mode) features.push("Visual mode for gaming and vlogs");
     if (plan.priority_queue) features.push("Priority queue: your videos go first");
     if (plan.max_active_jobs > 1) features.push(`${plan.max_active_jobs} videos at the same time`);

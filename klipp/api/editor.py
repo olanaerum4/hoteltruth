@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from api.deps import DbDep, DispatcherDep, SettingsDep, UserDep
 from api.routes import _finished_clip, _signed_url, serialize_job
 from api.schemas import JobOut
+from core.accounts import watermarked
 from core.errors import InputValidationError, KlippError
 from core.ingest import find_source
 from core.llm.enrich import PALETTE, _is_emoji
@@ -132,6 +133,7 @@ def editor_data(
     src_w, src_h = info.display_size
     crop = center_crop(src_w, src_h, settings.output_width, settings.output_height)
     extras = load_job_extras(job_dir).get(index)
+    marked = watermarked(settings, user.plan if user else None)
     return {
         "index": clip.index,
         "title": clip.title,
@@ -150,6 +152,8 @@ def editor_data(
             "auto_x": _auto_crop_x(job_dir, index, src_w, crop.width),
         },
         "output": {"width": settings.output_width, "height": settings.output_height},
+        "watermark": marked,
+        "can_upgrade": marked and user is not None and settings.billing_enabled,
         "subtitle_style": clip.subtitle_style,
         "styles": _style_params(),
         "palette": PALETTE,

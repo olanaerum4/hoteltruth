@@ -109,6 +109,10 @@ class Settings(BaseSettings):
     pexels_api_key: SecretStr | None = None
     pixabay_api_key: SecretStr | None = None
     subtitle_font: str = "DejaVu Sans"
+    # Lite «snipt»-merke i hjørnet av klippene. `watermark` gjelder alle (f.eks. åpen
+    # tjeneste uten kontoer); `watermark_free_plan` gjelder bare gratisbrukere.
+    watermark: bool = False
+    watermark_free_plan: bool = True
 
     # Lagring
     storage_backend: Literal["local"] = "local"

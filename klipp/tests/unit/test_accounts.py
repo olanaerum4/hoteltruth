@@ -834,3 +834,19 @@ def test_queue_priority_follows_plan(acc_settings, monkeypatch):
     for job_id in ids:
         tasks.enqueue_job(job_id, acc_settings)
     assert sent == [6, 3, 0]
+
+
+def test_free_plan_watermark(app):
+    from db.models import Plan
+    from worker.tasks import _watermark_settings
+
+    settings = app.state.settings
+    c = new_client(app)
+    assert c.get("/api/config").json()["watermark_free_plan"] is True
+    signup(c)
+    with session_scope(settings.database_url) as s:
+        user = s.query(User).filter_by(email="ola@example.com").one()
+        assert _watermark_settings(s, settings, user.id).watermark is True
+        user.plan = Plan.PRO
+        s.flush()
+        assert _watermark_settings(s, settings, user.id).watermark is False

@@ -341,6 +341,7 @@ def render_clip(
         height=height,
         font=settings.subtitle_font,
         hook_title=edits.hook_title if edits else "",
+        watermark=settings.watermark,
     )
     atomic_write_text(subs, ass)
     crop = plan_crop(
