@@ -4,12 +4,16 @@ En privat oversikt over egne prosjekter. Selve siden ligger i `app/public/prosje
 
 **Funksjoner**
 
-- 🗂️ **Prosjekter:** kort med status, prioritet, frist, neste steg, notater, lenker, tagger, farge, fremdrift, kostnad per måned og timer denne uka. Søk med `/`.
-- ✅ **To do:** én samlet liste med alle oppgaver. Oppgaver lagt inn på et prosjekt dukker opp her automatisk, og generelle oppgaver uten prosjekt kan legges til direkte. Frister, filtre per prosjekt og varsel om passerte frister.
-- 💰 **Kostnader:** abonnementer, API-er og hosting per prosjekt, i NOK/USD/EUR, månedlig, årlig eller engangs. Totalsum per måned og år, fordelt per prosjekt og type. Domener regnes med automatisk.
-- 🌐 **Domener:** utløpsdato, registrar, pris og auto-fornyelse, med varsel 30 dager før et domene går ut.
-- ⏱️ **Timer:** logg tid raskt («2 t i dag»), med ukesoversikt per prosjekt og dag, sammenligning med uka før og sum for måneden.
-- Varsler øverst på siden, og lys/mørk modus som følger systemet.
+- 🏠 **I dag:** hilsen, oppgaver som haster (forfalt, i dag, i morgen, neste 7 dager), ukemål og streak, fokusprosjekter og hva som kommer de neste 30 dagene.
+- ✨ **Smart hurtiglegging:** skriv «Ringe regnskapsfører #hoteltruth fredag», så kobles oppgaven til prosjektet og får frist automatisk (`i dag`, `i morgen`, `neste uke`, `om 3 dager`, `12.12` …).
+- 🔍 **Kommandopalett (Ctrl/⌘ K):** søk i alt og kjør handlinger. Ingen treff? Trykk Enter for å lage en oppgave.
+- ⏱️ **Stoppeklokke:** start fra toppen, et prosjektkort eller med `T`. Ved stopp foreslås tiden avrundet til nærmeste kvarter. Klokka overlever at du lukker fanen.
+- 🗂️ **Prosjekter:** som kort eller som Kanban-tavle med dra og slipp. Status, prioritet, frist, neste steg, notater, lenker, tagger, farge, fremdrift, kostnad og timer.
+- ✅ **To do:** alle oppgaver samlet og gruppert etter frist. Oppgaver på prosjekter dukker opp automatisk.
+- 💰 **Kostnader** og 🌐 **domener** med totalsum per måned, fordeling og varsel før domener går ut.
+- 📊 **Timer:** aktivitetskart for de siste 26 ukene, ukemål, sammenligning med uka før og hurtigvalg.
+- ↩️ **Angre** når du sletter eller flytter noe, og 🎉 konfetti når du blir ferdig med ting.
+- 🌓 Lys, mørk eller automatisk tema, hurtigtaster (`?`), sikkerhetskopi som JSON, mobilvennlig fanelinje nederst, og kan legges på hjemskjermen som en app.
 
 ## Kun du har tilgang
 
