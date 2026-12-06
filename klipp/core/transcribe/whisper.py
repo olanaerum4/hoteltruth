@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import wave
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,25 @@ def _load_model(name: str, device: str, compute_type: str) -> Any:
         return _models[key]
 
 
+def load_wav_16k_mono(path: Path) -> Any:
+    """Leser en 16 kHz mono 16-bit WAV (laget av extract_audio) som float32 i [-1, 1].
+
+    Vi gir Whisper lyden direkte i stedet for filstien, så vi ikke er avhengige
+    av at PyAV-versjonen passer med faster-whisper (PyAV 19 fjernet en innstilling
+    faster-whisper 1.2 bruker).
+    """
+    import numpy as np
+
+    with wave.open(str(path), "rb") as w:
+        if w.getframerate() != 16000 or w.getnchannels() != 1 or w.getsampwidth() != 2:
+            raise TranscriptionError(
+                f"uventet lydformat: {w.getframerate()} Hz, "
+                f"{w.getnchannels()} kanaler, {w.getsampwidth() * 8} bit"
+            )
+        frames = w.readframes(w.getnframes())
+    return np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
+
+
 class FasterWhisperTranscriber:
     def __init__(
         self,
@@ -49,7 +69,7 @@ class FasterWhisperTranscriber:
         model = self._loader(self.model_name, self.device, self.compute_type)
         try:
             segments_iter, info = model.transcribe(
-                str(audio_path),
+                load_wav_16k_mono(audio_path),
                 language=self.language,
                 word_timestamps=True,
                 vad_filter=True,
