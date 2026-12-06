@@ -49,14 +49,17 @@ Med `ACCOUNTS_ENABLED=true` må brukerne logge inn. De får en gratisplan med et
 **Stripe, én gang:**
 
 1. Lag en konto på <https://dashboard.stripe.com>. Start i **testmodus** (`sk_test_…`), så du kan prøve med testkortet `4242 4242 4242 4242`.
-2. **Produkt og pris:** Product catalog → Add product → «Snipt Pro», månedlig pris (for eksempel 9 $). Kopier pris-ID-en (`price_…`) til `STRIPE_PRICE_PRO`.
+2. **Produkter og priser:**
+   - Product catalog → Add product → «Snipt Pro», månedlig pris (for eksempel 9 $ som lanseringstilbud). Kopier pris-ID-en (`price_…`) til `STRIPE_PRICE_PRO`.
+   - Gjør det samme for «Snipt Studio» (for eksempel 34,90 $) og kopier pris-ID-en til `STRIPE_PRICE_STUDIO`.
+   - **Når tilbudet er over:** lag en ny Pro-pris på 15 $ og sett `STRIPE_PRICE_PRO=price_ny,price_gammel`. Nye kunder betaler 15 $, mens de som kjøpte på tilbud beholder 9 $ og fortsatt får Pro. Fjern `PLAN_PRO_REGULAR_PRICE_LABEL` og sett `PLAN_PRO_PRICE_LABEL='$15 / month'`.
    **Ekstraminutter (valgfritt):** Add product → «100 ekstra minutter», **engangspris** (One-off, for eksempel 3 $). Kopier pris-ID-en til `STRIPE_PRICE_TOPUP`. Pro-brukere får da en knapp på kontosiden.
 3. **API-nøkkel:** Developers → API keys → Secret key → `STRIPE_SECRET_KEY`.
 4. **Webhook:** Developers → Webhooks → Add endpoint
    - URL: `https://<domene>/api/billing/webhook`
    - Hendelser: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
    - Kopier «Signing secret» (`whsec_…`) til `STRIPE_WEBHOOK_SECRET`.
-5. **Kundeportal:** Settings → Billing → Customer portal → aktiver. Der kan kundene si opp, bytte kort og laste ned kvitteringer.
+5. **Kundeportal:** Settings → Billing → Customer portal → aktiver. Der kan kundene si opp, bytte kort og laste ned kvitteringer. Slå også på **«Customers can switch plans»** og legg til Pro og Studio, så kundene kan bytte mellom dem.
 6. Når alt virker: gjenta trinn 2–5 i **live**-modus og bytt til `sk_live_…`-nøklene.
 
 Lokalt kan du teste webhooks med Stripe CLI: `stripe listen --forward-to localhost:8000/api/billing/webhook`.

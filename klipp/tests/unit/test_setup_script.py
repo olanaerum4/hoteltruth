@@ -124,6 +124,7 @@ def test_setup_with_accounts_and_stripe(setup_mod, monkeypatch, capsys):
             "j",
             "price_pro",
             "",
+            "price_studio",
             "price_topup",
             "smtp.resend.com",
             "465",
@@ -146,6 +147,7 @@ def test_setup_with_accounts_and_stripe(setup_mod, monkeypatch, capsys):
     assert s.billing_enabled and s.smtp_port == 465
     assert (
         s.topup_enabled
+        and s.studio_enabled
         and s.plan_pro_price_label == "$9 / month"
         and s.mail_from == "Snipt <hei@snipt.no>"
     )

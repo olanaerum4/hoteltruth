@@ -62,6 +62,7 @@ class StripeClient:
         success_url: str,
         cancel_url: str,
         topup: bool = False,
+        plan: str = "pro",
     ) -> str:
         """Abonnement (Pro), eller engangskjøp av ekstraminutter med `topup=True`."""
         data = {
@@ -78,6 +79,7 @@ class StripeClient:
             data["payment_intent_data[metadata][user_id]"] = str(user_id)
         else:
             data["subscription_data[metadata][user_id]"] = str(user_id)
+            data["metadata[plan]"] = plan
         if customer_id:
             data["customer"] = customer_id
         else:
@@ -119,12 +121,16 @@ def sign_webhook(payload: bytes, secret: str, *, ts: int | None = None) -> str:
     return f"t={ts},v1={sig}"
 
 
-def plan_for_subscription(sub: dict[str, Any], pro_price: str | None) -> str:
-    """Pro så lenge abonnementet er aktivt og gjelder Pro-prisen."""
+def plan_for_subscription(
+    sub: dict[str, Any], pro_prices: list[str], studio_prices: list[str] | None = None
+) -> str:
+    """Planen et abonnement gir: Studio eller Pro ut fra prisen, Free når det ikke er aktivt."""
     if sub.get("status") not in ACTIVE_STATUSES:
         return "free"
     items = (sub.get("items") or {}).get("data") or []
     prices = {((i.get("price") or {}).get("id")) for i in items}
-    if pro_price and prices and pro_price not in prices:
+    if studio_prices and prices & set(studio_prices):
+        return "studio"
+    if pro_prices and prices and not prices & set(pro_prices):
         return "free"
     return "pro"

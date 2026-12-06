@@ -46,6 +46,7 @@ class ClipStatus:
 class Plan:
     FREE = "free"
     PRO = "pro"
+    STUDIO = "studio"
 
 
 class User(Base):

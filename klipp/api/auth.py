@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -22,7 +22,7 @@ from api.ratelimit import SlidingWindowRateLimiter
 from api.routes import serialize_job
 from api.schemas import JobOut
 from core import accounts, billing
-from core.accounts import plan_limits
+from core.accounts import PAID_PLANS, plan_limits
 from core.config import Settings
 from core.errors import InputValidationError
 from core.mail import send_mail
@@ -121,6 +121,13 @@ class PlanOut(BaseModel):
     max_video_minutes: int
     visual_mode: bool
     price_label: str
+    regular_price_label: str | None = None
+    max_active_jobs: int = 1
+    priority_queue: bool = False
+
+
+class CheckoutIn(BaseModel):
+    plan: Literal["pro", "studio"] = "pro"
 
 
 class MeOut(BaseModel):
@@ -133,6 +140,7 @@ class MeOut(BaseModel):
     subscription_status: str | None
     renews_at: datetime | None
     can_upgrade: bool
+    upgrade_options: list[str]
     can_manage_billing: bool
     can_buy_minutes: bool
 
@@ -147,6 +155,10 @@ def me_out(db: Session, user: User, settings: Settings) -> MeOut:
     used = repo.used_seconds(db, user.id) / 60
     extra = repo.topup_minutes(db, user.id)
     total = limits.monthly_minutes + extra
+    # Bytte mellom betalte planer skjer i Stripe-portalen, så knappene vises bare for Free.
+    options: list[str] = []
+    if settings.billing_enabled and user.plan == Plan.FREE:
+        options = ["pro", *(["studio"] if settings.studio_enabled else [])]
     return MeOut(
         email=user.email,
         plan=_plan_out(settings, user.plan),
@@ -156,9 +168,10 @@ def me_out(db: Session, user: User, settings: Settings) -> MeOut:
         total_minutes=total,
         subscription_status=user.subscription_status,
         renews_at=user.current_period_end,
-        can_upgrade=settings.billing_enabled and user.plan != Plan.PRO,
+        can_upgrade=bool(options),
+        upgrade_options=options,
         can_manage_billing=settings.billing_enabled and bool(user.stripe_customer_id),
-        can_buy_minutes=settings.topup_enabled and user.plan == Plan.PRO,
+        can_buy_minutes=settings.topup_enabled and user.plan in PAID_PLANS,
     )
 
 
@@ -283,7 +296,7 @@ def delete_account(
     """Sletter kontoen, jobbene og filene. Et aktivt abonnement må sies opp i Stripe først."""
     if not accounts.verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Wrong password.")
-    if user.plan == Plan.PRO and user.subscription_status in billing.ACTIVE_STATUSES:
+    if user.plan in PAID_PLANS and user.subscription_status in billing.ACTIVE_STATUSES:
         raise HTTPException(
             status_code=409,
             detail="Cancel your subscription under 'Manage billing' before deleting the account.",
@@ -315,30 +328,41 @@ def _stripe(request: Request, settings: Settings) -> billing.StripeClient:
 
 
 @router.post("/billing/checkout")
-def checkout(request: Request, user: RequiredUserDep, settings: SettingsDep) -> dict[str, str]:
+def checkout(
+    request: Request,
+    user: RequiredUserDep,
+    settings: SettingsDep,
+    body: CheckoutIn | None = None,
+) -> dict[str, str]:
     stripe = _stripe(request, settings)
-    if user.plan == Plan.PRO:
-        raise HTTPException(status_code=409, detail="You already have Pro.")
+    plan = (body or CheckoutIn()).plan
+    if user.plan != Plan.FREE:
+        raise HTTPException(
+            status_code=409, detail="You already have a plan. Switch plans under 'Manage billing'."
+        )
+    prices = settings.price_ids(plan)
+    if not prices:
+        raise HTTPException(status_code=404, detail="This plan is not available.")
     base = settings.public_base_url.rstrip("/")
-    assert settings.stripe_price_pro
     url = stripe.create_checkout(
-        price_id=settings.stripe_price_pro,
+        price_id=prices[0],
         user_id=user.id,
         email=user.email,
         customer_id=user.stripe_customer_id,
         success_url=f"{base}/account.html?upgraded=1",
         cancel_url=f"{base}/account.html",
+        plan=plan,
     )
     return {"url": url}
 
 
 @router.post("/billing/topup")
 def buy_minutes(request: Request, user: RequiredUserDep, settings: SettingsDep) -> dict[str, str]:
-    """Engangskjøp av ekstraminutter (bare for Pro; gratisbrukere oppgraderer i stedet)."""
+    """Engangskjøp av ekstraminutter (betalte planer; gratisbrukere oppgraderer i stedet)."""
     stripe = _stripe(request, settings)
     if not settings.topup_enabled:
         raise HTTPException(status_code=404, detail="Extra minutes are not available.")
-    if user.plan != Plan.PRO:
+    if user.plan not in PAID_PLANS:
         raise HTTPException(status_code=409, detail="Extra minutes are part of Pro. Upgrade first.")
     base = settings.public_base_url.rstrip("/")
     assert settings.stripe_price_topup
@@ -382,7 +406,9 @@ def apply_subscription(user: User, sub: dict[str, Any], settings: Settings) -> N
         items[0].get("current_period_end") if items else None
     )
     user.current_period_end = _ts(period_end)
-    user.plan = billing.plan_for_subscription(sub, settings.stripe_price_pro)
+    user.plan = billing.plan_for_subscription(
+        sub, settings.price_ids("pro"), settings.price_ids("studio")
+    )
 
 
 def _apply_topup(db: Session, user: User, obj: dict[str, Any], settings: Settings) -> None:
@@ -429,7 +455,8 @@ def handle_event(db: Session, event: dict[str, Any], settings: Settings) -> None
         user.stripe_customer_id = obj.get("customer") or user.stripe_customer_id
         user.stripe_subscription_id = obj.get("subscription") or user.stripe_subscription_id
         if obj.get("payment_status") in ("paid", "no_payment_required"):
-            user.plan = Plan.PRO
+            chosen = (obj.get("metadata") or {}).get("plan")
+            user.plan = chosen if chosen in PAID_PLANS else Plan.PRO
             user.subscription_status = user.subscription_status or "active"
         log.info("checkout completed", extra={"user_id": user.id})
     elif kind in (

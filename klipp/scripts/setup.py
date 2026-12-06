@@ -132,6 +132,9 @@ def setup_accounts(values: dict[str, str]) -> None:
     values["PLAN_PRO_PRICE_LABEL"] = ask(
         "Pris slik den vises på siden", values.get("PLAN_PRO_PRICE_LABEL", "$9 / month")
     )
+    values["STRIPE_PRICE_STUDIO"] = ask(
+        "Pris-ID for Studio (Enter = hopp over)", values.get("STRIPE_PRICE_STUDIO", "")
+    )
     values["STRIPE_PRICE_TOPUP"] = ask(
         "Pris-ID for ekstraminutter (engangspris, Enter = hopp over)",
         values.get("STRIPE_PRICE_TOPUP", ""),

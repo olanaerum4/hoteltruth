@@ -24,6 +24,13 @@ def make_celery() -> Celery:
         timezone="UTC",
         broker_connection_retry_on_startup=True,
         worker_concurrency=settings.celery_concurrency,
+        # Prioritert kø med Redis: 0 behandles først. Jobber uten prioritet får 5.
+        broker_transport_options={
+            "priority_steps": list(range(10)),
+            "sep": ":",
+            "queue_order_strategy": "priority",
+        },
+        task_default_priority=5,
         beat_schedule={
             "cleanup-expired-jobs": {"task": "klipp.cleanup_expired", "schedule": 3600.0},
         },

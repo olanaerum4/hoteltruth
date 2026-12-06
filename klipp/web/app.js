@@ -238,12 +238,25 @@ function renderPlans(cfg, me) {
       "Text-based editing",
     ];
     if (plan.visual_mode) features.push("Visual mode for gaming and vlogs");
-    if (plan.name === "pro" && cfg.topup) {
+    if (plan.priority_queue) features.push("Priority queue: your videos go first");
+    if (plan.max_active_jobs > 1) features.push(`${plan.max_active_jobs} videos at the same time`);
+    if (plan.name !== "free" && cfg.topup) {
       features.push(`Need more? +${cfg.topup.minutes} minutes for ${cfg.topup.price_label}`);
     }
     card.innerHTML = `<h3></h3><p class="price"></p><ul></ul>`;
     card.querySelector("h3").textContent = plan.label;
-    card.querySelector(".price").textContent = plan.price_label;
+    const price = card.querySelector(".price");
+    if (plan.regular_price_label) {
+      const offer = document.createElement("span");
+      offer.className = "offer";
+      offer.textContent = "Launch offer";
+      const was = document.createElement("s");
+      was.className = "was";
+      was.textContent = plan.regular_price_label.replace(/\s*\/.*$/, "");
+      price.append(offer, was, " ", plan.price_label);
+    } else {
+      price.textContent = plan.price_label;
+    }
     const ul = card.querySelector("ul");
     for (const f of features) {
       const li = document.createElement("li");
@@ -252,10 +265,10 @@ function renderPlans(cfg, me) {
     }
     const a = document.createElement("a");
     a.className = "btn " + (plan.name === "pro" ? "primary" : "secondary");
-    if (plan.name === "pro") {
+    if (plan.name !== "free") {
       if (!cfg.billing) continue;
       a.href = me ? "/account.html" : "/login.html?signup=1&next=" + encodeURIComponent("/account.html");
-      a.textContent = me?.plan.name === "pro" ? "Your plan" : "Go Pro";
+      a.textContent = me?.plan.name === plan.name ? "Your plan" : `Go ${plan.label}`;
     } else {
       a.href = me ? "/#lag" : "/login.html?signup=1";
       a.textContent = me ? "Make shorts" : "Start free";
@@ -412,11 +425,11 @@ async function initAccount() {
   }
 
   const billingError = $("#billing-error");
-  const go = (path, btn) => async () => {
+  const go = (path, btn, body) => async () => {
     btn.disabled = true;
     billingError.hidden = true;
     try {
-      const { url } = await postJSON(path);
+      const { url } = await postJSON(path, body);
       location.href = url;
     } catch (ex) {
       billingError.textContent = ex.message;
@@ -425,17 +438,30 @@ async function initAccount() {
     }
   };
   const up = $("#upgrade");
+  const studio = $("#upgrade-studio");
   const manage = $("#manage");
   const topup = $("#buy-minutes");
-  up.hidden = !me.can_upgrade;
+  up.hidden = !me.upgrade_options.includes("pro");
+  studio.hidden = !me.upgrade_options.includes("studio");
   manage.hidden = !me.can_manage_billing;
   topup.hidden = !me.can_buy_minutes;
-  up.addEventListener("click", go("/api/billing/checkout", up));
+  up.addEventListener("click", go("/api/billing/checkout", up, { plan: "pro" }));
+  studio.addEventListener("click", go("/api/billing/checkout", studio, { plan: "studio" }));
   topup.addEventListener("click", go("/api/billing/topup", topup));
   if (me.can_buy_minutes) {
     getConfig()
       .then((cfg) => {
         if (cfg.topup) topup.textContent = `+${cfg.topup.minutes} minutes · ${cfg.topup.price_label}`;
+      })
+      .catch(() => {});
+  }
+  if (me.upgrade_options.length) {
+    getConfig()
+      .then((cfg) => {
+        for (const p of cfg.plans) {
+          if (p.name === "pro") up.textContent = `Go Pro · ${p.price_label}`;
+          if (p.name === "studio") studio.textContent = `Go Studio · ${p.price_label}`;
+        }
       })
       .catch(() => {});
   }
