@@ -25,6 +25,7 @@
       <h1>Your account</h1>
       <p class="muted"><span id="acc-email"></span> · <button type="button" id="logout" class="link">Log out</button></p>
       <div id="upgraded" class="alert ok" role="status" hidden>Welcome to Pro! 🎉 It can take a few seconds before your new plan shows up here.</div>
+      <div id="topped-up" class="alert ok" role="status" hidden>Thanks! Your extra minutes can take a few seconds to show up here. They're valid until the end of this month.</div>
 
       <div class="card plan-card">
         <div class="plan-head">
@@ -34,12 +35,13 @@
           </div>
           <div class="plan-actions">
             <button type="button" id="upgrade" class="btn primary" hidden>Upgrade to Pro</button>
+            <button type="button" id="buy-minutes" class="btn secondary" hidden>Add more minutes</button>
             <button type="button" id="manage" class="btn secondary" hidden>Manage billing</button>
           </div>
         </div>
         <p class="label" id="usage-label">Minutes this month</p>
         <div class="usage" role="progressbar" aria-labelledby="usage-label" aria-valuemin="0" id="usage-bar"><span id="usage-fill"></span></div>
-        <p class="small muted"><span id="acc-used"></span> of <span id="acc-total"></span> minutes used · resets on the 1st. Videos up to <span id="acc-max"></span> min<span id="acc-renews"></span>.</p>
+        <p class="small muted"><span id="acc-used"></span> of <span id="acc-total"></span><span id="acc-extra"></span> minutes used · resets on the 1st. Videos up to <span id="acc-max"></span> min<span id="acc-renews"></span>.</p>
         <div id="billing-error" class="alert error" role="alert" hidden></div>
       </div>
 

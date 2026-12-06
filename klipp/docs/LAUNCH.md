@@ -49,7 +49,8 @@ Med `ACCOUNTS_ENABLED=true` må brukerne logge inn. De får en gratisplan med et
 **Stripe, én gang:**
 
 1. Lag en konto på <https://dashboard.stripe.com>. Start i **testmodus** (`sk_test_…`), så du kan prøve med testkortet `4242 4242 4242 4242`.
-2. **Produkt og pris:** Product catalog → Add product → «Snipt Pro», månedlig pris. Kopier pris-ID-en (`price_…`) til `STRIPE_PRICE_PRO`.
+2. **Produkt og pris:** Product catalog → Add product → «Snipt Pro», månedlig pris (for eksempel 9 $). Kopier pris-ID-en (`price_…`) til `STRIPE_PRICE_PRO`.
+   **Ekstraminutter (valgfritt):** Add product → «100 ekstra minutter», **engangspris** (One-off, for eksempel 3 $). Kopier pris-ID-en til `STRIPE_PRICE_TOPUP`. Pro-brukere får da en knapp på kontosiden.
 3. **API-nøkkel:** Developers → API keys → Secret key → `STRIPE_SECRET_KEY`.
 4. **Webhook:** Developers → Webhooks → Add endpoint
    - URL: `https://<domene>/api/billing/webhook`
@@ -60,7 +61,7 @@ Med `ACCOUNTS_ENABLED=true` må brukerne logge inn. De får en gratisplan med et
 
 Lokalt kan du teste webhooks med Stripe CLI: `stripe listen --forward-to localhost:8000/api/billing/webhook`.
 
-**Planene** styres i `.env`: `PLAN_FREE_MINUTES` (30), `PLAN_PRO_MINUTES` (600), maks videolengde per plan og pristeksten `PLAN_PRO_PRICE_LABEL`. Mislykkede jobber teller ikke, og kvoten nullstilles den 1. hver måned. Visuell modus er bare for Pro.
+**Planene** styres i `.env`: `PLAN_FREE_MINUTES` (30), `PLAN_PRO_MINUTES` (300), maks videolengde per plan og pristeksten `PLAN_PRO_PRICE_LABEL`. Mislykkede jobber teller ikke, og kvoten nullstilles den 1. hver måned. Kjøpte ekstraminutter (`TOPUP_MINUTES`, 100) legges oppå kvoten og gjelder ut måneden de kjøpes i. Visuell modus er bare for Pro.
 
 **E-post:** «Glemt passord» sender en lenke via SMTP. Alle vanlige tjenester fungerer (Resend, Postmark, Mailgun, SendGrid). Uten SMTP skrives lenken til loggen, noe som er greit under testing.
 

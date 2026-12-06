@@ -130,7 +130,11 @@ def setup_accounts(values: dict[str, str]) -> None:
         "Pris-ID for Pro (price_…)", values.get("STRIPE_PRICE_PRO", "")
     )
     values["PLAN_PRO_PRICE_LABEL"] = ask(
-        "Pris slik den vises på siden", values.get("PLAN_PRO_PRICE_LABEL", "$19 / month")
+        "Pris slik den vises på siden", values.get("PLAN_PRO_PRICE_LABEL", "$9 / month")
+    )
+    values["STRIPE_PRICE_TOPUP"] = ask(
+        "Pris-ID for ekstraminutter (engangspris, Enter = hopp over)",
+        values.get("STRIPE_PRICE_TOPUP", ""),
     )
     print("\nE-post for «glemt passord» (SMTP fra Resend, Postmark, Mailgun e.l.).")
     values["SMTP_HOST"] = ask("SMTP-server (Enter = hopp over)", values.get("SMTP_HOST", ""))

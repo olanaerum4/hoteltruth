@@ -50,7 +50,12 @@ def _settings_for_user(s: Any, settings: Settings, job: Job) -> Settings:
     if user is None:
         return settings
     limits = plan_limits(settings, user.plan)
-    allowed = allowed_seconds(settings, limits, repo.used_seconds(s, user.id, exclude_job=job.id))
+    allowed = allowed_seconds(
+        settings,
+        limits,
+        repo.used_seconds(s, user.id, exclude_job=job.id),
+        repo.topup_minutes(s, user.id),
+    )
     # Aldri under minimumslengden, ellers blir feilmeldingen misvisende.
     allowed = max(allowed, settings.min_video_seconds)
     if allowed >= settings.max_video_seconds:

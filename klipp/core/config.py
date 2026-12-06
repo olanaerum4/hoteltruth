@@ -127,15 +127,19 @@ class Settings(BaseSettings):
     # Minutter video per kalendermåned og maks lengde per video, per plan
     plan_free_minutes: int = Field(default=30, ge=0)
     plan_free_max_video_minutes: int = Field(default=30, ge=1)
-    plan_pro_minutes: int = Field(default=600, ge=1)
+    plan_pro_minutes: int = Field(default=300, ge=1)
     plan_pro_max_video_minutes: int = Field(default=180, ge=1)
     # Vises på pris-siden; selve prisen styres av Stripe-prisen
-    plan_pro_price_label: str = "$19 / month"
+    plan_pro_price_label: str = "$9 / month"
+    # Ekstra minutter (engangskjøp). Gjelder ut kalendermåneden de kjøpes i.
+    topup_minutes: int = Field(default=100, ge=1)
+    topup_price_label: str = "$3"
 
     # Stripe (betaling)
     stripe_secret_key: SecretStr | None = None
     stripe_webhook_secret: SecretStr | None = None
     stripe_price_pro: str | None = None
+    stripe_price_topup: str | None = None
 
     # E-post (tilbakestilling av passord). Uten SMTP_HOST logges lenken i stedet.
     smtp_host: str | None = None
@@ -167,6 +171,7 @@ class Settings(BaseSettings):
         "stripe_secret_key",
         "stripe_webhook_secret",
         "stripe_price_pro",
+        "stripe_price_topup",
         "smtp_host",
         "smtp_user",
         "smtp_password",
@@ -213,6 +218,10 @@ class Settings(BaseSettings):
             and self.stripe_webhook_secret is not None
             and bool(self.stripe_price_pro)
         )
+
+    @property
+    def topup_enabled(self) -> bool:
+        return self.billing_enabled and bool(self.stripe_price_topup)
 
     @property
     def trusted_origin_hosts(self) -> frozenset[str]:

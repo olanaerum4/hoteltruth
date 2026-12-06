@@ -63,6 +63,18 @@ class User(Base):
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class MinuteTopup(Base):
+    """Kjøpte ekstraminutter. Stripe-økten er unik, så en webhook som kommer to ganger teller én gang."""
+
+    __tablename__ = "minute_topups"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    minutes: Mapped[int] = mapped_column(Integer)
+    stripe_session_id: Mapped[str] = mapped_column(String(128), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class AuthSession(Base):
     """Innloggingsøkt. Bare SHA-256 av tokenet lagres, så en DB-lekkasje gir ingen gyldige økter."""
 

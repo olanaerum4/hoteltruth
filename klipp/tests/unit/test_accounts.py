@@ -65,7 +65,8 @@ def test_plan_limits_and_allowed_seconds(settings):
     free = accounts.plan_limits(settings, "free")
     pro = accounts.plan_limits(settings, "pro")
     assert free.monthly_minutes == 30 and not free.visual_mode
-    assert pro.monthly_minutes == 600 and pro.visual_mode
+    assert pro.monthly_minutes == 300 and pro.visual_mode
+    assert accounts.allowed_seconds(settings, free, 30 * 60, extra_minutes=5) == 5 * 60
     assert accounts.allowed_seconds(settings, free, 0) == 30 * 60
     assert accounts.allowed_seconds(settings, free, 25 * 60) == 5 * 60
     assert accounts.allowed_seconds(settings, free, 40 * 60) == 0
@@ -192,6 +193,7 @@ def acc_settings(migrated_settings: Settings) -> Settings:
             "stripe_secret_key": SecretStr("sk_test_x"),
             "stripe_webhook_secret": SecretStr(WEBHOOK_SECRET),
             "stripe_price_pro": "price_pro",
+            "stripe_price_topup": "price_topup",
             "public_base_url": "https://snipt.example",
         }
     )
@@ -537,7 +539,7 @@ def test_webhooks_upgrade_and_downgrade(app, stripe):
     )
     assert r.status_code == 200
     me = c.get("/api/me").json()
-    assert me["plan"]["name"] == "pro" and me["minutes_left"] == 600
+    assert me["plan"]["name"] == "pro" and me["minutes_left"] == 300
     assert me["can_upgrade"] is False and me["can_manage_billing"] is True
     assert c.post("/api/billing/portal").json()["url"].startswith("https://billing.stripe.com")
     assert c.post("/api/billing/checkout").status_code == 409
@@ -579,6 +581,84 @@ def test_webhooks_upgrade_and_downgrade(app, stripe):
         ).status_code
         == 200
     )
+
+
+def _make_pro(c: TestClient, app) -> int:
+    with session_scope(app.state.settings.database_url) as db:
+        uid = repo.get_user_by_email(db, "ola@example.com").id
+    event = {
+        "type": "checkout.session.completed",
+        "data": {
+            "object": {
+                "mode": "subscription",
+                "client_reference_id": str(uid),
+                "customer": "cus_1",
+                "payment_status": "paid",
+            }
+        },
+    }
+    assert _webhook(c, event).status_code == 200
+    return uid
+
+
+def _topup_event(uid: int, session_id: str, paid: str = "paid") -> dict[str, Any]:
+    return {
+        "type": "checkout.session.completed",
+        "data": {
+            "object": {
+                "id": session_id,
+                "mode": "payment",
+                "client_reference_id": str(uid),
+                "customer": "cus_1",
+                "payment_status": paid,
+                "metadata": {"kind": "topup"},
+            }
+        },
+    }
+
+
+def test_buy_extra_minutes(app, stripe):
+    s = app.state.settings
+    c = new_client(app)
+    signup(c)
+    # Gratisbrukere oppgraderer i stedet for å kjøpe minutter.
+    assert c.get("/api/me").json()["can_buy_minutes"] is False
+    assert c.post("/api/billing/topup").status_code == 409
+
+    uid = _make_pro(c, app)
+    me = c.get("/api/me").json()
+    assert me["can_buy_minutes"] is True and me["total_minutes"] == 300
+
+    assert c.post("/api/billing/topup").json()["url"].startswith("https://checkout.stripe.com")
+    kw = stripe.checkouts[-1]
+    assert kw["price_id"] == "price_topup" and kw["topup"] is True
+    assert kw["success_url"] == "https://snipt.example/account.html?topup=1"
+
+    # Kjøpet blir ikke Pro-oppgradering, men 100 ekstra minutter, og teller bare én gang.
+    assert _webhook(c, _topup_event(uid, "cs_1")).status_code == 200
+    assert _webhook(c, _topup_event(uid, "cs_1")).status_code == 200
+    assert _webhook(c, _topup_event(uid, "cs_2", paid="unpaid")).status_code == 200
+    me = c.get("/api/me").json()
+    assert me["extra_minutes"] == 100 and me["total_minutes"] == 400
+    assert me["minutes_left"] == 400 and me["plan"]["name"] == "pro"
+
+    # Når alt er brukt, peker feilmeldingen til ekstraminuttene.
+    add_job(s, "ola@example.com", 400)
+    r = c.post("/api/jobs", data={"url": "https://example.com/v", "rights_confirmed": "1"})
+    assert r.status_code == 402
+    msg = r.json()["error"]["message"]
+    assert "400 minutes" in msg and "Add 100 minutes" in msg
+
+
+def test_topup_not_offered_without_price(app):
+    s = app.state.settings
+    app2 = create_app(
+        s.model_copy(update={"stripe_price_topup": None}), dispatcher=RecordingDispatcher()
+    )
+    c = new_client(app2)
+    signup(c)
+    assert c.post("/api/billing/topup").status_code == 404
+    assert c.get("/api/config").json()["topup"] is None
 
 
 def test_subscription_found_by_metadata(app):

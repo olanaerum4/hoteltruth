@@ -61,17 +61,23 @@ class StripeClient:
         customer_id: str | None,
         success_url: str,
         cancel_url: str,
+        topup: bool = False,
     ) -> str:
+        """Abonnement (Pro), eller engangskjøp av ekstraminutter med `topup=True`."""
         data = {
-            "mode": "subscription",
+            "mode": "payment" if topup else "subscription",
             "line_items[0][price]": price_id,
             "line_items[0][quantity]": "1",
             "client_reference_id": str(user_id),
             "success_url": success_url,
             "cancel_url": cancel_url,
             "allow_promotion_codes": "true",
-            "subscription_data[metadata][user_id]": str(user_id),
+            "metadata[kind]": "topup" if topup else "subscription",
         }
+        if topup:
+            data["payment_intent_data[metadata][user_id]"] = str(user_id)
+        else:
+            data["subscription_data[metadata][user_id]"] = str(user_id)
         if customer_id:
             data["customer"] = customer_id
         else:

@@ -128,10 +128,13 @@ class MeOut(BaseModel):
     plan: PlanOut
     used_minutes: float
     minutes_left: float
+    extra_minutes: int
+    total_minutes: int
     subscription_status: str | None
     renews_at: datetime | None
     can_upgrade: bool
     can_manage_billing: bool
+    can_buy_minutes: bool
 
 
 def _plan_out(settings: Settings, plan: str) -> PlanOut:
@@ -142,15 +145,20 @@ def _plan_out(settings: Settings, plan: str) -> PlanOut:
 def me_out(db: Session, user: User, settings: Settings) -> MeOut:
     limits = plan_limits(settings, user.plan)
     used = repo.used_seconds(db, user.id) / 60
+    extra = repo.topup_minutes(db, user.id)
+    total = limits.monthly_minutes + extra
     return MeOut(
         email=user.email,
         plan=_plan_out(settings, user.plan),
         used_minutes=round(used, 1),
-        minutes_left=round(max(0.0, limits.monthly_minutes - used), 1),
+        minutes_left=round(max(0.0, total - used), 1),
+        extra_minutes=extra,
+        total_minutes=total,
         subscription_status=user.subscription_status,
         renews_at=user.current_period_end,
         can_upgrade=settings.billing_enabled and user.plan != Plan.PRO,
         can_manage_billing=settings.billing_enabled and bool(user.stripe_customer_id),
+        can_buy_minutes=settings.topup_enabled and user.plan == Plan.PRO,
     )
 
 
@@ -285,6 +293,7 @@ def delete_account(
         storage.delete_job(job.id)
         db.delete(job)
     repo.delete_user_sessions(db, user.id)
+    repo.delete_user_topups(db, user.id)
     db.delete(user)
     response.delete_cookie(COOKIE, path="/")
     response.status_code = 204
@@ -323,6 +332,28 @@ def checkout(request: Request, user: RequiredUserDep, settings: SettingsDep) -> 
     return {"url": url}
 
 
+@router.post("/billing/topup")
+def buy_minutes(request: Request, user: RequiredUserDep, settings: SettingsDep) -> dict[str, str]:
+    """Engangskjøp av ekstraminutter (bare for Pro; gratisbrukere oppgraderer i stedet)."""
+    stripe = _stripe(request, settings)
+    if not settings.topup_enabled:
+        raise HTTPException(status_code=404, detail="Extra minutes are not available.")
+    if user.plan != Plan.PRO:
+        raise HTTPException(status_code=409, detail="Extra minutes are part of Pro. Upgrade first.")
+    base = settings.public_base_url.rstrip("/")
+    assert settings.stripe_price_topup
+    url = stripe.create_checkout(
+        price_id=settings.stripe_price_topup,
+        user_id=user.id,
+        email=user.email,
+        customer_id=user.stripe_customer_id,
+        success_url=f"{base}/account.html?topup=1",
+        cancel_url=f"{base}/account.html",
+        topup=True,
+    )
+    return {"url": url}
+
+
 @router.post("/billing/portal")
 def portal(request: Request, user: RequiredUserDep, settings: SettingsDep) -> dict[str, str]:
     stripe = _stripe(request, settings)
@@ -354,6 +385,15 @@ def apply_subscription(user: User, sub: dict[str, Any], settings: Settings) -> N
     user.plan = billing.plan_for_subscription(sub, settings.stripe_price_pro)
 
 
+def _apply_topup(db: Session, user: User, obj: dict[str, Any], settings: Settings) -> None:
+    if obj.get("payment_status") != "paid" or (obj.get("metadata") or {}).get("kind") != "topup":
+        log.warning("ignored payment checkout", extra={"user_id": user.id})
+        return
+    user.stripe_customer_id = obj.get("customer") or user.stripe_customer_id
+    added = repo.add_topup(db, user.id, settings.topup_minutes, str(obj.get("id") or ""))
+    log.info("minutes bought", extra={"user_id": user.id, "new": added})
+
+
 @router.post("/billing/webhook")
 async def webhook(request: Request, settings: SettingsDep, db: DbDep) -> dict[str, bool]:
     if not settings.billing_enabled or settings.stripe_webhook_secret is None:
@@ -382,6 +422,9 @@ def handle_event(db: Session, event: dict[str, Any], settings: Settings) -> None
             user = None
         if user is None:
             log.warning("checkout for unknown user", extra={"event": event.get("id")})
+            return
+        if obj.get("mode") == "payment":
+            _apply_topup(db, user, obj, settings)
             return
         user.stripe_customer_id = obj.get("customer") or user.stripe_customer_id
         user.stripe_subscription_id = obj.get("subscription") or user.stripe_subscription_id

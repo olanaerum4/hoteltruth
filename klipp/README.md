@@ -78,8 +78,9 @@ Alle innstillinger leses fra miljøvariabler (se `.env.example`, som dokumentere
 | `PEXELS_API_KEY` / `PIXABAY_API_KEY` | – | Gratis nøkler til stockvideo |
 | `CROP_MODE` | `face` | `face` følger ansiktet med MediaPipe, `center` beskjærer alltid midt i bildet |
 | `ACCOUNTS_ENABLED` | `false` | Innlogging, kvoter og betaling |
-| `PLAN_FREE_MINUTES` / `PLAN_PRO_MINUTES` | 30 / 600 | Minutter video per måned per plan |
+| `PLAN_FREE_MINUTES` / `PLAN_PRO_MINUTES` | 30 / 300 | Minutter video per måned per plan |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PRICE_PRO` | – | Stripe. Uten dem er betaling av og alle får Free |
+| `STRIPE_PRICE_TOPUP` / `TOPUP_MINUTES` | – / 100 | Engangspris for ekstraminutter til Pro (f.eks. 3 $ for 100 min) |
 | `SMTP_HOST` m.fl. | – | E-post for «glemt passord». Uten SMTP logges lenken |
 | `WHISPER_MODEL` / `WHISPER_DEVICE` | `small` / `auto` | Modellstørrelse og enhet (`cpu`/`cuda`) |
 | `CLIP_COUNT`, `CLIP_MIN_SECONDS`, `CLIP_MAX_SECONDS` | 4, 15, 60 | Antall klipp og grenser for klipplengde |

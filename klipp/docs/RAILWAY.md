@@ -48,7 +48,7 @@ Trykk **Update Variables**. Linjene med `${{…}}` kobler Snipt til databasen og
 | `GEMINI_API_KEY=…` | Visuell modus |
 | `PEXELS_API_KEY=…` | B-roll fra stockvideo (gratis) |
 | `ACCOUNTS_ENABLED=true` | Innlogging, kvoter og gratisplan |
-| `STRIPE_SECRET_KEY=…`, `STRIPE_WEBHOOK_SECRET=…`, `STRIPE_PRICE_PRO=…` | Betaling (se «2b» i `LAUNCH.md`) |
+| `STRIPE_SECRET_KEY=…`, `STRIPE_WEBHOOK_SECRET=…`, `STRIPE_PRICE_PRO=…`, `STRIPE_PRICE_TOPUP=…` | Betaling (se «2b» i `LAUNCH.md`) |
 
 ## 6. Få en adresse
 

@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
-from db.models import AuthSession, Clip, ClipStatus, Job, JobStatus, User, utcnow
+from db.models import AuthSession, Clip, ClipStatus, Job, JobStatus, MinuteTopup, User, utcnow
 
 
 def new_job_id() -> str:
@@ -146,6 +146,10 @@ def delete_user_sessions(session: Session, user_id: int) -> None:
     session.execute(delete(AuthSession).where(AuthSession.user_id == user_id))
 
 
+def delete_user_topups(session: Session, user_id: int) -> None:
+    session.execute(delete(MinuteTopup).where(MinuteTopup.user_id == user_id))
+
+
 def delete_expired_sessions(session: Session) -> int:
     result = session.execute(delete(AuthSession).where(AuthSession.expires_at < utcnow()))
     return int(getattr(result, "rowcount", 0) or 0)
@@ -169,6 +173,26 @@ def used_seconds(
     if exclude_job:
         stmt = stmt.where(Job.id != exclude_job)
     return float(session.execute(stmt).scalar_one())
+
+
+def topup_minutes(session: Session, user_id: int, *, now: datetime | None = None) -> int:
+    """Ekstraminutter kjøpt denne kalendermåneden."""
+    stmt = select(func.coalesce(func.sum(MinuteTopup.minutes), 0)).where(
+        MinuteTopup.user_id == user_id, MinuteTopup.created_at >= month_start(now)
+    )
+    return int(session.execute(stmt).scalar_one())
+
+
+def add_topup(session: Session, user_id: int, minutes: int, stripe_session_id: str) -> bool:
+    """Registrerer et kjøp. False hvis Stripe-økten allerede er registrert."""
+    exists = session.execute(
+        select(MinuteTopup.id).where(MinuteTopup.stripe_session_id == stripe_session_id)
+    ).first()
+    if exists:
+        return False
+    session.add(MinuteTopup(user_id=user_id, minutes=minutes, stripe_session_id=stripe_session_id))
+    session.flush()
+    return True
 
 
 def active_jobs(session: Session, user_id: int) -> int:

@@ -158,7 +158,12 @@ def plan_limits(settings: Settings, plan: str) -> PlanLimits:
     )
 
 
-def allowed_seconds(settings: Settings, limits: PlanLimits, used_seconds: float) -> float:
-    """Lengste video brukeren kan lage nå: det minste av plangrense, minutter igjen og systemgrense."""
-    left = max(0.0, limits.monthly_minutes * 60 - used_seconds)
+def allowed_seconds(
+    settings: Settings, limits: PlanLimits, used_seconds: float, extra_minutes: float = 0
+) -> float:
+    """Lengste video brukeren kan lage nå: det minste av plangrense, minutter igjen og systemgrense.
+
+    `extra_minutes` er kjøpte ekstraminutter denne måneden.
+    """
+    left = max(0.0, (limits.monthly_minutes + extra_minutes) * 60 - used_seconds)
     return min(left, limits.max_video_minutes * 60, settings.max_video_seconds)
