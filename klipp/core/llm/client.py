@@ -309,7 +309,7 @@ class FallbackLLMClient:
             )
 
 
-_LINE = re.compile(r"^\[(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\]\s+(.*)$")
+_LINE = re.compile(r"^\[L(\d+) (\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)\]\s+(.*)$")
 _LIMITS = re.compile(
     r"Clip length: (\d+(?:\.\d+)?)-(\d+(?:\.\d+)?) s.*?Number of clips: (\d+)", re.S
 )
@@ -338,33 +338,32 @@ class FakeLLMClient:
             (float(m.group(1)), float(m.group(2)), int(m.group(3))) if m else (15.0, 60.0, 3)
         )
         lines = [
-            (float(a), float(b), t)
-            for a, b, t in (x.groups() for x in map(_LINE.match, prompt.splitlines()) if x)
+            (int(n), float(a), float(b), t)
+            for n, a, b, t in (x.groups() for x in map(_LINE.match, prompt.splitlines()) if x)
         ]
         target = (lo + hi) / 2
         clips: list[dict[str, Any]] = []
         i = 0
         while i < len(lines) and len(clips) < count:
-            start = lines[i][0]
+            start = lines[i][1]
             j = i
-            while j + 1 < len(lines) and lines[j][1] - start < target:
+            while j + 1 < len(lines) and lines[j][2] - start < target:
                 j += 1
-            end = lines[j][1]
             # Stopp gjerne på en setningsslutt
             k = j
             while (
                 k > i
-                and not lines[k][2].rstrip().endswith((".", "!", "?"))
-                and lines[k - 1][1] - start >= lo
+                and not lines[k][3].rstrip().endswith((".", "!", "?"))
+                and lines[k - 1][2] - start >= lo
             ):
                 k -= 1
-            end = lines[k][1]
+            end = lines[k][2]
             if lo <= end - start <= hi:
-                hook = lines[i][2]
+                hook = lines[i][3]
                 clips.append(
                     {
-                        "start": start,
-                        "end": end,
+                        "start_line": lines[i][0],
+                        "end_line": lines[k][0],
                         "title": " ".join(hook.split()[:7]).rstrip(".,!?"),
                         "hook": hook,
                         "score": max(40, 90 - 7 * len(clips)),

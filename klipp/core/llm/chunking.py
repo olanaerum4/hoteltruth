@@ -15,9 +15,10 @@ class Line:
     end: float
     text: str
     words: tuple[Word, ...]
+    id: int = 0
 
     def render(self) -> str:
-        return f"[{self.start:.2f}-{self.end:.2f}] {self.text}"
+        return f"[L{self.id} {self.start:.2f}-{self.end:.2f}] {self.text}"
 
 
 def ends_sentence(word: Word) -> bool:
@@ -33,14 +34,23 @@ def build_lines(
 ) -> list[Line]:
     """Deler ordene i korte fraser. Brudd ved setningsslutt, lange pauser eller maks lengde.
 
-    Start og slutt på hver linje er eksakte ordgrenser, så modellen kan kopiere dem.
+    Hver linje får en ID (L1, L2, …). Modellen svarer med linje-ID-er i stedet for
+    tidskoder, så den kan ikke finne på tider. Start og slutt er eksakte ordgrenser.
     """
     lines: list[Line] = []
     cur: list[Word] = []
 
     def flush() -> None:
         if cur:
-            lines.append(Line(cur[0].start, cur[-1].end, " ".join(w.text for w in cur), tuple(cur)))
+            lines.append(
+                Line(
+                    cur[0].start,
+                    cur[-1].end,
+                    " ".join(w.text for w in cur),
+                    tuple(cur),
+                    id=len(lines) + 1,
+                )
+            )
             cur.clear()
 
     for word in transcript.words:

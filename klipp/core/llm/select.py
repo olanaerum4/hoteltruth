@@ -17,7 +17,7 @@ from core.llm.validate import RESPONSE_SCHEMA, Moment, dedupe_and_rank, validate
 from core.transcribe.base import Transcript
 
 log = logging.getLogger("klipp.llm.select")
-PROMPT_VERSION = "select_moments_v1"
+PROMPT_VERSION = "select_moments_v2"
 
 
 def load_prompt(version: str = PROMPT_VERSION) -> Template:
@@ -33,8 +33,8 @@ def render_system(
     return template.substitute(
         min_seconds=f"{min_seconds:g}",
         max_seconds=f"{max_seconds:g}",
-        window_start=f"{chunk.start:.2f}",
-        window_end=f"{chunk.end:.2f}",
+        first_line=f"L{chunk.lines[0].id}",
+        last_line=f"L{chunk.lines[-1].id}",
         count=count,
     )
 
@@ -44,7 +44,7 @@ def render_user(
 ) -> str:
     return (
         f"Clip length: {min_seconds:g}-{max_seconds:g} s. Number of clips: {count}. "
-        f"Transcript language: {language}. Window: {chunk.start:.2f}-{chunk.end:.2f} s.\n\n"
+        f"Transcript language: {language}. Lines: L{chunk.lines[0].id}-L{chunk.lines[-1].id}.\n\n"
         f"Transcript:\n{chunk.render()}"
     )
 
@@ -54,8 +54,9 @@ def revision_message(errors: list[str]) -> str:
     return (
         "Your previous answer had these problems:\n"
         f"{bullet}\n\n"
-        "Fix them and send the complete answer again. Copy timestamps exactly from the transcript, "
-        "respect the duration limits and reply with JSON only, matching the schema."
+        "Fix them and send the complete answer again. Use line IDs from the transcript "
+        "(the number after L), respect the duration limits and reply with JSON only, "
+        "matching the schema."
     )
 
 
@@ -156,7 +157,6 @@ def _select_in_chunk(
             ),
         }
     ]
-    words = [w for line in chunk.lines for w in line.words]
     best: list[Moment] = []
     schema: dict[str, Any] | None = RESPONSE_SCHEMA if structured_output else None
     for attempt in range(max_revisions + 1):
@@ -174,9 +174,7 @@ def _select_in_chunk(
         budget.record(resp, purpose=f"select {label} attempt {attempt + 1}")
         moments, errors = validate_response(
             resp.text,
-            words=words,
-            window_start=chunk.start,
-            window_end=chunk.end,
+            lines=chunk.lines,
             min_seconds=min_seconds,
             max_seconds=max_seconds,
         )
