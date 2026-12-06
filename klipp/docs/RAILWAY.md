@@ -70,15 +70,27 @@ Trykk **Deploy** (eller vent, Railway bygger ofte av seg selv etter endringene).
 
 ## YouTube-lenker
 
-YouTube stopper ofte nedlastinger fra skyservere som Railway («Sign in to confirm you're not a bot»). Opplasting av filer virker alltid. For at lenker skal virke, trenger Snipt en **proxy med hjemme-adresser** (residential eller ISP-proxy):
+YouTube stopper ofte nedlastinger fra skyservere som Railway («Sign in to confirm you're not a bot»). Opplasting av filer virker alltid. For lenker finnes to løsninger, og begge kan brukes samtidig:
 
-1. Kjøp en proxy hos en leverandør. Det finnes mange; se etter «residential» eller «static residential/ISP». Du får en adresse på formen `http://bruker:passord@vert:port`.
+**YouTubes vilkår forbyr nedlasting uten tillatelse, uansett metode.** Brukerne bekrefter at de eier videoen eller har lov til å bruke den, men ansvaret for tjenesten er ditt.
+
+### A. Cookies fra en egen YouTube-konto (gratis)
+
+1. Lag en **ny Google-konto** bare for dette. Bruk aldri din personlige konto, for YouTube kan stenge den.
+2. Åpne et **privat vindu** i Chrome eller Firefox og logg inn på youtube.com med den nye kontoen.
+3. Installer utvidelsen **«Get cookies.txt LOCALLY»** og eksporter cookies for youtube.com.
+4. Lukk det private vinduet **uten å logge ut**. Utlogging gjør cookiene ugyldige.
+5. Åpne filen, kopier alt innholdet og legg det inn i Railway under **Variables** som `YTDLP_COOKIES`.
+
+Cookiene varer vanligvis i uker til måneder. Når YouTube-lenker slutter å virke, gjentar du stegene.
+
+### B. Proxy (betalt, mest stabil)
+
+1. Kjøp en proxy av typen «residential» eller «static residential/ISP». Du får en adresse på formen `http://bruker:passord@vert:port`.
 2. Legg den inn under **Variables**: `YTDLP_PROXY=http://bruker:passord@vert:port`
-3. Valgfritt: `YTDLP_MAX_HEIGHT=720` halverer trafikken gjennom proxyen. Klippene blir litt mindre skarpe.
+3. Valgfritt: `YTDLP_MAX_HEIGHT=720` halverer trafikken. Klippene blir litt mindre skarpe.
 
-**Pris:** proxyer betales enten per GB (en 10 minutters video i 1080p er ofte 200–400 MB) eller per adresse per måned med fri trafikk. Ved jevn bruk er fast pris per adresse som regel billigst.
-
-**Vær klar over:** YouTubes vilkår forbyr nedlasting uten tillatelse, uansett metode. Brukerne bekrefter at de eier videoen eller har lov til å bruke den, men ansvaret for tjenesten er ditt.
+**Pris:** per GB (en 10 minutters video i 1080p er ofte 200–400 MB, i 720p omtrent halvparten) eller fast pris per adresse per måned med fri trafikk.
 
 ## Eget domene (valgfritt)
 

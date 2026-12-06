@@ -195,3 +195,31 @@ def test_download_uses_proxy_and_hides_it(tmp_path, monkeypatch):
     assert ei.value.__cause__ is None
     assert "upload the file" in ei.value.user_message
     assert "hemmelig" not in repr(s)
+
+
+def test_download_uses_cookies_and_removes_them(tmp_path, monkeypatch):
+    import base64
+
+    raw = ".youtube.com\tTRUE\t/\tTRUE\t0\tSID\themmelig"
+    seen = {}
+
+    class CookieYDL(FakeYDL):
+        def extract_info(self, url, download):
+            path = Path(self.opts["cookiefile"])
+            seen["path"] = path
+            seen["text"] = path.read_text()
+            seen["mode"] = path.stat().st_mode & 0o777
+            return super().extract_info(url, download)
+
+    from core.config import Settings
+
+    for value in (raw, base64.b64encode(raw.encode()).decode()):
+        monkeypatch.setenv("YTDLP_COOKIES", value)
+        s = Settings(_env_file=None)
+        FakeYDL.behaviour = "ok"
+        download_url("https://example.com/v", tmp_path / value[:4], s, ydl_factory=CookieYDL)
+        assert seen["text"].startswith("# Netscape HTTP Cookie File")
+        assert "SID\themmelig" in seen["text"]
+        assert seen["mode"] == 0o600
+        assert not seen["path"].exists()
+        assert "hemmelig" not in repr(s)

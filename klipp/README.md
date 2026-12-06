@@ -87,6 +87,7 @@ Alle innstillinger leses fra miljøvariabler (se `.env.example`, som dokumentere
 | `DEFAULT_SUBTITLE_STYLE` | `bold` | `bold`, `clean` eller `karaoke` |
 | `MAX_UPLOAD_MB`, `MAX_VIDEO_SECONDS` | 2048, 10 800 | Grenser for inndata |
 | `YTDLP_PROXY` | – | Proxy for nedlasting fra lenker, f.eks. `http://bruker:passord@vert:port`. Trengs ofte for YouTube fra skyservere |
+| `YTDLP_COOKIES` | – | Innholdet i en cookies.txt fra en egen YouTube-konto (rett eller base64). Gratis alternativ til proxy; se `docs/RAILWAY.md` |
 | `YTDLP_MAX_HEIGHT` | 1080 | Høyeste oppløsning som lastes ned fra lenker. 720 sparer proxy-trafikk |
 | `RETENTION_HOURS` | 48 | Filer slettes automatisk etter dette (Celery beat, hver time) |
 | `RENDER_CONCURRENCY`, `CELERY_CONCURRENCY`, `FFMPEG_THREADS` | 2, 2, 0 | Ytelse |

@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
+import contextlib
 import ipaddress
 import logging
+import shutil
 import socket
+import tempfile
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -188,6 +193,13 @@ def download_url(
     }
     if settings.ytdlp_proxy is not None:
         opts["proxy"] = settings.ytdlp_proxy.get_secret_value()
+    cookie_dir: str | None = None
+    if settings.ytdlp_cookies is not None:
+        cookie_dir = tempfile.mkdtemp(prefix="snipt-cookies-")
+        cookie_file = Path(cookie_dir) / "cookies.txt"
+        cookie_file.touch(mode=0o600)
+        cookie_file.write_text(_cookie_text(settings.ytdlp_cookies.get_secret_value()))
+        opts["cookiefile"] = str(cookie_file)
     factory = ydl_factory or yt_dlp.YoutubeDL
     try:
         with factory(opts) as ydl:
@@ -202,6 +214,9 @@ def download_url(
         if any(m in msg.lower() for m in _TRANSIENT_MARKERS):
             raise TransientDownloadError(msg) from None
         raise DownloadError(msg) from None
+    finally:
+        if cookie_dir is not None:
+            shutil.rmtree(cookie_dir, ignore_errors=True)
     if info is None:
         raise DownloadError("yt-dlp returnerte ingen info")
     files = sorted(
@@ -235,6 +250,17 @@ _BLOCKED_MARKERS = (
     "sign in to confirm",
     "http error 403",
 )
+
+
+def _cookie_text(value: str) -> str:
+    """Cookies i Netscape-format, limt inn rett eller som base64 (én linje)."""
+    value = value.strip()
+    if "\t" not in value:
+        with contextlib.suppress(binascii.Error, UnicodeDecodeError):
+            value = base64.b64decode(value, validate=True).decode("utf-8")
+    if not value.startswith("# "):
+        value = "# Netscape HTTP Cookie File\n" + value
+    return value + "\n"
 
 
 def _match_reason(msg: str) -> str | None:
