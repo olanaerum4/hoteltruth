@@ -116,6 +116,10 @@ som `.mp4`. De vises i telefonene på forsiden, i alfabetisk rekkefølge, og spi
 loop. Bruk bare klipp du har rettighetene til (eget opptak eller stock fra f.eks. Pexels).
 Uten filer vises de tegnede telefonene som før.
 
+Klippene som ligger der nå er fra Pexels (fri lisens, kreditering ikke påkrevd), kuttet til
+9:16 og med Snipt-teksting brent inn: pexels.com/video/4540101 (podkast),
+pexels.com/video/7914829 (gamer) og pexels.com/video/6617461 (vlogger).
+
 ## 5. Drift
 
 - **Sikkerhetskopi:** `make backup` lagrer databasen i `backups/`. Legg det i cron, for eksempel hver natt:
