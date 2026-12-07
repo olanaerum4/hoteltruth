@@ -146,3 +146,11 @@ def test_landing_sections_and_pricing_preview(client, monkeypatch, tmp_path):
         "/examples/b.mp4",
         "/examples/c.mp4",
     ]
+
+
+def test_pages_and_scripts_are_revalidated(client):
+    for path in ("/", "/login.html", "/app.js", "/styles.css"):
+        r = client.get(path)
+        assert r.status_code == 200, path
+        assert r.headers["cache-control"] == "no-cache", path
+    assert "no-cache" not in client.get("/favicon.svg").headers.get("cache-control", "")

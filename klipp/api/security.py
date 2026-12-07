@@ -31,6 +31,17 @@ DOCS_CSP = (
 )
 
 
+# Sider, skript og stilark sjekkes mot serveren hver gang (ETag gir raske 304-svar),
+# så en ny deploy vises med en gang i stedet for etter nettleserens egen gjetning.
+REVALIDATE_SUFFIXES = (".html", ".js", ".css")
+
+
+def _revalidate(path: str) -> bool:
+    return not path.startswith("/api/") and (
+        path.endswith("/") or path.endswith(REVALIDATE_SUFFIXES)
+    )
+
+
 class SecurityHeadersMiddleware:
     def __init__(self, app: ASGIApp, *, hsts: bool = False, frame_ancestors: str = "") -> None:
         self.app = app
@@ -48,7 +59,9 @@ class SecurityHeadersMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        csp = DOCS_CSP if scope.get("path", "").startswith("/api/docs") else self.page_csp
+        path = scope.get("path", "")
+        csp = DOCS_CSP if path.startswith("/api/docs") else self.page_csp
+        revalidate = _revalidate(path)
 
         async def wrapped(message: Message) -> None:
             if message["type"] == "http.response.start":
@@ -63,6 +76,8 @@ class SecurityHeadersMiddleware:
                 }
                 if not self.frame_ancestors:
                     extra[b"x-frame-options"] = b"DENY"
+                if revalidate:
+                    extra[b"cache-control"] = b"no-cache"
                 if self.hsts:
                     extra[b"strict-transport-security"] = b"max-age=31536000; includeSubDomains"
                 headers += [(k, v) for k, v in extra.items() if k not in present]
