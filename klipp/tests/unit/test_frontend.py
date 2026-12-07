@@ -166,3 +166,10 @@ def test_checkout_page_csp_allows_only_stripe(client):
     assert "frame-src https://js.stripe.com" in csp
     # resten av nettstedet slipper ikke inn Stripe
     assert "stripe" not in client.get("/").headers["content-security-policy"]
+
+
+def test_support_page(client):
+    r = client.get("/support.html")
+    assert r.status_code == 200 and "hello@sniptclips.com" in r.text
+    for page in ("/", "/terms.html", "/privacy.html", "/login.html", "/account.html"):
+        assert 'href="/support.html"' in client.get(page).text, page
