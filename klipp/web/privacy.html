@@ -22,7 +22,7 @@
     <ul>
       <li><strong>Videos you upload or link to</strong>, and the audio, transcript and clips made from them.</li>
       <li><strong>Technical data</strong>: IP address (for rate limiting and security) and server logs.</li>
-      <li><strong>Account data</strong>: your email address, a hashed password (we never see the password itself), your plan and how many minutes you've used.</li>
+      <li><strong>Account data</strong>: your email address, a hashed password if you use one (we never see the password itself), your plan and how many minutes you've used.</li>
       <li><strong>Payment data</strong>: handled by Stripe. We only store a customer ID and the status of your subscription, never card details.</li>
     </ul>
     <h2>Why</h2>
@@ -31,6 +31,7 @@
     <ul>
       <li><strong>AI providers</strong> for choosing moments and captions: Anthropic. They receive the transcript, and in visual mode a low-resolution copy of the video.</li>
       <li><strong>Stripe</strong> for payments, and our email provider for password reset emails.</li>
+      <li><strong>Google</strong>, if you choose "Continue with Google": we only receive your email address from Google.</li>
       <li><strong>Video download services</strong> (VidFetch, VidKraken) receive the YouTube link you paste so they can fetch the video for us. We delete the copy at VidFetch right after the download.</li>
       <li><strong>Pixabay</strong> receive short search words for stock footage, never your video.</li>
       <li><strong>Hosting</strong>: Railway, in the United States (US East).</li>

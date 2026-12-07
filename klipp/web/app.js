@@ -358,6 +358,13 @@ function initLogin() {
 
   getMe().then((me) => { if (me) location.replace(safeNext()); });
 
+  const params = new URLSearchParams(location.search);
+  getConfig().then((cfg) => {
+    if (!cfg || !cfg.google_login) return;
+    $("#google-btn").href = "/api/auth/google?next=" + encodeURIComponent(safeNext());
+    $("#google-box").hidden = false;
+  }).catch(() => {});
+
   function setMode(m) {
     mode = m;
     const signup = m === "signup";
@@ -377,6 +384,10 @@ function initLogin() {
   $("#tab-login").addEventListener("click", () => setMode("login"));
   $("#tab-signup").addEventListener("click", () => setMode("signup"));
   setMode(mode);
+  if (params.get("error") === "google") {
+    err.textContent = "Couldn't log in with Google. Try again, or use your email.";
+    err.hidden = false;
+  }
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -514,6 +525,14 @@ async function initAccount() {
       .catch(() => {});
   }
   manage.addEventListener("click", go("/api/billing/portal", manage));
+
+  if (!me.has_password) {
+    // Google-konto uten passord: bekreft med e-postadressen.
+    $("label[for=delete-password]").textContent = "Type your email address to confirm";
+    const field = $("#delete-password");
+    field.type = "email";
+    field.autocomplete = "off";
+  }
 
   $("#logout").addEventListener("click", async () => {
     await postJSON("/api/auth/logout").catch(() => {});

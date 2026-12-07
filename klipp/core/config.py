@@ -158,6 +158,10 @@ class Settings(BaseSettings):
     stripe_price_studio: str | None = None
     stripe_price_topup: str | None = None
 
+    # Innlogging med Google (OAuth-klient fra Google Cloud Console). Begge må være satt.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+
     # E-post (tilbakestilling av passord). Uten SMTP_HOST logges lenken i stedet.
     smtp_host: str | None = None
     smtp_port: int = 587
@@ -190,6 +194,8 @@ class Settings(BaseSettings):
         "stripe_price_pro",
         "stripe_price_topup",
         "stripe_price_studio",
+        "google_client_id",
+        "google_client_secret",
         "smtp_host",
         "smtp_user",
         "smtp_password",
@@ -228,6 +234,14 @@ class Settings(BaseSettings):
         if self.llm_fallback_backend is not None and self.llm_fallback_backend == self.llm_backend:
             raise ValueError("LLM_FALLBACK_BACKEND må være en annen leverandør enn LLM_BACKEND")
         return self
+
+    @property
+    def google_login_enabled(self) -> bool:
+        return (
+            self.accounts_enabled
+            and bool(self.google_client_id)
+            and self.google_client_secret is not None
+        )
 
     @property
     def billing_enabled(self) -> bool:

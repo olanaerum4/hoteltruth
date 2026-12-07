@@ -46,6 +46,17 @@ Sjekken bruker gratis kall (modellister og et søk) og bruker ingen tokens.
 
 Med `ACCOUNTS_ENABLED=true` må brukerne logge inn. De får en gratisplan med et visst antall minutter video per måned og kan oppgradere til Pro via Stripe. `make setup` spør om alt dette.
 
+**Google-innlogging (valgfritt), én gang:**
+
+1. Gå til <https://console.cloud.google.com>, lag et prosjekt (for eksempel «Snipt»).
+2. **APIs & Services → OAuth consent screen** (Google Auth Platform → Branding): appnavn «Snipt», support-e-post, logo hvis du vil, og lenker til `/privacy.html` og `/terms.html`. Brukertype **External**. Under **Audience** trykker du **Publish app**, ellers kan bare testbrukere logge inn. Med bare `openid` og `email` trengs ingen gjennomgang fra Google.
+3. **Clients → Create client → Web application**:
+   - Authorized JavaScript origins: `https://www.sniptclips.com`
+   - Authorized redirect URIs: `https://www.sniptclips.com/api/auth/google/callback`
+4. Kopier Client ID til `GOOGLE_CLIENT_ID` og Client secret til `GOOGLE_CLIENT_SECRET`.
+
+Knappen «Continue with Google» vises bare når begge er satt. Finnes det allerede en konto med samme e-post, logges brukeren inn på den. Nye Google-kontoer har ikke passord, men kan lage et med «Forgot password?».
+
 **Stripe, én gang:**
 
 1. Lag en konto på <https://dashboard.stripe.com>. Start i **testmodus** (`sk_test_…`), så du kan prøve med testkortet `4242 4242 4242 4242`.
