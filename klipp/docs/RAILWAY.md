@@ -51,6 +51,8 @@ Trykk **Update Variables**. Linjene med `${{…}}` kobler Snipt til databasen og
 | `STRIPE_SECRET_KEY=…`, `STRIPE_WEBHOOK_SECRET=…`, `STRIPE_PRICE_PRO=…`, `STRIPE_PRICE_STUDIO=…`, `STRIPE_PRICE_TOPUP=…` | Betaling (se «2b» i `LAUNCH.md`) |
 | `STRIPE_PUBLISHABLE_KEY=pk_…` | Betalingsskjemaet på `/checkout.html` (påkrevd for betaling) |
 | `RESEND_API_KEY=re_…`, `MAIL_FROM='Snipt <noreply@ditt-domene>'` | E-post for glemt passord via Resends HTTP-API. Railway sperrer utgående SMTP på små planer, så bruk dette i stedet for SMTP (med `SMTP_HOST=smtp.resend.com` brukes HTTP-API-et automatisk). |
+| `ANALYTICS_PROVIDER=plausible`, `ANALYTICS_SITE=sniptclips.com` | Besøkstall uten cookies (Plausible). For Umami: `ANALYTICS_PROVIDER=umami` og `ANALYTICS_SITE=<website-ID>`. Hendelser: Signup, Video submitted, Checkout opened, Upgraded, Minutes bought. |
+| `MAIL_REPLY_TO=hello@ditt-domene` | Svar på e-post fra Snipt går hit |
 | `GOOGLE_CLIENT_ID=…`, `GOOGLE_CLIENT_SECRET=…` | «Continue with Google» på innloggingssiden (se «Google-innlogging» i `LAUNCH.md`) |
 
 ## 6. Få en adresse

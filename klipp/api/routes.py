@@ -283,6 +283,7 @@ def public_config(settings: SettingsDep) -> dict[str, object]:
         "billing": settings.billing_enabled,
         "stripe_publishable": settings.stripe_publishable_key if settings.billing_enabled else None,
         "google_login": settings.google_login_enabled,
+        "analytics": settings.analytics,
         "plans": [plan_limits(settings, p).__dict__ for p in visible_plans(settings)],
         "examples": _example_clips(),
         "watermark_free_plan": settings.watermark_free_plan

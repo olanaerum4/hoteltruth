@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -29,6 +30,11 @@ log = logging.getLogger("klipp.api")
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 
+def _origin(url: str) -> str:
+    parts = urlparse(url)
+    return f"{parts.scheme}://{parts.netloc}"
+
+
 def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
@@ -45,6 +51,7 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
         SecurityHeadersMiddleware,
         hsts=settings.public_base_url.startswith("https://"),
         frame_ancestors=settings.frame_ancestors,
+        analytics_origin=_origin(settings.analytics["src"]) if settings.analytics else "",
     )
     app.add_middleware(CsrfMiddleware, trusted_hosts=settings.trusted_origin_hosts)
     app.include_router(router)

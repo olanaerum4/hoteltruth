@@ -56,8 +56,25 @@ def _revalidate(path: str) -> bool:
     )
 
 
+def _allow_origin(csp: str, origin: str) -> str:
+    """Legger en ekstra opprinnelse til script-src og connect-src."""
+    parts = []
+    for directive in csp.split("; "):
+        if directive.startswith(("script-src ", "connect-src ")):
+            directive = f"{directive} {origin}"
+        parts.append(directive)
+    return "; ".join(parts)
+
+
 class SecurityHeadersMiddleware:
-    def __init__(self, app: ASGIApp, *, hsts: bool = False, frame_ancestors: str = "") -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        *,
+        hsts: bool = False,
+        frame_ancestors: str = "",
+        analytics_origin: str = "",
+    ) -> None:
         self.app = app
         self.hsts = hsts
         # Nettsteder som får vise siden i en ramme (f.eks. https://huggingface.co).
@@ -69,6 +86,10 @@ class SecurityHeadersMiddleware:
             ancestors = f"frame-ancestors 'self' {self.frame_ancestors}"
             self.page_csp = CSP.replace("frame-ancestors 'none'", ancestors)
             self.checkout_csp = CHECKOUT_CSP.replace("frame-ancestors 'none'", ancestors)
+        # Analyseskriptet (Plausible/Umami) får lastes og sende hendelser, og ingenting annet.
+        if analytics_origin:
+            self.page_csp = _allow_origin(self.page_csp, analytics_origin)
+            self.checkout_csp = _allow_origin(self.checkout_csp, analytics_origin)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":

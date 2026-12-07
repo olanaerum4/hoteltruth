@@ -188,3 +188,29 @@ def test_robots_sitemap_and_share_tags(client, migrated_settings):
     page = client.get("/").text
     assert 'property="og:image"' in page and 'name="twitter:card"' in page
     assert client.get("/og.png").headers["content-type"] == "image/png"
+
+
+def test_analytics_off_by_default(client):
+    assert client.get("/api/config").json()["analytics"] is None
+    assert "plausible" not in client.get("/").headers["content-security-policy"]
+
+
+def test_analytics_plausible(migrated_settings, dispatcher):
+    from fastapi.testclient import TestClient
+
+    from api.main import create_app
+
+    s = migrated_settings.model_copy(
+        update={"analytics_provider": "plausible", "analytics_site": "sniptclips.com"}
+    )
+    c = TestClient(create_app(s, dispatcher=dispatcher))
+    assert c.get("/api/config").json()["analytics"] == {
+        "provider": "plausible",
+        "site": "sniptclips.com",
+        "src": "https://plausible.io/js/script.js",
+    }
+    for path in ("/", "/checkout.html"):
+        csp = c.get(path).headers["content-security-policy"]
+        assert "script-src 'self'" in csp and "https://plausible.io" in csp.split("script-src")[1]
+        assert "https://plausible.io" in csp.split("connect-src")[1].split(";")[0]
+    assert "/analytics.js" in c.get("/app.js").text

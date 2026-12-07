@@ -1,4 +1,5 @@
 // Snipt frontend – no build step, no dependencies.
+import { initAnalytics, track } from "/analytics.js";
 
 const STEP_LABELS = {
   queued: "Queued",
@@ -45,7 +46,11 @@ async function api(path, options = {}) {
 
 let configPromise = null;
 let mePromise = null;
-const getConfig = () => (configPromise ??= api("/api/config"));
+const getConfig = () =>
+  (configPromise ??= api("/api/config").then((cfg) => {
+    initAnalytics(cfg);
+    return cfg;
+  }));
 // null = ikke innlogget (eller kontoer er av)
 const getMe = () => (mePromise ??= getConfig().then((cfg) => (cfg.accounts ? api("/api/me").catch(() => null) : null)));
 
@@ -179,6 +184,7 @@ function initLanding() {
       let body = null;
       try { body = JSON.parse(xhr.responseText); } catch { /* ignorer */ }
       if (xhr.status >= 200 && xhr.status < 300 && body?.id) {
+        track("Video submitted");
         window.location.href = `/job.html?id=${encodeURIComponent(body.id)}`;
         return;
       }
@@ -403,6 +409,7 @@ function initLogin() {
     btn.disabled = true;
     try {
       await postJSON(mode === "signup" ? "/api/auth/register" : "/api/auth/login", { email, password });
+      if (mode === "signup") track("Signup", { method: "email" });
       location.href = safeNext();
     } catch (ex) {
       err.textContent = ex.message;
@@ -457,8 +464,14 @@ async function initAccount() {
   $("#account-loading").hidden = true;
   $("#account").hidden = false;
   const params = new URLSearchParams(location.search);
-  if (params.has("upgraded")) $("#upgraded").hidden = false;
-  if (params.has("topup")) $("#topped-up").hidden = false;
+  if (params.has("upgraded")) {
+    $("#upgraded").hidden = false;
+    track("Upgraded", { plan: me.plan.name });
+  }
+  if (params.has("topup")) {
+    $("#topped-up").hidden = false;
+    track("Minutes bought");
+  }
 
   $("#acc-email").textContent = me.email;
   $("#acc-plan").textContent = me.plan.label;

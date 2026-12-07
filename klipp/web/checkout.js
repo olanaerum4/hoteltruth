@@ -1,5 +1,7 @@
 // Betalingssiden: Stripes innebygde betalingsskjema (Checkout, ui_mode "form").
 // Serveren lager Checkout-økten og gir oss bare client_secret; kortdata går rett til Stripe.
+import { initAnalytics, track } from "/analytics.js";
+
 const $ = (sel) => document.querySelector(sel);
 
 const PRODUCTS = {
@@ -114,7 +116,11 @@ async function main() {
   const product = PRODUCTS[what];
   if (!product) return showError("Unknown product. Go back to your account and try again.");
   const cfg = await request("/api/config").catch(() => null);
-  if (cfg) renderOrder(cfg, what);
+  if (cfg) {
+    renderOrder(cfg, what);
+    initAnalytics(cfg);
+    track("Checkout opened", { product: what });
+  }
   if (!cfg?.billing || !cfg.stripe_publishable) {
     return showError("Payments are not available right now. Please try again later.");
   }
