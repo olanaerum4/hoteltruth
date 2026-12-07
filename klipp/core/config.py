@@ -82,6 +82,11 @@ class Settings(BaseSettings):
     ytdlp_cookies: SecretStr | None = None
     # Vid Kraken (betalt API) henter YouTube-videoer forbi botsjekken. Med nøkkel
     # brukes det først for YouTube-lenker; yt-dlp er reserve.
+    # VidFetch (https://www.vidfetch.dev): betalt API, 1 GB gratis i måneden. Prøves
+    # først for YouTube-lenker; deretter Vid Kraken (hvis satt) og til slutt yt-dlp.
+    vidfetch_api_key: SecretStr | None = None
+    vidfetch_base_url: str = "https://api.vidfetch.dev"
+    vidfetch_timeout_seconds: float = Field(default=900, gt=0)
     vidkraken_api_key: SecretStr | None = None
     vidkraken_base_url: str = "https://vidkraken.com/api/v2"
     vidkraken_timeout_seconds: float = Field(default=900, gt=0)
@@ -190,6 +195,7 @@ class Settings(BaseSettings):
         "smtp_password",
         "ytdlp_proxy",
         "ytdlp_cookies",
+        "vidfetch_api_key",
         "vidkraken_api_key",
         mode="before",
     )

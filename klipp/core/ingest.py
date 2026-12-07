@@ -166,11 +166,23 @@ def download_url(
 ) -> DownloadResult:
     """Laster ned til `dest_dir/source.<ext>`.
 
-    YouTube-lenker går via Vid Kraken når nøkkelen er satt; er Vid Kraken
-    utilgjengelig (nøkkel, kvote, nede), brukes yt-dlp som reserve.
+    YouTube-lenker går via VidFetch og/eller Vid Kraken når nøklene er satt, i den
+    rekkefølgen. Er en tjeneste utilgjengelig (nøkkel, kvote, kapasitet, nede),
+    prøves neste, og til slutt yt-dlp.
     """
-    from core import vidkraken
+    from core import vidfetch, vidkraken
 
+    if settings.vidfetch_api_key is not None and vidkraken.is_youtube(url):
+        try:
+            path, title = vidfetch.download(url, dest_dir, settings, client=http_client)
+            return DownloadResult(path=path, title=title)
+        except vidfetch.VidFetchUnavailable as exc:
+            log.warning("VidFetch utilgjengelig (%s); prøver neste nedlaster", exc)
+        except TransientDownloadError as exc:
+            # Med Vid Kraken som reserve prøver vi den med en gang i stedet for å vente.
+            if settings.vidkraken_api_key is None:
+                raise
+            log.warning("VidFetch feilet midlertidig (%s); prøver Vid Kraken", exc.detail)
     if settings.vidkraken_api_key is not None and vidkraken.is_youtube(url):
         try:
             path, title = vidkraken.download(url, dest_dir, settings, client=http_client)
