@@ -193,6 +193,13 @@ class FakeStripe:
     def __init__(self) -> None:
         self.checkouts: list[dict[str, Any]] = []
         self.portals: list[str] = []
+        # Abonnementer slik Stripe ser dem nå. Mangler et, brukes hendelsen som den er.
+        self.subscriptions: dict[str, dict[str, Any]] = {}
+
+    def get_subscription(self, subscription_id: str) -> dict[str, Any]:
+        if subscription_id not in self.subscriptions:
+            raise billing.BillingError("ukjent abonnement")
+        return self.subscriptions[subscription_id]
 
     def create_checkout(self, **kw: Any) -> str:
         self.checkouts.append(kw)
@@ -850,3 +857,60 @@ def test_free_plan_watermark(app):
         user.plan = Plan.PRO
         s.flush()
         assert _watermark_settings(s, settings, user.id).watermark is False
+
+
+def test_late_stale_event_does_not_revive_plan(app, stripe):
+    """En gammel «active»-hendelse som kommer etter oppsigelsen skal ikke gi Pro igjen."""
+    c = new_client(app)
+    signup(c)
+    with session_scope(app.state.settings.database_url) as s:
+        user = repo.get_user_by_email(s, "ola@example.com")
+        assert user is not None
+        user.stripe_customer_id = "cus_9"
+    stale = {
+        "id": "sub_9",
+        "customer": "cus_9",
+        "status": "active",
+        "items": {"data": [{"price": {"id": "price_pro"}}]},
+    }
+    stripe.subscriptions["sub_9"] = {**stale, "status": "canceled"}
+    _webhook(c, {"id": "evt_9", "type": "customer.subscription.updated", "data": {"object": stale}})
+    assert c.get("/api/me").json()["plan"]["name"] == "free"
+    stripe.subscriptions["sub_9"] = stale
+    _webhook(
+        c, {"id": "evt_10", "type": "customer.subscription.updated", "data": {"object": stale}}
+    )
+    assert c.get("/api/me").json()["plan"]["name"] == "pro"
+
+
+def test_checkout_options_sent_to_stripe():
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"url": "https://checkout.stripe.com/c/1", "id": "sub_1"})
+
+    client = billing.StripeClient(
+        "sk_test_x", http=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    kw: dict[str, Any] = {
+        "price_id": "price_topup",
+        "user_id": 5,
+        "email": "a@b.no",
+        "customer_id": "cus_1",
+        "success_url": "https://s/ok",
+        "cancel_url": "https://s/no",
+    }
+    client.create_checkout(**kw, topup=True, terms_url="https://s/terms.html", automatic_tax=True)
+    client.create_checkout(**kw)
+    first = dict(httpx.QueryParams(seen[0].content.decode()))
+    assert first["invoice_creation[enabled]"] == "true"
+    assert "https://s/terms.html" in first["custom_text[submit][message]"]
+    assert first["automatic_tax[enabled]"] == "true"
+    assert first["customer_update[address]"] == "auto"
+    second = dict(httpx.QueryParams(seen[1].content.decode()))
+    assert "automatic_tax[enabled]" not in second and "custom_text[submit][message]" not in second
+    keys = {r.headers["idempotency-key"] for r in seen}
+    assert len(keys) == 2  # ny nøkkel per økt
+    assert client.get_subscription("sub_1")["id"] == "sub_1"
+    assert seen[2].method == "GET" and seen[2].url.path == "/v1/subscriptions/sub_1"

@@ -157,6 +157,8 @@ class Settings(BaseSettings):
     stripe_price_pro: str | None = None
     stripe_price_studio: str | None = None
     stripe_price_topup: str | None = None
+    # Stripe Tax: beregner moms i Checkout. Slå på først når Stripe Tax er satt opp i dashbordet.
+    stripe_automatic_tax: bool = False
 
     # Innlogging med Google (OAuth-klient fra Google Cloud Console). Begge må være satt.
     google_client_id: str | None = None

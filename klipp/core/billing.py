@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Any
 
@@ -38,15 +39,36 @@ class StripeClient:
         return self.http
 
     def _post(self, path: str, data: dict[str, str]) -> dict[str, Any]:
+        # Idempotency-Key: et nytt forsøk etter et nettverksbrudd lager ikke en ekstra økt.
+        return self._request(
+            "POST", path, data=data, headers={"Idempotency-Key": str(uuid.uuid4())}
+        )
+
+    def _get(self, path: str) -> dict[str, Any]:
+        return self._request("GET", path)
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        data: dict[str, str] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
         try:
-            r = self._client().post(
+            r = self._client().request(
+                method,
                 f"{API}{path}",
                 data=data,
+                headers=headers,
                 auth=(self.secret_key, ""),
             )
         except httpx.HTTPError as exc:
             raise BillingError(f"stripe utilgjengelig: {exc}") from exc
-        body: dict[str, Any] = r.json() if r.content else {}
+        try:
+            body: dict[str, Any] = r.json() if r.content else {}
+        except ValueError as exc:
+            raise BillingError(f"stripe {r.status_code}: ugyldig svar") from exc
         if r.status_code >= 400:
             msg = (body.get("error") or {}).get("message", r.text[:200])
             raise BillingError(f"stripe {r.status_code}: {msg}")
@@ -63,6 +85,8 @@ class StripeClient:
         cancel_url: str,
         topup: bool = False,
         plan: str = "pro",
+        terms_url: str = "",
+        automatic_tax: bool = False,
     ) -> str:
         """Abonnement (Pro), eller engangskjøp av ekstraminutter med `topup=True`."""
         data = {
@@ -74,9 +98,27 @@ class StripeClient:
             "cancel_url": cancel_url,
             "allow_promotion_codes": "true",
             "metadata[kind]": "topup" if topup else "subscription",
+            # Vises over betalingsknappen: vilkår og at tjenesten starter med en gang
+            # (angrerett for digitale tjenester, se vilkårene punkt 8).
+            "custom_text[submit][message]": (
+                f"By paying you agree to the terms at {terms_url}. "
+                "Your minutes are available right away."
+            )
+            if terms_url
+            else "",
         }
+        if not data["custom_text[submit][message]"]:
+            del data["custom_text[submit][message]"]
+        if automatic_tax:
+            data["automatic_tax[enabled]"] = "true"
+            data["billing_address_collection"] = "required"
+            if customer_id:
+                data["customer_update[address]"] = "auto"
+                data["customer_update[name]"] = "auto"
         if topup:
             data["payment_intent_data[metadata][user_id]"] = str(user_id)
+            # Kvittering som faktura (PDF) også for engangskjøp, som abonnementene har.
+            data["invoice_creation[enabled]"] = "true"
         else:
             data["subscription_data[metadata][user_id]"] = str(user_id)
             data["metadata[plan]"] = plan
@@ -85,6 +127,10 @@ class StripeClient:
         else:
             data["customer_email"] = email
         return str(self._post("/checkout/sessions", data)["url"])
+
+    def get_subscription(self, subscription_id: str) -> dict[str, Any]:
+        """Nåværende tilstand. Webhooks kan komme i feil rekkefølge, så den ferskeste vinner."""
+        return self._get(f"/subscriptions/{subscription_id}")
 
     def create_portal(self, *, customer_id: str, return_url: str) -> str:
         body = self._post(

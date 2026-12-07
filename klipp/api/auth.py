@@ -449,6 +449,8 @@ def checkout(
         success_url=f"{base}/account.html?upgraded=1",
         cancel_url=f"{base}/account.html",
         plan=plan,
+        terms_url=f"{base}/terms.html",
+        automatic_tax=settings.stripe_automatic_tax,
     )
     return {"url": url}
 
@@ -471,6 +473,8 @@ def buy_minutes(request: Request, user: RequiredUserDep, settings: SettingsDep) 
         success_url=f"{base}/account.html?topup=1",
         cancel_url=f"{base}/account.html",
         topup=True,
+        terms_url=f"{base}/terms.html",
+        automatic_tax=settings.stripe_automatic_tax,
     )
     return {"url": url}
 
@@ -531,11 +535,30 @@ async def webhook(request: Request, settings: SettingsDep, db: DbDep) -> dict[st
     except billing.BillingError as exc:
         log.warning("rejected stripe webhook", extra={"detail": exc.detail})
         raise HTTPException(status_code=400, detail="Invalid signature.") from exc
-    handle_event(db, event, settings)
+    handle_event(db, event, settings, stripe=_stripe(request, settings))
     return {"received": True}
 
 
-def handle_event(db: Session, event: dict[str, Any], settings: Settings) -> None:
+def _latest_subscription(
+    obj: dict[str, Any], kind: str, stripe: billing.StripeClient | None
+) -> dict[str, Any]:
+    """Henter abonnementet på nytt, så en gammel hendelse som kommer sent ikke vinner."""
+    if stripe is None or kind == "customer.subscription.deleted" or not obj.get("id"):
+        return obj
+    try:
+        fresh = stripe.get_subscription(str(obj["id"]))
+    except billing.BillingError as exc:
+        log.warning("could not refresh subscription", extra={"detail": exc.detail})
+        return obj
+    return fresh if fresh.get("id") == obj.get("id") else obj
+
+
+def handle_event(
+    db: Session,
+    event: dict[str, Any],
+    settings: Settings,
+    stripe: billing.StripeClient | None = None,
+) -> None:
     kind = event.get("type", "")
     obj: dict[str, Any] = (event.get("data") or {}).get("object") or {}
     if kind == "checkout.session.completed":
@@ -574,7 +597,7 @@ def handle_event(db: Session, event: dict[str, Any], settings: Settings) -> None
         if user is None:
             log.warning("subscription for unknown customer", extra={"event": event.get("id")})
             return
-        apply_subscription(user, obj, settings)
+        apply_subscription(user, _latest_subscription(obj, kind, stripe), settings)
         if kind == "customer.subscription.deleted":
             user.plan = Plan.FREE
         log.info(
