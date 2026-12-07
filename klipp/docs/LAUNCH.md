@@ -131,7 +131,7 @@ pexels.com/video/7914829 (gamer) og pexels.com/video/6617461 (vlogger).
 
 ## 6. Før du åpner for publikum
 
-- [ ] Fyll ut `web/terms.html` og `web/privacy.html`. Alt i [KLAMMER] må erstattes, og malene bør leses av en jurist.
+- [x] `web/terms.html` og `web/privacy.html` er fylt ut (SniptClips, hello@sniptclips.com). Legg til org.nr. når et ENK er registrert, og la gjerne en jurist lese dem.
 - [ ] Sjekk databehandleravtalene hos LLM-leverandørene du bruker. Transkripsjonen sendes dit, og i visuell modus også en lavoppløst kopi av videoen.
 - [ ] Ta stilling til nedlasting fra YouTube og andre plattformer. Det kan bryte plattformens vilkår, også for offentlige videoer. Opplasting av egne filer er alltid trygt.
 - [ ] Sett brukergrenser hos LLM-leverandørene (se steg 1).
