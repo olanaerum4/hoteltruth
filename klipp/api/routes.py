@@ -281,8 +281,13 @@ def public_config(settings: SettingsDep) -> dict[str, object]:
         "visual_max_minutes": int(settings.visual_max_minutes),
         "accounts": settings.accounts_enabled,
         "billing": settings.billing_enabled,
+        "stripe_publishable": settings.stripe_publishable_key if settings.billing_enabled else None,
+        "google_login": settings.google_login_enabled,
         "plans": [plan_limits(settings, p).__dict__ for p in visible_plans(settings)],
         "examples": _example_clips(),
+        "watermark_free_plan": settings.watermark_free_plan
+        and settings.accounts_enabled
+        and not settings.watermark,
         "topup": {"minutes": settings.topup_minutes, "price_label": settings.topup_price_label}
         if settings.topup_enabled
         else None,

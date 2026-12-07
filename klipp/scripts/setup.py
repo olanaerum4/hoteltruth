@@ -126,6 +126,10 @@ def setup_accounts(values: dict[str, str]) -> None:
         entered = getpass.getpass(f"{label} ({state}): ").strip()
         if entered:
             values[key] = entered
+    values["STRIPE_PUBLISHABLE_KEY"] = ask(
+        "Stripe publishable key (pk_live_… eller pk_test_…)",
+        values.get("STRIPE_PUBLISHABLE_KEY", ""),
+    )
     values["STRIPE_PRICE_PRO"] = ask(
         "Pris-ID for Pro (price_…)", values.get("STRIPE_PRICE_PRO", "")
     )
@@ -318,7 +322,12 @@ def check() -> int:
     if values.get("ACCOUNTS_ENABLED", "").lower() == "true":
         missing = [
             k
-            for k in ("STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_PRO")
+            for k in (
+                "STRIPE_SECRET_KEY",
+                "STRIPE_WEBHOOK_SECRET",
+                "STRIPE_PUBLISHABLE_KEY",
+                "STRIPE_PRICE_PRO",
+            )
             if not values.get(k)
         ]
         if missing:

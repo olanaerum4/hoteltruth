@@ -3,7 +3,7 @@ FROM python:3.12-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH="/opt/venv/bin:$PATH" \
-    FACE_MODEL_PATH=/data/models/blaze_face_short_range.tflite \
+    FACE_MODEL_PATH=/data/models/blaze_face_full_range.tflite \
     EMOJI_FONT_PATH=/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf
 
 RUN apt-get update \

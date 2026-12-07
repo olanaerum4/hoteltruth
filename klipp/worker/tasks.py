@@ -10,7 +10,7 @@ from typing import Any
 from celery import Task
 
 from core import metrics
-from core.accounts import allowed_seconds, plan_limits
+from core.accounts import allowed_seconds, plan_limits, watermarked
 from core.config import Settings, get_settings
 from core.errors import KlippError, RenderError
 from core.ingest import find_source
@@ -43,13 +43,25 @@ def _fail(settings: Settings, job_id: str, code: str, message: str) -> None:
     metrics.JOBS_FINISHED.labels(status="failed").inc()
 
 
+def _watermark_settings(s: Any, settings: Settings, user_id: int | None) -> Settings:
+    """Gratisbrukere får et lite «snipt»-merke på klippene. Betalende slipper."""
+    if settings.watermark or not settings.accounts_enabled:
+        return settings
+    user = s.get(User, user_id) if user_id else None
+    if not watermarked(settings, user.plan if user else None):
+        return settings
+    return settings.model_copy(update={"watermark": True})
+
+
 def _settings_for_user(s: Any, settings: Settings, job: Job) -> Settings:
-    """Med kontoer: begrens videolengden til det brukeren har igjen av kvoten."""
+    """Med kontoer: begrens videolengden til det brukeren har igjen av kvoten, og
+    legg på vannmerke for gratisbrukere."""
     if not settings.accounts_enabled or job.user_id is None:
         return settings
     user = s.get(User, job.user_id)
     if user is None:
         return settings
+    settings = _watermark_settings(s, settings, user.id)
     limits = plan_limits(settings, user.plan)
     allowed = allowed_seconds(
         settings,
@@ -176,6 +188,9 @@ def rerender(job_id: str, index: int, style: str, settings: Settings) -> bool:
                     return False
                 edits = ClipEdits.from_json(clip.edits)
                 start, end = trim_bounds(edits, clip.start, clip.end)
+                job = repo.get_job(s, job_id)
+                # Planen sjekkes på nytt: oppgraderer man, forsvinner merket ved neste lagring.
+                settings = _watermark_settings(s, settings, job.user_id if job else None)
                 spec = ClipSpec(
                     index=index,
                     start=start,

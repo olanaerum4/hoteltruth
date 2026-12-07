@@ -46,6 +46,17 @@ Sjekken bruker gratis kall (modellister og et søk) og bruker ingen tokens.
 
 Med `ACCOUNTS_ENABLED=true` må brukerne logge inn. De får en gratisplan med et visst antall minutter video per måned og kan oppgradere til Pro via Stripe. `make setup` spør om alt dette.
 
+**Google-innlogging (valgfritt), én gang:**
+
+1. Gå til <https://console.cloud.google.com>, lag et prosjekt (for eksempel «Snipt»).
+2. **APIs & Services → OAuth consent screen** (Google Auth Platform → Branding): appnavn «Snipt», support-e-post, logo hvis du vil, og lenker til `/privacy.html` og `/terms.html`. Brukertype **External**. Under **Audience** trykker du **Publish app**, ellers kan bare testbrukere logge inn. Med bare `openid` og `email` trengs ingen gjennomgang fra Google.
+3. **Clients → Create client → Web application**:
+   - Authorized JavaScript origins: `https://www.sniptclips.com`
+   - Authorized redirect URIs: `https://www.sniptclips.com/api/auth/google/callback`
+4. Kopier Client ID til `GOOGLE_CLIENT_ID` og Client secret til `GOOGLE_CLIENT_SECRET`.
+
+Knappen «Continue with Google» vises bare når begge er satt. Finnes det allerede en konto med samme e-post, logges brukeren inn på den. Nye Google-kontoer har ikke passord, men kan lage et med «Forgot password?».
+
 **Stripe, én gang:**
 
 1. Lag en konto på <https://dashboard.stripe.com>. Start i **testmodus** (`sk_test_…`), så du kan prøve med testkortet `4242 4242 4242 4242`.
@@ -54,7 +65,7 @@ Med `ACCOUNTS_ENABLED=true` må brukerne logge inn. De får en gratisplan med et
    - Gjør det samme for «Snipt Studio» (for eksempel 34,90 $) og kopier pris-ID-en til `STRIPE_PRICE_STUDIO`.
    - **Når tilbudet er over:** lag en ny Pro-pris på 15 $ og sett `STRIPE_PRICE_PRO=price_ny,price_gammel`. Nye kunder betaler 15 $, mens de som kjøpte på tilbud beholder 9 $ og fortsatt får Pro. Fjern `PLAN_PRO_REGULAR_PRICE_LABEL` og sett `PLAN_PRO_PRICE_LABEL='$15 / month'`.
    **Ekstraminutter (valgfritt):** Add product → «100 ekstra minutter», **engangspris** (One-off, for eksempel 3 $). Kopier pris-ID-en til `STRIPE_PRICE_TOPUP`. Pro-brukere får da en knapp på kontosiden.
-3. **API-nøkkel:** Developers → API keys → Secret key → `STRIPE_SECRET_KEY`.
+3. **API-nøkler:** Developers → API keys → Secret key → `STRIPE_SECRET_KEY`, og Publishable key (`pk_…`) → `STRIPE_PUBLISHABLE_KEY`. Betalingsskjemaet på `/checkout.html` trenger begge.
 4. **Webhook:** Developers → Webhooks → Add endpoint
    - URL: `https://<domene>/api/billing/webhook`
    - Hendelser: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
@@ -131,7 +142,7 @@ pexels.com/video/7914829 (gamer) og pexels.com/video/6617461 (vlogger).
 
 ## 6. Før du åpner for publikum
 
-- [ ] Fyll ut `web/terms.html` og `web/privacy.html`. Alt i [KLAMMER] må erstattes, og malene bør leses av en jurist.
+- [x] `web/terms.html` og `web/privacy.html` er fylt ut (SniptClips, hello@sniptclips.com). Legg til org.nr. når et ENK er registrert, og la gjerne en jurist lese dem.
 - [ ] Sjekk databehandleravtalene hos LLM-leverandørene du bruker. Transkripsjonen sendes dit, og i visuell modus også en lavoppløst kopi av videoen.
 - [ ] Ta stilling til nedlasting fra YouTube og andre plattformer. Det kan bryte plattformens vilkår, også for offentlige videoer. Opplasting av egne filer er alltid trygt.
 - [ ] Sett brukergrenser hos LLM-leverandørene (se steg 1).

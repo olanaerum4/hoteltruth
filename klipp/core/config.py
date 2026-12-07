@@ -82,6 +82,11 @@ class Settings(BaseSettings):
     ytdlp_cookies: SecretStr | None = None
     # Vid Kraken (betalt API) henter YouTube-videoer forbi botsjekken. Med nøkkel
     # brukes det først for YouTube-lenker; yt-dlp er reserve.
+    # VidFetch (https://www.vidfetch.dev): betalt API, 1 GB gratis i måneden. Prøves
+    # først for YouTube-lenker; deretter Vid Kraken (hvis satt) og til slutt yt-dlp.
+    vidfetch_api_key: SecretStr | None = None
+    vidfetch_base_url: str = "https://api.vidfetch.dev"
+    vidfetch_timeout_seconds: float = Field(default=900, gt=0)
     vidkraken_api_key: SecretStr | None = None
     vidkraken_base_url: str = "https://vidkraken.com/api/v2"
     vidkraken_timeout_seconds: float = Field(default=900, gt=0)
@@ -99,7 +104,7 @@ class Settings(BaseSettings):
     default_subtitle_style: SubtitleStyleName = "bold"
     # face = følg ansiktet (MediaPipe), center = alltid midt i bildet
     crop_mode: Literal["face", "center"] = "face"
-    face_model_path: Path = Path("./data/models/blaze_face_short_range.tflite")
+    face_model_path: Path = Path("./data/models/blaze_face_full_range.tflite")
     # Fargede nøkkelord og emojier valgt av AI-redaktøren (ett ekstra, billig LLM-kall)
     caption_extras: bool = True
     emoji_font_path: Path = Path("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf")
@@ -109,6 +114,10 @@ class Settings(BaseSettings):
     pexels_api_key: SecretStr | None = None
     pixabay_api_key: SecretStr | None = None
     subtitle_font: str = "DejaVu Sans"
+    # Lite «snipt»-merke i hjørnet av klippene. `watermark` gjelder alle (f.eks. åpen
+    # tjeneste uten kontoer); `watermark_free_plan` gjelder bare gratisbrukere.
+    watermark: bool = False
+    watermark_free_plan: bool = True
 
     # Lagring
     storage_backend: Literal["local"] = "local"
@@ -148,6 +157,12 @@ class Settings(BaseSettings):
     stripe_price_pro: str | None = None
     stripe_price_studio: str | None = None
     stripe_price_topup: str | None = None
+    # Publiserbar nøkkel (pk_…) for Stripe.js i det innebygde betalingsskjemaet. Ikke hemmelig.
+    stripe_publishable_key: str | None = None
+
+    # Innlogging med Google (OAuth-klient fra Google Cloud Console). Begge må være satt.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
 
     # E-post (tilbakestilling av passord). Uten SMTP_HOST logges lenken i stedet.
     smtp_host: str | None = None
@@ -181,11 +196,15 @@ class Settings(BaseSettings):
         "stripe_price_pro",
         "stripe_price_topup",
         "stripe_price_studio",
+        "stripe_publishable_key",
+        "google_client_id",
+        "google_client_secret",
         "smtp_host",
         "smtp_user",
         "smtp_password",
         "ytdlp_proxy",
         "ytdlp_cookies",
+        "vidfetch_api_key",
         "vidkraken_api_key",
         mode="before",
     )
@@ -220,12 +239,21 @@ class Settings(BaseSettings):
         return self
 
     @property
+    def google_login_enabled(self) -> bool:
+        return (
+            self.accounts_enabled
+            and bool(self.google_client_id)
+            and self.google_client_secret is not None
+        )
+
+    @property
     def billing_enabled(self) -> bool:
         return (
             self.accounts_enabled
             and self.stripe_secret_key is not None
             and self.stripe_webhook_secret is not None
             and bool(self.stripe_price_pro)
+            and bool(self.stripe_publishable_key)
         )
 
     def price_ids(self, plan: str) -> list[str]:

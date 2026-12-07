@@ -88,7 +88,8 @@ Alle innstillinger leses fra miljøvariabler (se `.env.example`, som dokumentere
 | `OUTPUT_WIDTH` × `OUTPUT_HEIGHT` | 1080 × 1920 | Utdataoppløsning |
 | `DEFAULT_SUBTITLE_STYLE` | `bold` | `bold`, `clean` eller `karaoke` |
 | `MAX_UPLOAD_MB`, `MAX_VIDEO_SECONDS` | 2048, 10 800 | Grenser for inndata |
-| `VIDKRAKEN_API_KEY` | – | Vid Kraken (betalt API, gratis prøve) henter YouTube-videoer forbi botsjekken. Brukes først for YouTube-lenker; yt-dlp er reserve |
+| `VIDFETCH_API_KEY` | – | VidFetch (betalt API, 1 GB gratis i måneden) henter YouTube-videoer forbi botsjekken. Prøves først for YouTube-lenker |
+| `VIDKRAKEN_API_KEY` | – | Vid Kraken (betalt API, gratis prøve) henter YouTube-videoer forbi botsjekken. Brukes etter VidFetch; yt-dlp er siste reserve |
 | `YTDLP_PROXY` | – | Proxy for nedlasting fra lenker, f.eks. `http://bruker:passord@vert:port`. Trengs ofte for YouTube fra skyservere |
 | `YTDLP_COOKIES` | – | Innholdet i en cookies.txt fra en egen YouTube-konto (rett eller base64). Gratis alternativ til proxy; se `docs/RAILWAY.md` |
 | `YTDLP_MAX_HEIGHT` | 1080 | Høyeste oppløsning som lastes ned fra lenker. 720 sparer proxy-trafikk |

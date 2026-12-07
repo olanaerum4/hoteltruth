@@ -49,6 +49,8 @@ Trykk **Update Variables**. Linjene med `${{…}}` kobler Snipt til databasen og
 | `PEXELS_API_KEY=…` | B-roll fra stockvideo (gratis) |
 | `ACCOUNTS_ENABLED=true` | Innlogging, kvoter og gratisplan |
 | `STRIPE_SECRET_KEY=…`, `STRIPE_WEBHOOK_SECRET=…`, `STRIPE_PRICE_PRO=…`, `STRIPE_PRICE_STUDIO=…`, `STRIPE_PRICE_TOPUP=…` | Betaling (se «2b» i `LAUNCH.md`) |
+| `STRIPE_PUBLISHABLE_KEY=pk_…` | Betalingsskjemaet på `/checkout.html` (påkrevd for betaling) |
+| `GOOGLE_CLIENT_ID=…`, `GOOGLE_CLIENT_SECRET=…` | «Continue with Google» på innloggingssiden (se «Google-innlogging» i `LAUNCH.md`) |
 
 ## 6. Få en adresse
 
@@ -74,7 +76,16 @@ YouTube stopper ofte nedlastinger fra skyservere som Railway («Sign in to confi
 
 **YouTubes vilkår forbyr nedlasting uten tillatelse, uansett metode.** Brukerne bekrefter at de eier videoen eller har lov til å bruke den, men ansvaret for tjenesten er ditt.
 
-### Enklest: Vid Kraken (API, gratis prøve)
+### Anbefalt: VidFetch (API, 1 GB gratis hver måned)
+
+VidFetch henter YouTube-videoer for Snipt og håndterer botsjekken selv. Mislykkede nedlastinger koster ingenting, og kopien hos VidFetch slettes så snart Snipt har hentet filen.
+
+1. Lag en konto på <https://www.vidfetch.dev>. Gratisnivået gir 1 GB hver måned. Deretter betaler du per GB (omtrent 0,25–0,50 $), eller fra 25 $ i måneden.
+2. Lag en API-nøkkel i dashbordet (den starter med `vf_live_sk_`) og legg den inn under **Variables** som `VIDFETCH_API_KEY`.
+
+Med nøkkelen går YouTube-lenker først via VidFetch. Er kvoten brukt opp eller tjenesten opptatt, prøver Snipt Vid Kraken (hvis satt) og så yt-dlp. `YTDLP_MAX_HEIGHT=720` gir 720p og omtrent halv trafikk, som også halverer prisen.
+
+### Alternativ: Vid Kraken (API, gratis prøve)
 
 Vid Kraken henter YouTube-videoer for Snipt og håndterer botsjekken selv. Ingen cookies eller proxy.
 

@@ -7,12 +7,16 @@ Origin/Sec-Fetch-Site på alle endrende forespørsler (se `CsrfMiddleware`).
 
 from __future__ import annotations
 
+import base64
+import json
 import logging
+import secrets
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -21,7 +25,7 @@ from api.deps import COOKIE, DbDep, SettingsDep, UserDep, client_ip
 from api.ratelimit import SlidingWindowRateLimiter
 from api.routes import serialize_job
 from api.schemas import JobOut
-from core import accounts, billing
+from core import accounts, billing, google_auth
 from core.accounts import PAID_PLANS, plan_limits
 from core.config import Settings
 from core.errors import InputValidationError
@@ -33,6 +37,10 @@ from db.models import Job, Plan, User, utcnow
 log = logging.getLogger("klipp.auth")
 router = APIRouter(prefix="/api")
 WEBHOOK_PATH = "/api/billing/webhook"
+GOOGLE_COOKIE = "snipt_google"
+GOOGLE_COOKIE_PATH = "/api/auth/google"
+# Kontoer som bare logger inn med Google har ikke noe passord.
+NO_PASSWORD = "!google"  # noqa: S105 (markør, ikke et passord)
 
 
 # --- Hjelpere ---------------------------------------------------------------
@@ -111,6 +119,7 @@ class ResetIn(BaseModel):
 
 
 class DeleteIn(BaseModel):
+    # Passordet, eller e-postadressen for kontoer uten passord (Google-innlogging).
     password: str = Field(max_length=accounts.MAX_PASSWORD)
 
 
@@ -143,6 +152,7 @@ class MeOut(BaseModel):
     upgrade_options: list[str]
     can_manage_billing: bool
     can_buy_minutes: bool
+    has_password: bool = True
 
 
 def _plan_out(settings: Settings, plan: str) -> PlanOut:
@@ -172,6 +182,7 @@ def me_out(db: Session, user: User, settings: Settings) -> MeOut:
         upgrade_options=options,
         can_manage_billing=settings.billing_enabled and bool(user.stripe_customer_id),
         can_buy_minutes=settings.topup_enabled and user.plan in PAID_PLANS,
+        has_password=has_password(user),
     )
 
 
@@ -223,6 +234,89 @@ def logout(request: Request, response: Response, settings: SettingsDep, db: DbDe
     _require_accounts(settings)
     _end_session(request, response, db)
     response.status_code = 204
+    return response
+
+
+def has_password(user: User) -> bool:
+    return user.password_hash != NO_PASSWORD
+
+
+def _safe_next(value: str | None) -> str:
+    """Bare lokale stier, aldri //andre-sider eller /\\andre-sider."""
+    if value and value.startswith("/") and not value.startswith(("//", "/\\")) and len(value) < 500:
+        return value
+    return "/account.html"
+
+
+def _login_failed(reason: str) -> RedirectResponse:
+    log.warning("google login failed", extra={"reason": reason})
+    response = RedirectResponse("/login.html?error=google", status_code=303)
+    response.delete_cookie(GOOGLE_COOKIE, path=GOOGLE_COOKIE_PATH)
+    return response
+
+
+@router.get("/auth/google")
+def google_start(request: Request, settings: SettingsDep, next: str | None = None) -> Response:
+    """Sender brukeren til Google. State og PKCE-verifier lagres i en kortlevd cookie."""
+    _require_accounts(settings)
+    if not settings.google_login_enabled:
+        raise HTTPException(status_code=404, detail="Google login is not enabled.")
+    _throttle(request, "google", 30, 900)
+    state, verifier = google_auth.new_state(), google_auth.new_verifier()
+    payload = json.dumps({"s": state, "v": verifier, "n": _safe_next(next)})
+    response = RedirectResponse(google_auth.authorize_url(settings, state, verifier), 303)
+    response.set_cookie(
+        GOOGLE_COOKIE,
+        base64.urlsafe_b64encode(payload.encode()).decode(),
+        max_age=600,
+        httponly=True,
+        secure=settings.secure_cookies,
+        samesite="lax",
+        path=GOOGLE_COOKIE_PATH,
+    )
+    return response
+
+
+@router.get("/auth/google/callback")
+def google_callback(
+    request: Request,
+    settings: SettingsDep,
+    db: DbDep,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+) -> Response:
+    _require_accounts(settings)
+    if not settings.google_login_enabled:
+        raise HTTPException(status_code=404, detail="Google login is not enabled.")
+    _throttle(request, "google", 30, 900)
+    if error:
+        # Brukeren trykket Avbryt hos Google.
+        response = RedirectResponse("/login.html", status_code=303)
+        response.delete_cookie(GOOGLE_COOKIE, path=GOOGLE_COOKIE_PATH)
+        return response
+    try:
+        raw = base64.urlsafe_b64decode(request.cookies.get(GOOGLE_COOKIE, "").encode())
+        saved = json.loads(raw)
+        expected, verifier, next_url = str(saved["s"]), str(saved["v"]), str(saved["n"])
+    except (ValueError, KeyError, TypeError):
+        return _login_failed("mangler state-cookie")
+    if not code or not state or not secrets.compare_digest(state, expected):
+        return _login_failed("state stemmer ikke")
+    try:
+        guser = google_auth.fetch_user(settings, code, verifier)
+    except google_auth.GoogleAuthError as exc:
+        return _login_failed(str(exc))
+    email = accounts.normalize_email(guser.email)
+    user = repo.get_user_by_email(db, email)
+    if user is None:
+        user = User(email=email, password_hash=NO_PASSWORD)
+        db.add(user)
+        db.flush()
+        log.info("user registered", extra={"user_id": user.id, "via": "google"})
+    response = RedirectResponse(_safe_next(next_url), status_code=303)
+    response.delete_cookie(GOOGLE_COOKIE, path=GOOGLE_COOKIE_PATH)
+    _start_session(response, db, user, settings)
     return response
 
 
@@ -294,8 +388,11 @@ def delete_account(
     db: DbDep,
 ) -> Response:
     """Sletter kontoen, jobbene og filene. Et aktivt abonnement må sies opp i Stripe først."""
-    if not accounts.verify_password(body.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Wrong password.")
+    if has_password(user):
+        if not accounts.verify_password(body.password, user.password_hash):
+            raise HTTPException(status_code=401, detail="Wrong password.")
+    elif accounts.normalize_email(body.password) != user.email:
+        raise HTTPException(status_code=401, detail="Type your email address to confirm.")
     if user.plan in PAID_PLANS and user.subscription_status in billing.ACTIVE_STATUSES:
         raise HTTPException(
             status_code=409,
@@ -344,16 +441,15 @@ def checkout(
     if not prices:
         raise HTTPException(status_code=404, detail="This plan is not available.")
     base = settings.public_base_url.rstrip("/")
-    url = stripe.create_checkout(
+    client_secret = stripe.create_checkout(
         price_id=prices[0],
         user_id=user.id,
         email=user.email,
         customer_id=user.stripe_customer_id,
-        success_url=f"{base}/account.html?upgraded=1",
-        cancel_url=f"{base}/account.html",
+        return_url=f"{base}/account.html?upgraded=1&session_id={{CHECKOUT_SESSION_ID}}",
         plan=plan,
     )
-    return {"url": url}
+    return {"client_secret": client_secret}
 
 
 @router.post("/billing/topup")
@@ -366,16 +462,15 @@ def buy_minutes(request: Request, user: RequiredUserDep, settings: SettingsDep) 
         raise HTTPException(status_code=409, detail="Extra minutes are part of Pro. Upgrade first.")
     base = settings.public_base_url.rstrip("/")
     assert settings.stripe_price_topup
-    url = stripe.create_checkout(
+    client_secret = stripe.create_checkout(
         price_id=settings.stripe_price_topup,
         user_id=user.id,
         email=user.email,
         customer_id=user.stripe_customer_id,
-        success_url=f"{base}/account.html?topup=1",
-        cancel_url=f"{base}/account.html",
+        return_url=f"{base}/account.html?topup=1&session_id={{CHECKOUT_SESSION_ID}}",
         topup=True,
     )
-    return {"url": url}
+    return {"client_secret": client_secret}
 
 
 @router.post("/billing/portal")
@@ -434,11 +529,30 @@ async def webhook(request: Request, settings: SettingsDep, db: DbDep) -> dict[st
     except billing.BillingError as exc:
         log.warning("rejected stripe webhook", extra={"detail": exc.detail})
         raise HTTPException(status_code=400, detail="Invalid signature.") from exc
-    handle_event(db, event, settings)
+    handle_event(db, event, settings, stripe=_stripe(request, settings))
     return {"received": True}
 
 
-def handle_event(db: Session, event: dict[str, Any], settings: Settings) -> None:
+def _latest_subscription(
+    obj: dict[str, Any], kind: str, stripe: billing.StripeClient | None
+) -> dict[str, Any]:
+    """Henter abonnementet på nytt, så en gammel hendelse som kommer sent ikke vinner."""
+    if stripe is None or kind == "customer.subscription.deleted" or not obj.get("id"):
+        return obj
+    try:
+        fresh = stripe.get_subscription(str(obj["id"]))
+    except billing.BillingError as exc:
+        log.warning("could not refresh subscription", extra={"detail": exc.detail})
+        return obj
+    return fresh if fresh.get("id") == obj.get("id") else obj
+
+
+def handle_event(
+    db: Session,
+    event: dict[str, Any],
+    settings: Settings,
+    stripe: billing.StripeClient | None = None,
+) -> None:
     kind = event.get("type", "")
     obj: dict[str, Any] = (event.get("data") or {}).get("object") or {}
     if kind == "checkout.session.completed":
@@ -477,7 +591,7 @@ def handle_event(db: Session, event: dict[str, Any], settings: Settings) -> None
         if user is None:
             log.warning("subscription for unknown customer", extra={"event": event.get("id")})
             return
-        apply_subscription(user, obj, settings)
+        apply_subscription(user, _latest_subscription(obj, kind, stripe), settings)
         if kind == "customer.subscription.deleted":
             user.plan = Plan.FREE
         log.info(

@@ -122,7 +122,7 @@ def test_stripe_client_requests():
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
         if request.url.path.endswith("/checkout/sessions"):
-            return httpx.Response(200, json={"url": "https://checkout.stripe.com/c/1"})
+            return httpx.Response(200, json={"client_secret": "cs_test_1_secret"})
         if request.url.path.endswith("/billing_portal/sessions"):
             return httpx.Response(400, json={"error": {"message": "No such customer"}})
         return httpx.Response(404)
@@ -135,10 +135,9 @@ def test_stripe_client_requests():
         user_id=5,
         email="a@b.no",
         customer_id=None,
-        success_url="https://s/ok",
-        cancel_url="https://s/no",
+        return_url="https://s/ok?session_id={CHECKOUT_SESSION_ID}",
     )
-    assert url == "https://checkout.stripe.com/c/1"
+    assert url == "cs_test_1_secret"
     form = dict(httpx.QueryParams(seen[0].content.decode()))
     assert form["mode"] == "subscription" and form["client_reference_id"] == "5"
     assert form["line_items[0][price]"] == "price_pro" and form["customer_email"] == "a@b.no"
@@ -193,10 +192,17 @@ class FakeStripe:
     def __init__(self) -> None:
         self.checkouts: list[dict[str, Any]] = []
         self.portals: list[str] = []
+        # Abonnementer slik Stripe ser dem nå. Mangler et, brukes hendelsen som den er.
+        self.subscriptions: dict[str, dict[str, Any]] = {}
+
+    def get_subscription(self, subscription_id: str) -> dict[str, Any]:
+        if subscription_id not in self.subscriptions:
+            raise billing.BillingError("ukjent abonnement")
+        return self.subscriptions[subscription_id]
 
     def create_checkout(self, **kw: Any) -> str:
         self.checkouts.append(kw)
-        return "https://checkout.stripe.com/c/test"
+        return "cs_test_secret"
 
     def create_portal(self, *, customer_id: str, return_url: str) -> str:
         self.portals.append(customer_id)
@@ -213,6 +219,7 @@ def acc_settings(migrated_settings: Settings) -> Settings:
             "stripe_price_pro": "price_pro",
             "stripe_price_topup": "price_topup",
             "stripe_price_studio": "price_studio",
+            "stripe_publishable_key": "pk_test_x",
             "public_base_url": "https://snipt.example",
         }
     )
@@ -511,10 +518,12 @@ def test_checkout_and_portal(app, stripe):
     me = signup(c)
     assert me["can_manage_billing"] is False
     r = c.post("/api/billing/checkout")
-    assert r.json() == {"url": "https://checkout.stripe.com/c/test"}
+    assert r.json() == {"client_secret": "cs_test_secret"}
     kw = stripe.checkouts[0]
     assert kw["price_id"] == "price_pro" and kw["email"] == "ola@example.com"
-    assert kw["success_url"] == "https://snipt.example/account.html?upgraded=1"
+    assert kw["return_url"] == (
+        "https://snipt.example/account.html?upgraded=1&session_id={CHECKOUT_SESSION_ID}"
+    )
     assert c.post("/api/billing/portal").status_code == 409
     assert new_client(app).post("/api/billing/checkout").status_code == 401
 
@@ -648,10 +657,12 @@ def test_buy_extra_minutes(app, stripe):
     me = c.get("/api/me").json()
     assert me["can_buy_minutes"] is True and me["total_minutes"] == 300
 
-    assert c.post("/api/billing/topup").json()["url"].startswith("https://checkout.stripe.com")
+    assert c.post("/api/billing/topup").json() == {"client_secret": "cs_test_secret"}
     kw = stripe.checkouts[-1]
     assert kw["price_id"] == "price_topup" and kw["topup"] is True
-    assert kw["success_url"] == "https://snipt.example/account.html?topup=1"
+    assert kw["return_url"] == (
+        "https://snipt.example/account.html?topup=1&session_id={CHECKOUT_SESSION_ID}"
+    )
 
     # Kjøpet blir ikke Pro-oppgradering, men 100 ekstra minutter, og teller bare én gang.
     assert _webhook(c, _topup_event(uid, "cs_1")).status_code == 200
@@ -834,3 +845,92 @@ def test_queue_priority_follows_plan(acc_settings, monkeypatch):
     for job_id in ids:
         tasks.enqueue_job(job_id, acc_settings)
     assert sent == [6, 3, 0]
+
+
+def test_free_plan_watermark(app):
+    from db.models import Plan
+    from worker.tasks import _watermark_settings
+
+    settings = app.state.settings
+    c = new_client(app)
+    assert c.get("/api/config").json()["watermark_free_plan"] is True
+    signup(c)
+    with session_scope(settings.database_url) as s:
+        user = s.query(User).filter_by(email="ola@example.com").one()
+        assert _watermark_settings(s, settings, user.id).watermark is True
+        user.plan = Plan.PRO
+        s.flush()
+        assert _watermark_settings(s, settings, user.id).watermark is False
+
+
+def test_late_stale_event_does_not_revive_plan(app, stripe):
+    """En gammel «active»-hendelse som kommer etter oppsigelsen skal ikke gi Pro igjen."""
+    c = new_client(app)
+    signup(c)
+    with session_scope(app.state.settings.database_url) as s:
+        user = repo.get_user_by_email(s, "ola@example.com")
+        assert user is not None
+        user.stripe_customer_id = "cus_9"
+    stale = {
+        "id": "sub_9",
+        "customer": "cus_9",
+        "status": "active",
+        "items": {"data": [{"price": {"id": "price_pro"}}]},
+    }
+    stripe.subscriptions["sub_9"] = {**stale, "status": "canceled"}
+    _webhook(c, {"id": "evt_9", "type": "customer.subscription.updated", "data": {"object": stale}})
+    assert c.get("/api/me").json()["plan"]["name"] == "free"
+    stripe.subscriptions["sub_9"] = stale
+    _webhook(
+        c, {"id": "evt_10", "type": "customer.subscription.updated", "data": {"object": stale}}
+    )
+    assert c.get("/api/me").json()["plan"]["name"] == "pro"
+
+
+def test_checkout_options_sent_to_stripe():
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"client_secret": "cs_1_secret", "id": "sub_1"})
+
+    client = billing.StripeClient(
+        "sk_test_x", http=httpx.Client(transport=httpx.MockTransport(handler))
+    )
+    kw: dict[str, Any] = {
+        "price_id": "price_x",
+        "user_id": 5,
+        "email": "a@b.no",
+        "customer_id": "cus_1",
+        "return_url": "https://s/account.html?session_id={CHECKOUT_SESSION_ID}",
+    }
+    assert client.create_checkout(**kw, topup=True) == "cs_1_secret"
+    client.create_checkout(**kw)
+    topup = dict(httpx.QueryParams(seen[0].content.decode()))
+    sub = dict(httpx.QueryParams(seen[1].content.decode()))
+    # Checkout Studio-innstillingene
+    for form in (topup, sub):
+        assert form["ui_mode"] == "form"
+        assert form["billing_address_collection"] == "auto"
+        assert form["phone_number_collection[enabled]"] == "false"
+        assert form["automatic_tax[enabled]"] == "false"
+        assert form["submit_type"] == "auto"
+        assert form["name_collection[individual][enabled]"] == "true"
+        assert form["name_collection[individual][optional]"] == "true"
+        assert form["saved_payment_method_options[payment_method_save]"] == "enabled"
+        assert form["integration_identifier"] == "custom_embedded_web_0002"
+        assert form["return_url"] == kw["return_url"]
+        assert "success_url" not in form and "cancel_url" not in form
+    assert topup["mode"] == "payment" and "payment_method_collection" not in topup
+    assert topup["invoice_creation[enabled]"] == "true"
+    assert sub["mode"] == "subscription" and sub["payment_method_collection"] == "always"
+    assert {r.headers["stripe-version"] for r in seen} == {billing.API_VERSION}
+    keys = {r.headers["idempotency-key"] for r in seen}
+    assert len(keys) == 2  # ny nøkkel per økt
+    assert client.get_subscription("sub_1")["id"] == "sub_1"
+    assert seen[2].method == "GET" and seen[2].url.path == "/v1/subscriptions/sub_1"
+
+
+def test_billing_needs_publishable_key(acc_settings):
+    assert acc_settings.billing_enabled
+    assert not acc_settings.model_copy(update={"stripe_publishable_key": None}).billing_enabled

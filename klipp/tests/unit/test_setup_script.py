@@ -122,6 +122,7 @@ def test_setup_with_accounts_and_stripe(setup_mod, monkeypatch, capsys):
         ["sk-ant", "", "", "", "", "sk_test_123", "whsec_abc", "smtp-pass"],
         [
             "j",
+            "pk_test_123",
             "price_pro",
             "",
             "price_studio",

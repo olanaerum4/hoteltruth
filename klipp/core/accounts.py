@@ -181,6 +181,15 @@ def plan_limits(settings: Settings, plan: str) -> PlanLimits:
     )
 
 
+def watermarked(settings: Settings, plan: str | None) -> bool:
+    """Om klippene får «snipt»-merket: alltid med WATERMARK, ellers for gratisbrukere."""
+    if settings.watermark:
+        return True
+    if not settings.watermark_free_plan or not settings.accounts_enabled:
+        return False
+    return plan not in PAID_PLANS
+
+
 def visible_plans(settings: Settings) -> list[str]:
     """Planene som vises på pris-siden.
 
