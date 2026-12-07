@@ -38,6 +38,8 @@ def send_mail(settings: Settings, to: str, subject: str, body: str) -> bool:
     msg["From"] = settings.mail_from
     msg["To"] = to
     msg["Subject"] = subject
+    if settings.mail_reply_to:
+        msg["Reply-To"] = settings.mail_reply_to
     msg.set_content(body)
     context = ssl.create_default_context()
     try:
@@ -86,7 +88,13 @@ def _send_with_resend(
         r = http.post(
             RESEND_URL,
             headers={"Authorization": f"Bearer {key}"},
-            json={"from": settings.mail_from, "to": [to], "subject": subject, "text": body},
+            json={
+                "from": settings.mail_from,
+                "to": [to],
+                "subject": subject,
+                "text": body,
+                **({"reply_to": settings.mail_reply_to} if settings.mail_reply_to else {}),
+            },
         )
     except httpx.HTTPError as exc:
         log.error("could not send email", extra={"error": type(exc).__name__, "subject": subject})

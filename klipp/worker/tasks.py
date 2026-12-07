@@ -16,6 +16,7 @@ from core.errors import KlippError, RenderError
 from core.ingest import find_source
 from core.llm.client import get_llm_client
 from core.logging import job_context, step_context
+from core.mail import send_mail
 from core.pipeline import JobInput, Pipeline, load_job_extras
 from core.probe import probe
 from core.render.edits import ClipEdits, trim_bounds
@@ -143,7 +144,38 @@ def run_job(
             )
         metrics.JOBS_FINISHED.labels(status="succeeded").inc()
         log.info("job succeeded", extra={"clips": len(results), "failed_clips": len(failed)})
+        notify_job_done(settings, job_id, len(results) - len(failed))
         return JobStatus.SUCCEEDED
+
+
+def notify_job_done(settings: Settings, job_id: str, clip_count: int) -> bool:
+    """E-post til eieren om at klippene er klare. Feil her stopper aldri jobben."""
+    if not settings.accounts_enabled or not settings.notify_job_done or clip_count <= 0:
+        return False
+    try:
+        with session_scope(settings.database_url) as s:
+            job = repo.get_job(s, job_id)
+            user = s.get(User, job.user_id) if job and job.user_id else None
+            if job is None or user is None:
+                return False
+            email, title = user.email, (job.title or "").strip()
+        base = settings.public_base_url.rstrip("/")
+        hours = int(settings.retention_hours)
+        what = f"«{title[:80]}»" if title else "your video"
+        noun = "clip is" if clip_count == 1 else "clips are"
+        body = (
+            f"Good news! {clip_count} {noun} ready from {what}.\n\n"
+            f"Watch, edit and download them here:\n{base}/job.html?id={job_id}\n\n"
+            f"Clips are deleted automatically after {hours} hours, so download the ones "
+            "you want to keep.\n\n"
+            "Happy posting!\nSnipt\n\n"
+            f"Questions? Reply to this email or visit {base}/support.html"
+        )
+        subject = f"Your {clip_count} {'clip is' if clip_count == 1 else 'clips are'} ready 🎬"
+        return send_mail(settings, email, subject, body)
+    except Exception:
+        log.exception("could not send job-done email")
+        return False
 
 
 @celery_app.task(bind=True, name="klipp.process_job", max_retries=MAX_RETRIES)

@@ -980,3 +980,45 @@ def test_checkout_options_sent_to_stripe():
 def test_billing_needs_publishable_key(acc_settings):
     assert acc_settings.billing_enabled
     assert not acc_settings.model_copy(update={"stripe_publishable_key": None}).billing_enabled
+
+
+def test_job_done_email(app, acc_settings, monkeypatch):
+    from worker import tasks
+
+    sent: list[tuple[str, str, str]] = []
+    monkeypatch.setattr(
+        tasks, "send_mail", lambda s, to, subject, body: sent.append((to, subject, body)) or True
+    )
+    c = new_client(app)
+    signup(c)
+    job_id = add_job(acc_settings, "ola@example.com", 5)
+    with session_scope(acc_settings.database_url) as s:
+        job = repo.get_job(s, job_id)
+        assert job is not None
+        job.title = "Episode 12: Big news"
+    assert tasks.notify_job_done(acc_settings, job_id, 4) is True
+    to, subject, body = sent[0]
+    assert to == "ola@example.com" and subject == "Your 4 clips are ready 🎬"
+    assert f"https://snipt.example/job.html?id={job_id}" in body
+    assert "«Episode 12: Big news»" in body and "48 hours" in body
+    # ingen e-post uten klipp, uten konto eller når det er slått av
+    assert tasks.notify_job_done(acc_settings, job_id, 0) is False
+    off = acc_settings.model_copy(update={"notify_job_done": False})
+    assert tasks.notify_job_done(off, job_id, 3) is False
+    assert tasks.notify_job_done(acc_settings, "finnes-ikke", 3) is False
+    assert len(sent) == 1
+
+
+def test_reply_to_is_sent_to_resend(settings):
+    from core import mail
+
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.update(json.loads(request.content))
+        return httpx.Response(200, json={"id": "e1"})
+
+    s = settings.model_copy(update={"mail_reply_to": "hello@x.no"})
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    assert mail._send_with_resend(s, "re_k", "a@b.no", "Hi", "x", client=client) is True
+    assert seen["reply_to"] == "hello@x.no"

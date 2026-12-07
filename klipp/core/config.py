@@ -173,6 +173,10 @@ class Settings(BaseSettings):
     smtp_password: SecretStr | None = None
     smtp_starttls: bool = True
     mail_from: str = "Snipt <no-reply@localhost>"
+    # Svar på e-post fra Snipt går hit (f.eks. hello@ditt-domene). Tom = ingen Reply-To.
+    mail_reply_to: str | None = None
+    # E-post til brukeren når klippene er ferdige.
+    notify_job_done: bool = True
 
     # API-beskyttelse
     rate_limit_jobs_per_window: int = Field(default=5, ge=1)
@@ -203,6 +207,7 @@ class Settings(BaseSettings):
         "google_client_secret",
         "smtp_host",
         "resend_api_key",
+        "mail_reply_to",
         "smtp_user",
         "smtp_password",
         "ytdlp_proxy",
