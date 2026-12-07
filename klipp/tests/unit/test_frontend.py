@@ -173,3 +173,18 @@ def test_support_page(client):
     assert r.status_code == 200 and "hello@sniptclips.com" in r.text
     for page in ("/", "/terms.html", "/privacy.html", "/login.html", "/account.html"):
         assert 'href="/support.html"' in client.get(page).text, page
+
+
+def test_robots_sitemap_and_share_tags(client, migrated_settings):
+    base = migrated_settings.public_base_url.rstrip("/")
+    robots = client.get("/robots.txt")
+    assert robots.status_code == 200 and f"Sitemap: {base}/sitemap.xml" in robots.text
+    assert "Disallow: /api/" in robots.text
+    sitemap = client.get("/sitemap.xml")
+    assert sitemap.headers["content-type"].startswith("application/xml")
+    assert (
+        f"<loc>{base}/</loc>" in sitemap.text and f"<loc>{base}/support.html</loc>" in sitemap.text
+    )
+    page = client.get("/").text
+    assert 'property="og:image"' in page and 'name="twitter:card"' in page
+    assert client.get("/og.png").headers["content-type"] == "image/png"
