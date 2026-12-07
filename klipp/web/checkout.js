@@ -3,28 +3,91 @@
 const $ = (sel) => document.querySelector(sel);
 
 const PRODUCTS = {
-  pro: { path: "/api/billing/checkout", body: { plan: "pro" }, title: "Snipt Pro" },
-  studio: { path: "/api/billing/checkout", body: { plan: "studio" }, title: "Snipt Studio" },
-  topup: { path: "/api/billing/topup", body: undefined, title: "Extra minutes" },
+  pro: { path: "/api/billing/checkout", body: { plan: "pro" } },
+  studio: { path: "/api/billing/checkout", body: { plan: "studio" } },
+  topup: { path: "/api/billing/topup", body: undefined },
 };
 
-// Utseende valgt i Checkout Studio.
+// Skjemaet i Snipt sine farger: mørk knapp, runde hjørner, samme blekk som resten av siden.
+// Flaten rundt er alltid hvit (også i mørk modus), så skjemaet passer inn.
+const SYSTEM_FONT =
+  'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 const APPEARANCE = {
   theme: "stripe",
   labels: "auto",
   inputs: "spaced",
   variables: {
-    borderRadius: "4px",
+    borderRadius: "12px",
     colorBackground: "#ffffff",
-    colorDanger: "#df1b41",
-    colorPrimary: "#0570de",
-    colorSuccess: "#00c853",
-    colorText: "#30313d",
-    fontFamily: "default",
+    colorDanger: "#d92d20",
+    colorPrimary: "#1d1534",
+    colorSuccess: "#2f6b00",
+    colorText: "#1d1534",
+    colorTextSecondary: "#5d5272",
+    fontFamily: SYSTEM_FONT,
     fontSizeBase: "16px",
     spacingUnit: "4px",
   },
+  rules: {
+    ".Input": { border: "1.5px solid rgba(29, 21, 52, 0.22)", boxShadow: "none" },
+    ".Input:focus": { border: "1.5px solid #1d1534", boxShadow: "0 0 0 3px #7fd3ff" },
+    ".Tab": { border: "1.5px solid rgba(29, 21, 52, 0.22)", boxShadow: "none" },
+    ".Tab--selected": { border: "1.5px solid #1d1534", boxShadow: "0 0 0 1px #1d1534" },
+  },
 };
+
+function features(cfg, plan) {
+  const list = [
+    `${plan.monthly_minutes} minutes of video every month`,
+    `Videos up to ${plan.max_video_minutes} minutes long`,
+    "Captions, emojis, colors and B-roll",
+    "Full clip editor",
+  ];
+  if (cfg.watermark_free_plan) list.push("No watermark on your clips");
+  if (plan.visual_mode) list.push("Visual mode for gaming and vlogs");
+  if (plan.priority_queue) list.push("Priority queue");
+  if (plan.max_active_jobs > 1) list.push(`${plan.max_active_jobs} videos at the same time`);
+  return list;
+}
+
+function renderOrder(cfg, what) {
+  const price = $("#order-price");
+  const list = $("#order-features");
+  let items = [];
+  if (what === "topup") {
+    const t = cfg.topup;
+    $("#checkout-title").textContent = t ? `${t.minutes} extra minutes` : "Extra minutes";
+    price.textContent = t ? `${t.price_label} · one-time` : "";
+    items = ["Added to this month's minutes right away", "Valid until the end of the month"];
+    $("#order-terms").textContent = "One-time payment. No subscription.";
+  } else {
+    const plan = (cfg.plans || []).find((p) => p.name === what);
+    $("#checkout-title").textContent = plan ? `Snipt ${plan.label}` : "Snipt";
+    if (plan) {
+      if (plan.regular_price_label) {
+        const was = document.createElement("s");
+        was.className = "was";
+        was.textContent = plan.regular_price_label.replace(/\s*\/.*$/, "");
+        price.append(was, " ", plan.price_label);
+        const offer = document.createElement("span");
+        offer.className = "offer";
+        offer.textContent = "Launch offer";
+        price.append(" ", offer);
+      } else {
+        price.textContent = plan.price_label;
+      }
+      items = features(cfg, plan);
+    }
+    $("#order-terms").textContent =
+      "Billed monthly. Cancel anytime under \"Manage billing\" – you keep your plan until the end of the period.";
+  }
+  for (const text of items) {
+    const li = document.createElement("li");
+    li.textContent = text;
+    list.append(li);
+  }
+  document.title = `${$("#checkout-title").textContent} – Checkout – Snipt`;
+}
 
 function showError(text) {
   $("#checkout-loading").hidden = true;
@@ -50,9 +113,8 @@ async function main() {
   const what = new URLSearchParams(location.search).get("buy") || "pro";
   const product = PRODUCTS[what];
   if (!product) return showError("Unknown product. Go back to your account and try again.");
-  $("#checkout-title").textContent = product.title;
-
   const cfg = await request("/api/config").catch(() => null);
+  if (cfg) renderOrder(cfg, what);
   if (!cfg?.billing || !cfg.stripe_publishable) {
     return showError("Payments are not available right now. Please try again later.");
   }

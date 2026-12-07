@@ -151,6 +151,52 @@ def test_send_mail_without_smtp_logs(settings, caplog):
     assert any("SMTP not configured" in r.message for r in caplog.records)
 
 
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"resend_api_key": SecretStr("re_key")},
+        {
+            "smtp_host": "smtp.resend.com",
+            "smtp_user": "resend",
+            "smtp_password": SecretStr("re_key"),
+        },
+    ],
+)
+def test_send_mail_with_resend_http(settings, monkeypatch, update):
+    """Resend går over HTTPS, også når SMTP_HOST er smtp.resend.com (SMTP er sperret på Railway)."""
+    from core import mail
+
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["auth"] = request.headers["authorization"]
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"id": "e1"})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    real = mail._send_with_resend
+    monkeypatch.setattr(mail, "_send_with_resend", lambda *a, **k: real(*a, **k, client=client))
+    monkeypatch.setattr("smtplib.SMTP_SSL", lambda *a, **k: pytest.fail("skal ikke bruke SMTP"))
+    s = settings.model_copy(update={"mail_from": "Snipt <noreply@x.no>", **update})
+    assert send_mail(s, "a@b.no", "Hi", "link") is True
+    assert seen["auth"] == "Bearer re_key"
+    assert seen["body"] == {
+        "from": "Snipt <noreply@x.no>",
+        "to": ["a@b.no"],
+        "subject": "Hi",
+        "text": "link",
+    }
+
+
+def test_send_mail_resend_error(settings, caplog):
+    from core import mail
+
+    client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(403, text="no")))
+    s = settings.model_copy(update={"resend_api_key": SecretStr("re_key")})
+    assert mail._send_with_resend(s, "re_key", "a@b.no", "Hi", "x", client=client) is False
+    assert any("could not send" in r.message for r in caplog.records)
+
+
 def test_send_mail_with_smtp(settings, monkeypatch):
     sent: list[Any] = []
 

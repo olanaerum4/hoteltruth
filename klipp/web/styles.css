@@ -603,3 +603,44 @@ details p { margin: .7rem 0 0; color: var(--ink-2); max-width: 60ch; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+/* ---------------------------------------------------------------- Checkout */
+.checkout-page { margin-block: 1.5rem 3rem; }
+.checkout-back { margin: 0 0 1rem; }
+.checkout-grid { display: grid; gap: 1.5rem; align-items: start; }
+@media (min-width: 860px) { .checkout-grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } }
+.order .eyebrow { margin: 0; font-size: .8rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.order h1 { margin: .2rem 0 .4rem; font-size: clamp(1.8rem, 4vw, 2.4rem); }
+.order-price { margin: 0 0 1rem; font-size: 1.5rem; font-weight: 800; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.order-price .was { font-size: 1.1rem; font-weight: 700; opacity: .55; text-decoration-thickness: 2px; }
+.order-price .offer { font-size: .72rem; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; background: var(--pink); color: #fff; padding: .2rem .55rem; border-radius: 99px; border: 2px solid var(--ink); }
+.order-features { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
+.order-features li { position: relative; padding-left: 1.7rem; }
+.order-features li::before { content: "✓"; position: absolute; left: 0; top: 0; width: 1.25rem; height: 1.25rem; display: grid; place-items: center; font-size: .75rem; font-weight: 900; color: var(--on); background: var(--lime); border: 2px solid var(--line); border-radius: 50%; }
+.order-terms { color: var(--ink-2); font-size: .92rem; margin: 0 0 1rem; }
+.order-seller { border-top: 1px solid var(--hair); padding-top: .9rem; font-size: .88rem; color: var(--ink-2); }
+.order-seller p { margin: .2rem 0; }
+/* Betalingsflaten er alltid hvit, så Stripe-skjemaet passer inn også i mørk modus. */
+.card.pay { background: #fff; color: #1d1534; }
+.card.pay h2 { margin-top: 0; font-size: 1.25rem; }
+.card.pay .state { min-height: 10rem; }
+.card.pay .secure { display: flex; gap: .5rem; align-items: flex-start; margin: 1.25rem 0 0; font-size: .85rem; color: #5d5272; }
+.card.pay .secure svg { flex: none; margin-top: .15rem; }
+#checkout-form { min-height: 2rem; }
+
+/* ---------------------------------------------------------------- Support */
+.support { padding-top: 2.5rem; padding-bottom: 3rem; }
+.support-hero { max-width: 46rem; }
+.support-hero h1 { margin: 0 0 .6rem; font-size: clamp(2.2rem, 5vw, 3.2rem); }
+.support-hero .lead { color: var(--ink-2); font-size: 1.1rem; margin: 0 0 1.5rem; }
+.contact-card { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; justify-content: space-between; }
+.contact-card > div { flex: 1 1 22rem; }
+.contact-card h2 { margin: 0 0 .3rem; font-size: 1.3rem; }
+.contact-card p { margin: 0; }
+.support-topics { display: flex; flex-wrap: wrap; gap: .5rem; margin: 2.5rem 0 1rem; }
+.support-topics a { padding: .45rem .9rem; border: 2px solid var(--line); border-radius: 99px; background: var(--card); color: var(--ink); font-weight: 700; text-decoration: none; }
+.support-topics a:hover { background: var(--sun); color: var(--on); }
+.support-section { padding-block: 2rem; border-top: 1px solid var(--hair); scroll-margin-top: 1rem; }
+.support-section > h2 { font-size: 1.5rem; }
+.support-bottom { margin-top: 2.5rem; }
+@media (max-width: 760px) { .faq.support-section { grid-template-columns: 1fr; gap: 1rem; } }

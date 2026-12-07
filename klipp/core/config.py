@@ -166,6 +166,8 @@ class Settings(BaseSettings):
 
     # E-post (tilbakestilling av passord). Uten SMTP_HOST logges lenken i stedet.
     smtp_host: str | None = None
+    # Resend via HTTPS (anbefalt på Railway, der utgående SMTP er sperret på små planer).
+    resend_api_key: SecretStr | None = None
     smtp_port: int = 587
     smtp_user: str | None = None
     smtp_password: SecretStr | None = None
@@ -200,6 +202,7 @@ class Settings(BaseSettings):
         "google_client_id",
         "google_client_secret",
         "smtp_host",
+        "resend_api_key",
         "smtp_user",
         "smtp_password",
         "ytdlp_proxy",

@@ -17,18 +17,34 @@
     <nav aria-label="Account" class="nav"><a class="btn secondary small" href="/account.html">Back to account</a></nav>
   </header>
 
-  <main id="main" class="container narrow">
-    <section class="card checkout" aria-labelledby="checkout-title">
-      <h1 id="checkout-title">Checkout</h1>
-      <p id="checkout-lead" class="muted">Pay securely with Stripe.</p>
-      <div id="checkout-loading" class="state" aria-busy="true"><div class="spinner" aria-hidden="true"></div></div>
-      <div id="checkout-error" class="alert error" role="alert" tabindex="-1" hidden></div>
-      <div id="checkout-form"></div>
-      <p class="help">By paying you agree to the <a href="/terms.html">terms</a>. Your minutes are available right away. Cancel any time under "Manage billing".</p>
-    </section>
+  <main id="main" class="container checkout-page">
+    <div class="checkout-grid">
+      <section class="card order" aria-labelledby="checkout-title">
+        <p class="eyebrow">You're getting</p>
+        <h1 id="checkout-title">Snipt</h1>
+        <p id="order-price" class="order-price"></p>
+        <ul id="order-features" class="order-features"></ul>
+        <p id="order-terms" class="order-terms"></p>
+        <div class="order-seller">
+          <p><strong>Seller:</strong> SniptClips · <a href="mailto:hello@sniptclips.com">hello@sniptclips.com</a></p>
+          <p><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></p>
+        </div>
+      </section>
+
+      <section class="card pay" aria-labelledby="pay-title">
+        <h2 id="pay-title">Payment details</h2>
+        <div id="checkout-loading" class="state" aria-busy="true"><div class="spinner" aria-hidden="true"></div><p class="muted small">Loading secure checkout …</p></div>
+        <div id="checkout-error" class="alert error" role="alert" tabindex="-1" hidden></div>
+        <div id="checkout-form"></div>
+        <p class="secure">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <span>Secure checkout by <strong>Stripe</strong>. Your card details go straight to Stripe and never touch our servers.</span>
+        </p>
+      </section>
+    </div>
   </main>
   <footer class="site-footer container">
-    <p class="small"><a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></p>
+    <p class="small"><a href="/support.html">Support</a> · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></p>
   </footer>
 
   <script type="module" src="/checkout.js"></script>
