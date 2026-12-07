@@ -69,7 +69,8 @@ def test_account_pages_served(client):
         assert r.status_code == 200 and marker in r.text and 'lang="en"' in r.text
         assert 'href="/privacy.html"' in r.text
     js = client.get("/app.js").text
-    assert "/api/auth/register" in js and "/api/billing/checkout" in js
+    assert "/api/auth/register" in js and "/checkout.html" in js
+    assert "/api/billing/checkout" in client.get("/checkout.js").text
     # next-parameteren godtar bare lokale stier (ingen åpen omdirigering)
     assert 'startsWith("//")' in js
 
@@ -154,3 +155,14 @@ def test_pages_and_scripts_are_revalidated(client):
         assert r.status_code == 200, path
         assert r.headers["cache-control"] == "no-cache", path
     assert "no-cache" not in client.get("/favicon.svg").headers.get("cache-control", "")
+
+
+def test_checkout_page_csp_allows_only_stripe(client):
+    page = client.get("/checkout.html")
+    assert page.status_code == 200
+    assert "https://js.stripe.com/dahlia/stripe.js" in page.text
+    csp = page.headers["content-security-policy"]
+    assert "script-src 'self' https://js.stripe.com" in csp
+    assert "frame-src https://js.stripe.com" in csp
+    # resten av nettstedet slipper ikke inn Stripe
+    assert "stripe" not in client.get("/").headers["content-security-policy"]

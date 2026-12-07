@@ -504,9 +504,11 @@ async function initAccount() {
   studio.hidden = !me.upgrade_options.includes("studio");
   manage.hidden = !me.can_manage_billing;
   topup.hidden = !me.can_buy_minutes;
-  up.addEventListener("click", go("/api/billing/checkout", up, { plan: "pro" }));
-  studio.addEventListener("click", go("/api/billing/checkout", studio, { plan: "studio" }));
-  topup.addEventListener("click", go("/api/billing/topup", topup));
+  // Betalingen skjer i Stripes innebygde skjema på /checkout.html.
+  const pay = (what) => () => { location.href = "/checkout.html?buy=" + what; };
+  up.addEventListener("click", pay("pro"));
+  studio.addEventListener("click", pay("studio"));
+  topup.addEventListener("click", pay("topup"));
   if (me.can_buy_minutes) {
     getConfig()
       .then((cfg) => {

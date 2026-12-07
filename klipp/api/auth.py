@@ -441,18 +441,15 @@ def checkout(
     if not prices:
         raise HTTPException(status_code=404, detail="This plan is not available.")
     base = settings.public_base_url.rstrip("/")
-    url = stripe.create_checkout(
+    client_secret = stripe.create_checkout(
         price_id=prices[0],
         user_id=user.id,
         email=user.email,
         customer_id=user.stripe_customer_id,
-        success_url=f"{base}/account.html?upgraded=1",
-        cancel_url=f"{base}/account.html",
+        return_url=f"{base}/account.html?upgraded=1&session_id={{CHECKOUT_SESSION_ID}}",
         plan=plan,
-        terms_url=f"{base}/terms.html",
-        automatic_tax=settings.stripe_automatic_tax,
     )
-    return {"url": url}
+    return {"client_secret": client_secret}
 
 
 @router.post("/billing/topup")
@@ -465,18 +462,15 @@ def buy_minutes(request: Request, user: RequiredUserDep, settings: SettingsDep) 
         raise HTTPException(status_code=409, detail="Extra minutes are part of Pro. Upgrade first.")
     base = settings.public_base_url.rstrip("/")
     assert settings.stripe_price_topup
-    url = stripe.create_checkout(
+    client_secret = stripe.create_checkout(
         price_id=settings.stripe_price_topup,
         user_id=user.id,
         email=user.email,
         customer_id=user.stripe_customer_id,
-        success_url=f"{base}/account.html?topup=1",
-        cancel_url=f"{base}/account.html",
+        return_url=f"{base}/account.html?topup=1&session_id={{CHECKOUT_SESSION_ID}}",
         topup=True,
-        terms_url=f"{base}/terms.html",
-        automatic_tax=settings.stripe_automatic_tax,
     )
-    return {"url": url}
+    return {"client_secret": client_secret}
 
 
 @router.post("/billing/portal")

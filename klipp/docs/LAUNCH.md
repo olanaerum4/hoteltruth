@@ -65,7 +65,7 @@ Knappen «Continue with Google» vises bare når begge er satt. Finnes det aller
    - Gjør det samme for «Snipt Studio» (for eksempel 34,90 $) og kopier pris-ID-en til `STRIPE_PRICE_STUDIO`.
    - **Når tilbudet er over:** lag en ny Pro-pris på 15 $ og sett `STRIPE_PRICE_PRO=price_ny,price_gammel`. Nye kunder betaler 15 $, mens de som kjøpte på tilbud beholder 9 $ og fortsatt får Pro. Fjern `PLAN_PRO_REGULAR_PRICE_LABEL` og sett `PLAN_PRO_PRICE_LABEL='$15 / month'`.
    **Ekstraminutter (valgfritt):** Add product → «100 ekstra minutter», **engangspris** (One-off, for eksempel 3 $). Kopier pris-ID-en til `STRIPE_PRICE_TOPUP`. Pro-brukere får da en knapp på kontosiden.
-3. **API-nøkkel:** Developers → API keys → Secret key → `STRIPE_SECRET_KEY`.
+3. **API-nøkler:** Developers → API keys → Secret key → `STRIPE_SECRET_KEY`, og Publishable key (`pk_…`) → `STRIPE_PUBLISHABLE_KEY`. Betalingsskjemaet på `/checkout.html` trenger begge.
 4. **Webhook:** Developers → Webhooks → Add endpoint
    - URL: `https://<domene>/api/billing/webhook`
    - Hendelser: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`

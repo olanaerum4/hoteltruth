@@ -24,6 +24,20 @@ CSP = "; ".join(
         "frame-ancestors 'none'",
     ]
 )
+# Betalingssiden laster Stripe.js og Stripes skjema-rammer (Stripes egen CSP-oppskrift).
+# Bare /checkout.html får dette; resten av nettstedet beholder den strenge policyen.
+CHECKOUT_PATH = "/checkout.html"
+CHECKOUT_CSP = (
+    CSP.replace(
+        "script-src 'self'", "script-src 'self' https://js.stripe.com https://*.js.stripe.com"
+    )
+    .replace(
+        "connect-src 'self'",
+        "connect-src 'self' https://api.stripe.com https://*.stripe.com",
+    )
+    .replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https://*.stripe.com")
+    + "; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com"
+)
 DOCS_CSP = (
     "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
     "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
@@ -50,17 +64,23 @@ class SecurityHeadersMiddleware:
         # Tomt betyr ingen, som er det tryggeste.
         self.frame_ancestors = " ".join(frame_ancestors.replace(",", " ").split())
         self.page_csp = CSP
+        self.checkout_csp = CHECKOUT_CSP
         if self.frame_ancestors:
-            self.page_csp = CSP.replace(
-                "frame-ancestors 'none'", f"frame-ancestors 'self' {self.frame_ancestors}"
-            )
+            ancestors = f"frame-ancestors 'self' {self.frame_ancestors}"
+            self.page_csp = CSP.replace("frame-ancestors 'none'", ancestors)
+            self.checkout_csp = CHECKOUT_CSP.replace("frame-ancestors 'none'", ancestors)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
         path = scope.get("path", "")
-        csp = DOCS_CSP if path.startswith("/api/docs") else self.page_csp
+        if path.startswith("/api/docs"):
+            csp = DOCS_CSP
+        elif path == CHECKOUT_PATH:
+            csp = self.checkout_csp
+        else:
+            csp = self.page_csp
         revalidate = _revalidate(path)
 
         async def wrapped(message: Message) -> None:

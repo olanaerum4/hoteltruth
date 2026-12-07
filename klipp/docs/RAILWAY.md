@@ -49,7 +49,7 @@ Trykk **Update Variables**. Linjene med `${{…}}` kobler Snipt til databasen og
 | `PEXELS_API_KEY=…` | B-roll fra stockvideo (gratis) |
 | `ACCOUNTS_ENABLED=true` | Innlogging, kvoter og gratisplan |
 | `STRIPE_SECRET_KEY=…`, `STRIPE_WEBHOOK_SECRET=…`, `STRIPE_PRICE_PRO=…`, `STRIPE_PRICE_STUDIO=…`, `STRIPE_PRICE_TOPUP=…` | Betaling (se «2b» i `LAUNCH.md`) |
-| `STRIPE_AUTOMATIC_TAX=true` | Moms beregnes i Checkout (krever Stripe Tax i dashbordet) |
+| `STRIPE_PUBLISHABLE_KEY=pk_…` | Betalingsskjemaet på `/checkout.html` (påkrevd for betaling) |
 | `GOOGLE_CLIENT_ID=…`, `GOOGLE_CLIENT_SECRET=…` | «Continue with Google» på innloggingssiden (se «Google-innlogging» i `LAUNCH.md`) |
 
 ## 6. Få en adresse

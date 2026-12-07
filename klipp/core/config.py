@@ -157,8 +157,8 @@ class Settings(BaseSettings):
     stripe_price_pro: str | None = None
     stripe_price_studio: str | None = None
     stripe_price_topup: str | None = None
-    # Stripe Tax: beregner moms i Checkout. Slå på først når Stripe Tax er satt opp i dashbordet.
-    stripe_automatic_tax: bool = False
+    # Publiserbar nøkkel (pk_…) for Stripe.js i det innebygde betalingsskjemaet. Ikke hemmelig.
+    stripe_publishable_key: str | None = None
 
     # Innlogging med Google (OAuth-klient fra Google Cloud Console). Begge må være satt.
     google_client_id: str | None = None
@@ -196,6 +196,7 @@ class Settings(BaseSettings):
         "stripe_price_pro",
         "stripe_price_topup",
         "stripe_price_studio",
+        "stripe_publishable_key",
         "google_client_id",
         "google_client_secret",
         "smtp_host",
@@ -252,6 +253,7 @@ class Settings(BaseSettings):
             and self.stripe_secret_key is not None
             and self.stripe_webhook_secret is not None
             and bool(self.stripe_price_pro)
+            and bool(self.stripe_publishable_key)
         )
 
     def price_ids(self, plan: str) -> list[str]:

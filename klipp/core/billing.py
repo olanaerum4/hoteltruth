@@ -19,6 +19,8 @@ import httpx
 from core.errors import KlippError
 
 API = "https://api.stripe.com/v1"
+# Det innebygde betalingsskjemaet (ui_mode=form) krever Dahlia eller nyere.
+API_VERSION = "2026-03-25.dahlia"
 SIGNATURE_TOLERANCE = 300  # sekunder
 ACTIVE_STATUSES = frozenset({"active", "trialing", "past_due"})
 
@@ -60,7 +62,7 @@ class StripeClient:
                 method,
                 f"{API}{path}",
                 data=data,
-                headers=headers,
+                headers={"Stripe-Version": API_VERSION, **(headers or {})},
                 auth=(self.secret_key, ""),
             )
         except httpx.HTTPError as exc:
@@ -81,52 +83,48 @@ class StripeClient:
         user_id: int,
         email: str,
         customer_id: str | None,
-        success_url: str,
-        cancel_url: str,
+        return_url: str,
         topup: bool = False,
         plan: str = "pro",
-        terms_url: str = "",
-        automatic_tax: bool = False,
     ) -> str:
-        """Abonnement (Pro), eller engangskjøp av ekstraminutter med `topup=True`."""
+        """Abonnement (Pro/Studio), eller engangskjøp av ekstraminutter med `topup=True`.
+
+        Lager en økt for det innebygde betalingsskjemaet (`ui_mode: form`) og returnerer
+        `client_secret`, som `web/checkout.html` gir til Stripe.js. Innstillingene merket
+        «Checkout Studio» er valgt i Stripe-dashbordet og skal stå som de er.
+        """
         data = {
             "mode": "payment" if topup else "subscription",
             "line_items[0][price]": price_id,
             "line_items[0][quantity]": "1",
             "client_reference_id": str(user_id),
-            "success_url": success_url,
-            "cancel_url": cancel_url,
+            "return_url": return_url,
             "allow_promotion_codes": "true",
             "metadata[kind]": "topup" if topup else "subscription",
-            # Vises over betalingsknappen: vilkår og at tjenesten starter med en gang
-            # (angrerett for digitale tjenester, se vilkårene punkt 8).
-            "custom_text[submit][message]": (
-                f"By paying you agree to the terms at {terms_url}. "
-                "Your minutes are available right away."
-            )
-            if terms_url
-            else "",
+            # Checkout Studio
+            "ui_mode": "form",
+            "billing_address_collection": "auto",
+            "phone_number_collection[enabled]": "false",
+            "automatic_tax[enabled]": "false",
+            "submit_type": "auto",
+            "name_collection[individual][enabled]": "true",
+            "name_collection[individual][optional]": "true",
+            "saved_payment_method_options[payment_method_save]": "enabled",
+            "integration_identifier": "custom_embedded_web_0002",
         }
-        if not data["custom_text[submit][message]"]:
-            del data["custom_text[submit][message]"]
-        if automatic_tax:
-            data["automatic_tax[enabled]"] = "true"
-            data["billing_address_collection"] = "required"
-            if customer_id:
-                data["customer_update[address]"] = "auto"
-                data["customer_update[name]"] = "auto"
         if topup:
             data["payment_intent_data[metadata][user_id]"] = str(user_id)
             # Kvittering som faktura (PDF) også for engangskjøp, som abonnementene har.
             data["invoice_creation[enabled]"] = "true"
         else:
+            data["payment_method_collection"] = "always"  # Checkout Studio
             data["subscription_data[metadata][user_id]"] = str(user_id)
             data["metadata[plan]"] = plan
         if customer_id:
             data["customer"] = customer_id
         else:
             data["customer_email"] = email
-        return str(self._post("/checkout/sessions", data)["url"])
+        return str(self._post("/checkout/sessions", data)["client_secret"])
 
     def get_subscription(self, subscription_id: str) -> dict[str, Any]:
         """Nåværende tilstand. Webhooks kan komme i feil rekkefølge, så den ferskeste vinner."""
