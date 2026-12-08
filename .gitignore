@@ -9,3 +9,4 @@ app/dist/
 # Secrets
 app/.env
 app/.env.local
+dogn/tiktok/out/
