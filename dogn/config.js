@@ -4,5 +4,5 @@
 window.DOGN = {
   supabaseUrl: "https://spozdmonhvreawyucdjn.supabase.co",
   supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNwb3pkbW9uaHZyZWF3eXVjZGpuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyOTk2NjksImV4cCI6MjExMTg3NTY2OX0.5UwnhtPhkAa_NPua9TMXjHhtM0mS1lUIjKJEE-NWmZE",
-  providers: []          // add "google" (and "apple") once they are set up in Supabase; e-mail login always works
+  providers: []          // optional: login buttons also appear automatically for providers enabled in Supabase (Auth -> Providers)
 };

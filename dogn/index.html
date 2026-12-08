@@ -278,7 +278,7 @@ h3{font-size:24px;line-height:1.1;margin:28px 0 12px}
 .tstats{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--muted);font-weight:600;margin:0 0 14px}.tstats b{color:var(--ink)}
 .nudge p{margin:0;font-size:15px}
 .nudge b{font-size:17px}
-.auth{display:grid;gap:8px;margin:16px 0}
+.auth{display:grid;gap:8px;margin:16px 0}.pitch{margin:14px 0 4px;padding:0;list-style:none;display:grid;gap:8px;font-weight:600}.pitch li{display:flex;gap:10px;align-items:flex-start}.pitch li:before{content:"✓";color:var(--good,#2f9e5b);font-weight:900}.gbtn{background:#fff!important;color:#1f1f1f!important;border:1.5px solid #dadce0!important;gap:10px;font-weight:650}.gbtn:hover{background:#f6f8fb!important}
 .auth>.btn{width:100%}
 .auth form .btn{flex:none}
 .auth form{display:flex;gap:8px}
@@ -487,7 +487,8 @@ function mergeInto(L,R){if(!R||typeof R!=="object")return;
   for(const f of ["best","daily"]){L[f]=L[f]||{};for(const [k,v] of Object.entries(R[f]||{})){const l=L[f][k];if(v&&typeof v.n==="number"&&typeof v.t==="number"&&(!l||beats(v,l)))L[f][k]=v}}
   L.badges=L.badges||{};for(const [k,v] of Object.entries(R.badges||{}))if(!L.badges[k]||String(v)<L.badges[k])L.badges[k]=String(v);
   if(!L.nick&&R.nick)L.nick=String(R.nick).slice(0,20)}
-const Cloud={sb:null,user:null,on:false,ready:null,pt:0,profile:null,
+const Cloud={sb:null,user:null,on:false,ready:null,pt:0,profile:null,prov:[],
+  hasProv(p){return (this.cfg().providers||[]).includes(p)||this.prov.includes(p)},
   cfg(){return window.DOGN||{}},
   configured(){const c=this.cfg();return !!(c.supabaseUrl&&c.supabaseAnonKey)&&!(window.claude&&window.claude.use)},
   get anon(){return !this.user||!!this.user.is_anonymous},
@@ -496,12 +497,15 @@ const Cloud={sb:null,user:null,on:false,ready:null,pt:0,profile:null,
     try{if(!window.supabase)await loadScript(SUPA_JS);const c=this.cfg();
       this.sb=window.supabase.createClient(c.supabaseUrl,c.supabaseAnonKey,{auth:{flowType:"pkce",detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
       const q=new URLSearchParams(location.search),err=q.get("error_description")||q.get("error");
+      fetch(c.supabaseUrl+"/auth/v1/settings",{headers:{apikey:c.supabaseAnonKey}}).then(r=>r.json()).then(d=>{const e=d.external||{};this.prov=Object.keys(e).filter(k=>e[k]&&!["email","phone","anonymous_users"].includes(k));if(this.prov.length){renderAccount();if(K.length&&!$("home").hidden)renderHome()}}).catch(()=>{});
       let s=(await this.sb.auth.getSession()).data.session;
       if(!s){const r=await this.sb.auth.signInAnonymously();if(r.error)throw r.error;s=r.data.session}
       this.user=s&&s.user;this.on=!!this.user;
       if(q.has("code")||err)history.replaceState(null,"",location.pathname+location.hash);
       this.sb.auth.onAuthStateChange((ev,ss)=>{const prev=this.user&&this.user.id;this.user=ss&&ss.user||null;this.on=!!this.user;if(this.user&&this.user.id!==prev)this.pull();renderAccount()});
       if(this.on)await this.pull();
+      let back=false;try{back=sessionStorage.getItem("dogn.oauth")==="1";sessionStorage.removeItem("dogn.oauth")}catch(e){}
+      if(back&&this.on&&!this.anon&&!this.profile&&!err){const m=this.user.user_metadata||{};setTimeout(()=>profileForm(null,{name:String(m.full_name||m.name||"").slice(0,30)}),300)}
       if(err){try{sessionStorage.setItem("dogn.login","1")}catch(e){}setTimeout(()=>openAccount(/already|exists|linked/i.test(err)?"Den kontoen finnes allerede. Trykk på samme knapp igjen for å logge inn. Fremgangen herfra blir slått sammen med kontoen.":"Innloggingen ble avbrutt. Prøv igjen."),300)}
     }catch(e){console.warn("Lagring i skyen er ikke tilgjengelig",e);this.on=false}
     renderAccount()})()},
@@ -516,7 +520,7 @@ const Cloud={sb:null,user:null,on:false,ready:null,pt:0,profile:null,
       if(this.profile)await this.sb.from("profiles").update({stats:profStats(),updated_at:new Date().toISOString()}).eq("user_id",this.user.id)}catch(e){}},
   back(){return location.origin+location.pathname},
   wantLogin(){try{return sessionStorage.getItem("dogn.login")==="1"}catch(e){return false}},
-  async oauth(provider){const o={provider,options:{redirectTo:this.back()}};
+  async oauth(provider){const o={provider,options:{redirectTo:this.back()}};try{sessionStorage.setItem("dogn.oauth","1")}catch(e){}
     if(this.anon&&!this.wantLogin()){const r=await this.sb.auth.linkIdentity(o);if(!r.error)return}
     try{sessionStorage.removeItem("dogn.login")}catch(e){}
     const r=await this.sb.auth.signInWithOAuth(o);if(r.error)throw r.error},
@@ -525,6 +529,8 @@ const Cloud={sb:null,user:null,on:false,ready:null,pt:0,profile:null,
   async logout(){await this.push();await this.sb.auth.signOut();try{localStorage.removeItem("dogn.v1")}catch(e){}location.hash="";location.reload()},
   async deleteMe(){const r=await this.sb.rpc("delete_me");if(r.error)throw r.error;await this.sb.auth.signOut();try{localStorage.removeItem("dogn.v1")}catch(e){}location.hash="";location.reload()}};
 
+const gauth=(label,cls)=>Cloud.on&&Cloud.anon&&Cloud.hasProv("google")?`<button class="btn gbtn${cls?" "+cls:""}" data-gauth>${GOOGLE}${label}</button>`:"";
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-gauth]");if(!b)return;b.disabled=true;try{await Cloud.oauth("google")}catch(err){b.disabled=false;toast("Google-innloggingen virket ikke. Prøv igjen.")}});
 const GOOGLE=`<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
 const APPLE=`<svg width="16" height="18" viewBox="0 0 16 19" aria-hidden="true"><path fill="currentColor" d="M13.2 10.1c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8s-1.8-.8-3-.8C3.7 4.8 2.2 5.7 1.4 7.1c-1.7 2.9-.4 7.2 1.2 9.6.8 1.2 1.7 2.4 3 2.4 1.2 0 1.6-.8 3.1-.8s1.9.8 3.1.8c1.3 0 2.1-1.2 2.8-2.3.9-1.3 1.3-2.6 1.3-2.7 0 0-2.7-1-2.7-4zM10.9 3c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></svg>`;
 function renderAccount(){
@@ -532,13 +538,23 @@ function renderAccount(){
   if(!Cloud.on){b.hidden=true;n.hidden=true;return}
   b.hidden=false;const P=Cloud.profile;
   if(P){b.innerHTML=`${avatar(P,"sm")}<span>${esc(P.name.split(" ")[0])}</span>`;b.className="btn sm prof"+(Cloud.anon?" gold":"")}
-  else{b.textContent="Lag profil";b.className="btn sm gold"}
+  else{b.textContent=Cloud.hasProv("google")?"Logg inn":"Lag profil";b.className="btn sm gold"}
   $("footsave").textContent=Cloud.anon?"Fremgangen din lagres på denne enheten.":"Fremgangen din lagres i kontoen din.";
   const kn=K.length?known():0,show=Cloud.anon&&(kn>=10||Object.keys(S.daily).length>0);n.hidden=!show;
-  if(show)n.innerHTML=`<b>Ikke mist ${kn?`de ${kn} kommunene dine`:"fremgangen din"}</b><p>Lagre fremgangen, så følger «Ditt Norge», merkene og rekkene dine med deg på alle enheter.</p><div><button class="btn gold sm" data-acct>Lagre fremgangen</button></div>`}
+  if(show)n.innerHTML=`<b>Ikke mist ${kn?`de ${kn} kommunene dine`:"fremgangen din"}</b><p>Lagre fremgangen, så følger «Ditt Norge», merkene og rekkene dine med deg på alle enheter.</p><div style="display:flex;gap:8px;flex-wrap:wrap">${gauth("Lagre med Google","sm")}<button class="btn gold sm" data-acct>${Cloud.hasProv("google")?"Andre måter":"Lagre fremgangen"}</button></div>`}
+function maybePitch(){if(!Cloud.on||Cloud.profile||!Cloud.anon||(G&&G.party))return;let n=0,hide=0;
+  try{n=+localStorage.getItem("dogn.games")+1;localStorage.setItem("dogn.games",n);hide=+localStorage.getItem("dogn.pitchHide")}catch(e){return}
+  if(![2,5,10,20].includes(n)&&!(n>20&&n%10===0)||hide>Date.now())return;
+  setTimeout(()=>{if(!$("acct").hidden||Cloud.profile||$("result").hidden)return;const kn=known(),box=$("acctsheet");
+    box.innerHTML=`<div class="kicker">Gratis profil · 20 sekunder</div><h2 class="cond" id="atitle">Ikke mist fremgangen din</h2>
+      <ul class="pitch"><li>Navnet ditt på topplistene</li><li>${kn>1?`De ${kn} kommunene du kan`:kn?"Kommunen du kan":"Fremgangen din"}, merkene og døgnrekka lagres</li><li>Spill videre på mobil og PC</li><li>Spill mot vennene dine</li></ul>
+      <div class="auth">${gauth("Fortsett med Google","wide")}<button class="btn gold wide" id="pitchp">${Cloud.hasProv("google")?"Lag profil med e-post":"Lag profil"}</button></div>
+      <div class="acts"><button class="btn ghost wide" id="pitchx">Ikke nå</button></div>`;
+    $("acct").hidden=false;$("pitchp").onclick=()=>profileForm(null);
+    $("pitchx").onclick=()=>{try{localStorage.setItem("dogn.pitchHide",Date.now()+3*864e5)}catch(e){}$("acct").hidden=true}},1800)}
 document.addEventListener("click",e=>{if(e.target.closest("#acctbtn")){if(Cloud.profile)location.hash="profil";else openAccount();return}if(e.target.closest("[data-acct]"))openAccount()});
 function openAccount(note,force){
-  const box=$("acctsheet"),prov=(Cloud.cfg().providers||["google"]);
+  const box=$("acctsheet"),prov=["google","apple"].filter(p=>Cloud.hasProv(p));
   if(!Cloud.on)return;
   if(force==="login"){try{sessionStorage.setItem("dogn.login","1")}catch(e){}}
   if(!Cloud.profile&&force!=="login"&&force!=="secure"){profileForm(null);return}
@@ -583,10 +599,10 @@ function profStats(){const best={};PMODES.forEach(([k])=>{if(S.best[k])best[k]=S
   const seen=K.length?K.filter(k=>S.seen[k.id]).map(k=>k.id).join(""):"";
   return{kn:K.length?known():0,st:streak(),dp:Object.keys(S.daily).length,b:Object.keys(S.badges),best,seen,fd:FY.filter(f=>f.id!=="03"&&f.kids.every(k=>S.seen[k.id])).length}}
 const unameFrom=n=>String(n||"").toLowerCase().normalize("NFC").replace(/\s+/g,"_").replace(/[^a-z0-9_æøå]/g,"").slice(0,20);
-function profileForm(p){
-  const box=$("acctsheet"),edit=!!p,v=p||{name:"",username:"",fylke:"",farge:FARGER[Math.floor(Math.random()*FARGER.length)][0],public:true};
-  box.innerHTML=`<div class="kicker">${edit?"Profil":"Steg 1 av 2"}</div><h2 class="cond" id="atitle">${edit?"Rediger profilen":"Lag profilen din"}</h2>
-    ${edit?"":`<p class="next" style="margin:0">Med profil vises du med navn på topplista, og fremgangen, merkene og «Mitt Norge» samles på profilsiden din.</p>`}
+function profileForm(p,pre){
+  const box=$("acctsheet"),edit=!!p,v=p||{name:pre&&pre.name||"",username:"",fylke:"",farge:FARGER[Math.floor(Math.random()*FARGER.length)][0],public:true};
+  box.innerHTML=`<div class="kicker">${edit?"Profil":pre?"Nesten ferdig":"Steg 1 av 2"}</div><h2 class="cond" id="atitle">${edit?"Rediger profilen":pre?"Velkommen til døgn!":"Lag profilen din"}</h2>
+    ${edit?"":pre?`<p class="next" style="margin:0">Du er logget inn. Sjekk navnet og velg et brukernavn, så er du med på topplistene.</p>`:`<p class="next" style="margin:0">Med profil vises du med navn på topplista, og fremgangen, merkene og «Mitt Norge» samles på profilsiden din.</p>${gauth("Fortsett med Google","wide")?`<div class="auth" style="margin:14px 0 4px">${gauth("Fortsett med Google","wide")}<div class="or">eller lag profil med navn</div></div>`:""}`}
     <form class="pform" id="pf" novalidate>
       <div style="display:flex;align-items:center;gap:14px"><span id="pav">${avatar(v,"")}</span><label style="flex:1">Navn<input type="text" id="pn" maxlength="30" autocomplete="name" placeholder="Fornavn Etternavn" value="${esc(v.name)}" required></label></div>
       <label>Brukernavn<span class="uname"><input type="text" id="pu" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="brukernavn" value="${esc(v.username)}" required></span><span class="hintl" id="puh">3–20 tegn: små bokstaver, tall og _</span></label>
@@ -609,7 +625,7 @@ function profileForm(p){
   $("pu").oninput=()=>{touched=true;const c=$("pu").value.toLowerCase().replace(/\s/g,"_");if(c!==$("pu").value)$("pu").value=c;check()};
   $("pcol").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;farge=b.dataset.c;$("pcol").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));draw()};
   if($("plogin"))$("plogin").onclick=()=>openAccount(null,"login");
-  if(!edit&&!v.username&&v.name)check();
+  if(!edit&&!v.username&&v.name){$("pu").value=unameFrom(v.name);check()}
   $("pf").onsubmit=async e=>{e.preventDefault();const m=$("pmsg"),name=$("pn").value.trim().replace(/\s+/g," "),u=$("pu").value;
     if(name.length<2){m.className="msg bad";m.textContent="Skriv navnet ditt (minst 2 tegn).";$("pn").focus();return}
     if(/[<>]/.test(name)){m.className="msg bad";m.textContent="Navnet kan ikke inneholde < eller >.";return}
@@ -669,7 +685,7 @@ const Party={ch:null,code:null,me:null,players:[],hostId:null,cfg:{key:"fylke-ra
     this.join()},
   askName(){$("kpage").innerHTML=this.head()+`<div class="lobby"><div class="kicker">Rom ${esc(this.code)}</div><h1 class="cond">Hva heter du?</h1>
     <form id="pnf" style="display:flex;gap:8px;flex-wrap:wrap"><input id="pnn" maxlength="20" placeholder="Kallenavn" style="flex:1;min-width:200px;min-height:50px;font:600 17px Archivo,sans-serif;border:1.5px solid var(--edge);border-radius:12px;padding:0 14px;background:var(--card);color:var(--ink)" autocomplete="nickname" required><button class="btn gold" type="submit">Bli med</button></form>
-    <p class="next">Navnet vises for de andre i rommet. Med profil får du navnet og profilbildet ditt automatisk. <a href="#" data-acct>Lag profil</a></p></div>`;
+    <p class="next">Navnet vises for de andre i rommet. Med profil får du navnet og profilbildet ditt automatisk. <a href="#" data-acct>Lag profil</a></p>${gauth("Bli med via Google")}</div>`;
     setTimeout(()=>$("pnn")&&$("pnn").focus(),50);
     $("pnf").onsubmit=e=>{e.preventDefault();const v=$("pnn").value.trim().replace(/[<>]/g,"").slice(0,20);if(!v)return;S.nick=v;save();this.join()}},
   join(){
@@ -728,7 +744,7 @@ async function renderJoin(){const el=$("join");if(!el)return;
   if(Cloud.profile||!$("join"))return;
   const head=st>=2?`Du har ${st} døgn på rad!`:pl>1?`${pl} spillere er med i dag`:"Bli med på topplista";
   const sub=st>=2?"Lag profil så du ikke mister døgnrekka, og kom på topplista med navnet ditt.":"Lag profil på 20 sekunder, og se hvordan du ligger an mot resten av Norge.";
-  el.innerHTML=`<div class="join"><button class="x" aria-label="Skjul" id="joinx">×</button><div><h3 class="cond">${esc(head)}</h3><p>${esc(sub)}</p>${faces.length?`<div class="faces">${faces.map(f=>avatar({name:f.name,farge:f.farge||"gra"},"sm")).join("")}</div>`:""}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gold" data-acct>Lag profil</button><a class="btn" href="#topp" style="background:transparent;color:#fff;border-color:#3d6aa3">Se topplistene</a></div></div>`;
+  el.innerHTML=`<div class="join"><button class="x" aria-label="Skjul" id="joinx">×</button><div><h3 class="cond">${esc(head)}</h3><p>${esc(sub)}</p>${faces.length?`<div class="faces">${faces.map(f=>avatar({name:f.name,farge:f.farge||"gra"},"sm")).join("")}</div>`:""}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${gauth("Logg inn med Google")}<button class="btn gold" data-acct>${Cloud.hasProv("google")?"Med e-post":"Lag profil"}</button><a class="btn" href="#topp" style="background:transparent;color:#fff;border-color:#3d6aa3">Se topplistene</a></div></div>`;
   $("joinx").onclick=()=>{try{localStorage.setItem("dogn.joinHide",Date.now()+2*864e5)}catch(e){}el.innerHTML=""}}
 
 async function topPage(tab){
@@ -751,7 +767,7 @@ async function topPage(tab){
   if(tab==="rekke"){list=t.streak.map((r,i)=>row(i,r,`${r.st}`,"døgn på rad",isMe(r))).join("");note="Antall døgn på rad med døgnets utfordring."}
   if(tab==="fylke"){list=t.fylker.map((f,i)=>`<div class="r${me&&me.fylke===f.fylke?" me":""}"><span class="p">${i+1}</span><a class="who" href="#f-${FM[f.fylke]?FM[f.fylke].slug:""}"><span>${esc(FM[f.fylke]?FM[f.fylke].name:f.fylke)}</span></a><span class="v">${f.avg_kn} i snitt<small>${f.players} ${f.players===1?"spiller":"spillere"}</small></span></div>`).join("");
     note="Hvor mange kommuner spillerne fra hvert fylke kan i snitt. Velg hjemfylke på profilen din for å bidra."}
-  const cta=!me?`<div class="rjoin" style="margin:0 0 16px"><b>Du er ikke på listene ennå</b><p>Lag profil, så kommer du med på alle topplistene, og fylket ditt får poeng i fylkeskampen.</p><button class="btn gold" data-acct>Lag profil</button></div>`
+  const cta=!me?`<div class="rjoin" style="margin:0 0 16px"><b>Du er ikke på listene ennå</b><p>Lag profil, så kommer du med på alle topplistene, og fylket ditt får poeng i fylkeskampen.</p><div style="display:flex;gap:8px;flex-wrap:wrap">${gauth("Fortsett med Google")}<button class="btn gold" data-acct>Lag profil</button></div></div>`
     :tab==="fylke"&&!me.fylke?`<div class="nudge" style="margin:0 0 16px"><b>Velg hjemfylke</b><p>Da teller du med for fylket ditt.</p><div><button class="btn gold sm" id="tlfy">Velg fylke</button></div></div>`:"";
   $("kpage").innerHTML=head+`<div class="prose" style="max-width:720px"><h1 class="cond">Topplister</h1>
     <div class="tstats"><span><b>${t.players_today}</b> ${+t.players_today===1?"spiller":"spillere"} i dag</span><span><b>${t.players_week}</b> denne uken</span><span><b>${t.profiles}</b> ${+t.profiles===1?"profil":"profiler"}</span></div>
@@ -1159,7 +1175,7 @@ function showResult(complete){
     <div class="ptsline"><b>${G.score} poeng</b><span>av ${G.max} mulige${G.hints?" · kommuner du fikk hint på gir 1 poeng":""}</span></div>
     ${G.party?`<div class="pboard" id="pboard"></div>`:""}
     <div class="stats"><div><b class="cond">${G.limit?G.limit/60000+" min":fmtUp(G.t)}</b><small>${G.limit?"Tidsgrense":"Tid"}</small></div><div><b class="cond">${pct}%</b><small>Riktig</small></div><div><b class="cond">${G.type==="kommune"?kn:G.hints}</b><small>${G.type==="kommune"?"Kommuner du kan":"Hint brukt"}</small></div></div>
-    ${Cloud.on&&!Cloud.profile&&!G.party?`<div class="rjoin"><b>${G.daily?"Kom på dagens toppliste med navnet ditt":`Lagre ${n} ${n===1?"riktig":"riktige"} og kom på topplista`}</b><p>Lag profil på 20 sekunder. Da følger ${kn?`de ${kn} kommunene dine, `:""}merkene og døgnrekka med deg, og du kan måle deg mot alle andre.</p><button class="btn gold" data-acct>Lag profil</button></div>`
+    ${Cloud.on&&!Cloud.profile&&!G.party?`<div class="rjoin"><b>${G.daily?"Kom på dagens toppliste med navnet ditt":`Lagre ${n} ${n===1?"riktig":"riktige"} og kom på topplista`}</b><p>Lag profil på 20 sekunder. Da følger ${kn>1?`de ${kn} kommunene dine, `:kn?"kommunen din, ":""}merkene og døgnrekka med deg, og du kan måle deg mot alle andre.</p><div style="display:flex;gap:8px;flex-wrap:wrap">${gauth("Fortsett med Google")}<button class="btn gold" data-acct>Lag profil</button></div></div>`
       :Cloud.on&&Cloud.anon&&kn>=10?`<div class="nudge" style="margin:0 0 14px"><b>Du kan ${kn} kommuner nå</b><p>Sikre profilen med e-post så du ikke mister den.</p><div><button class="btn gold sm" data-acct>Sikre profilen</button></div></div>`:""}
     ${G.newBadges.map(([id,name,desc])=>`<div class="newb">${badgeSvg(true)}<span><b>Nytt merke: ${esc(name)}</b><br>${esc(desc)}</span></div>`).join("")}
     ${G.daily?`<div class="board" id="board"><div class="kicker">Dagens toppliste</div><div class="next" style="margin:4px 0 0">Henter …</div></div>`:""}
@@ -1180,6 +1196,7 @@ function showResult(complete){
   $("r-img").onclick=shareImage;
   $("r-share").onclick=async()=>{const t=shareText();try{await navigator.clipboard.writeText(t);$("r-note").textContent="Kopiert! Lim det inn hvor du vil."}catch(e){$("r-note").innerHTML=`<textarea readonly style="width:100%;height:80px;font:inherit">${esc(t)}</textarea>`}};
   if(G.daily)dailyBoard();
+  maybePitch();
 }
 async function dailyBoard(){const g=G,date=dkey(),res=S.daily[date];if(!res)return;
   const box=()=>$("board");await Board.submit(date,res);const l=await Board.list(date);if(G!==g||!box())return;
