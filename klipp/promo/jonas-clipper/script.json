@@ -1,7 +1,7 @@
 {
   "voice": "TX3LPaxmHKxFdv7VOQHJ",
   "model": "eleven_multilingual_v2",
-  "speed": 1.12,
+  "speed": 1.22,
   "scenes": [
     {"id": "jonas",   "say": "This is Jonas. First month clipping streams. Payouts: zero dollars. Opus Clip bill: twenty-nine."},
     {"id": "red",     "say": "He's in the red before he's even started."},

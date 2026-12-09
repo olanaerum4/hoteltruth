@@ -37,7 +37,7 @@ for sc in S["scenes"]:
     w = words(al, sp, lead)
     scenes.append({"id": sc["id"], "start": round(t, 3), "dur": round(dur, 3), "words": [{"w": x["w"], "t": round(t + x["t"], 3)} for x in w]})
     parts.append((p + ".wav", t))
-    t += dur + 0.22
+    t += dur + 0.17
 total = t + 1.6
 inputs, filt = [], []
 for i, (f, st) in enumerate(parts):
