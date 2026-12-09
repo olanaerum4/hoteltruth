@@ -1,0 +1,15 @@
+{
+  "voice": "FGY2WhTYpPnrIDTdsKH5",
+  "model": "eleven_multilingual_v2",
+  "speed": 1.12,
+  "scenes": [
+    {"id": "jonas",   "say": "This is Jonas. First month clipping streams. Payouts: zero dollars. Opus Clip bill: twenty-nine."},
+    {"id": "red",     "say": "He's in the red before he's even started."},
+    {"id": "finds",   "say": "Then he finds Snipt. Same three hundred minutes. Nine dollars."},
+    {"id": "cents",   "say": "Three cents a minute instead of ten. Two hundred and forty dollars a year he keeps."},
+    {"id": "vod",     "say": "He drops in a three-hour vod. Snipt finds the moments, crops to the streamer, and adds captions that pop."},
+    {"id": "thatsit", "say": "That's it. That's the whole job."},
+    {"id": "cheap",   "say": "Start cheap. Upgrade when you're paid."},
+    {"id": "cta",     "say": "If you're Jonas, comment CLIP."}
+  ]
+}

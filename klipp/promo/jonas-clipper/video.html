@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jonas the clipper – Snipt promo (9:16)</title>
+<style>
+@font-face { font-family: "Archivo"; src: url(fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: "Plex Mono"; src: url(fonts/plex-mono-500.woff2) format("woff2"); font-weight: 500; }
+:root {
+  --bg: #fff6ea; --card: #fff; --ink: #1d1534; --ink2: #5d5272; --plum: #19122a; --plum2: #231a37;
+  --pink: #ff5ca8; --sun: #ffd84a; --lime: #c6f35e; --sky: #7fd3ff; --orange: #ff8a4c; --red: #ff6b5e;
+  --bw: 6px; --sh: 10px 10px 0 var(--ink);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--plum); }
+body { font-family: "Archivo", sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+.mono { font-family: "Plex Mono", monospace; font-weight: 500; letter-spacing: .02em; }
+#stage { position: absolute; inset: 0; overflow: hidden; }
+.abs { position: absolute; transform-origin: 50% 50%; will-change: transform, opacity; }
+.layer { position: absolute; inset: 0; }
+
+/* ---------- DARK: Jonas' room ---------- */
+#dark { background: radial-gradient(900px 700px at 50% 34%, #3a2148 0%, #22163a 45%, #120c1f 100%); }
+#cam { position: absolute; inset: 0; transform-origin: 50% 40%; }
+#glow { left: 40px; top: 160px; width: 1000px; height: 1000px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255,150,90,.28), rgba(255,92,168,.10) 55%, transparent 100%); }
+#monitor { left: 80px; top: 250px; width: 920px; height: 700px; border-radius: 34px; background: #0b0814;
+  border: 4px solid #3b2d55; box-shadow: 0 0 120px rgba(255,140,90,.22); padding: 22px; }
+#screen { width: 100%; height: 100%; border-radius: 20px; background: #1a1230; position: relative; overflow: hidden; padding: 38px 40px; }
+#screen .hdr { color: #a99bc4; font-size: 26px; display: flex; justify-content: space-between; }
+.dcard { position: absolute; left: 40px; right: 40px; height: 150px; border-radius: 22px; background: #261b40;
+  border: 3px solid #3d2f5c; display: flex; align-items: center; justify-content: space-between; padding: 0 36px; }
+.dcard .k { font-size: 40px; font-weight: 800; color: #e9def9; }
+.dcard .k small { display: block; font-size: 24px; font-weight: 500; color: #9d8fb8; font-family: "Plex Mono", monospace; margin-top: 4px; }
+.dcard .v { font-size: 64px; font-weight: 900; font-stretch: 108%; letter-spacing: -0.03em; }
+#dPay { top: 110px; } #dPay .v { color: #b7abd0; }
+#dOpus { top: 285px; } #dOpus .v { color: var(--red); }
+#dBal { top: 460px; height: 170px; background: #2a1830; border-color: #5a2c45; }
+#dBal .v { color: var(--red); font-size: 84px; }
+#redwash { inset: 0; background: radial-gradient(closest-side, rgba(255,60,70,.0), rgba(255,40,60,.35)); mix-blend-mode: screen; }
+#jonas { left: 90px; top: 1010px; width: 900px; height: 920px; }
+#nameTag { left: 330px; top: 1000px; background: var(--pink); color: var(--ink); border: var(--bw) solid var(--ink);
+  border-radius: 99px; padding: 14px 40px 16px; font-size: 66px; font-weight: 900; font-stretch: 112%; letter-spacing: -0.04em;
+  box-shadow: var(--sh); white-space: nowrap; }
+#nameSub { left: 330px; top: 1130px; background: var(--card); border: 5px solid var(--ink); border-radius: 99px; padding: 10px 26px;
+  font-size: 28px; box-shadow: 6px 6px 0 var(--ink); white-space: nowrap; }
+
+/* ---------- CREAM: Snipt ---------- */
+#cream { background: var(--bg); }
+#cream::before { content: ""; position: absolute; inset: 0;
+  background-image: radial-gradient(rgba(29,21,52,.07) 2.2px, transparent 2.6px); background-size: 44px 44px; }
+.brand { display: inline-flex; align-items: center; gap: 22px; font-weight: 900; font-stretch: 115%; letter-spacing: -0.05em; color: var(--ink); white-space: nowrap; }
+.brand-cut { position: relative; width: .62em; height: .86em; border-radius: .14em; background: var(--pink); border: var(--bw) solid var(--ink); transform: rotate(-8deg); }
+.brand-cut::after { content: ""; position: absolute; left: 8%; right: 8%; bottom: 10%; height: 13%; border-radius: 6px; background: var(--sun); }
+#logo { left: 0; width: 1080px; top: 330px; display: flex; justify-content: center; font-size: 150px; }
+
+.pcard { top: 600px; width: 430px; height: 470px; border-radius: 34px; border: var(--bw) solid var(--ink); box-shadow: 14px 14px 0 var(--ink);
+  padding: 40px 38px; display: flex; flex-direction: column; gap: 14px; }
+.pcard .who { font-size: 44px; font-weight: 900; font-stretch: 108%; letter-spacing: -0.03em; }
+.pcard .price { font-size: 150px; font-weight: 900; font-stretch: 105%; letter-spacing: -0.05em; line-height: 1; position: relative; display: inline-block; }
+.pcard .price small { font-size: 40px; letter-spacing: 0; font-weight: 800; }
+.pcard .mins { align-self: flex-start; border: 5px solid var(--ink); border-radius: 99px; padding: 8px 24px; font-size: 32px; background: #fff; }
+#cOpus { left: 70px; background: #fff; color: #6f6585; }
+#cOpus .mins { color: var(--ink); }
+#cSnipt { left: 580px; background: var(--pink); }
+.strike { position: absolute; left: -10px; right: -10px; top: 50%; height: 14px; background: var(--ink); border-radius: 8px; transform-origin: 0 50%; }
+
+.sticker { border: var(--bw) solid var(--ink); border-radius: 99px; box-shadow: var(--sh); font-weight: 900; font-stretch: 110%;
+  letter-spacing: -0.03em; white-space: nowrap; color: var(--ink); }
+#nineTag { left: 610px; top: 1050px; background: var(--sun); font-size: 54px; padding: 12px 34px; }
+
+#bigCents { left: 0; width: 1080px; top: 470px; text-align: center; font-size: 400px; font-weight: 900; font-stretch: 105%; letter-spacing: -0.06em; line-height: 1; }
+#bigCents mark { background: var(--pink); color: var(--ink); padding: 0 40px; border-radius: 60px; border: var(--bw) solid var(--ink); box-shadow: 16px 16px 0 var(--ink); }
+#perMin { left: 0; width: 1080px; top: 930px; text-align: center; font-size: 40px; color: var(--ink2); }
+#tenCents { left: 760px; top: 380px; background: #fff; font-size: 64px; padding: 10px 30px; color: #6f6585; }
+#tenCents .strike { height: 9px; left: 18px; right: 18px; }
+#keep { left: 0; width: 1080px; top: 1060px; display: flex; justify-content: center; }
+#keep .sticker { background: var(--sun); font-size: 96px; padding: 18px 54px; }
+#keptTag { left: 690px; top: 1200px; background: var(--lime); font-size: 50px; padding: 10px 32px; }
+
+#panel { left: 70px; top: 230px; width: 940px; background: #fff; border: var(--bw) solid var(--ink); border-radius: 40px; box-shadow: 14px 14px 0 var(--ink); padding: 34px 36px; }
+#panel .lbl { font-size: 30px; font-weight: 800; margin-bottom: 18px; }
+#panel .row { display: flex; gap: 18px; align-items: center; }
+#fileChip { flex: 1; background: var(--sky); border: 5px solid var(--ink); border-radius: 22px; padding: 18px 24px; font-size: 30px; display: flex; justify-content: space-between; }
+#makeBtn { background: var(--pink); border: 5px solid var(--ink); border-radius: 99px; padding: 20px 34px; font-size: 34px; font-weight: 800; box-shadow: 6px 6px 0 var(--ink); white-space: nowrap; }
+#tl { left: 70px; top: 520px; width: 940px; height: 120px; background: #fff; border: var(--bw) solid var(--ink); border-radius: 26px; overflow: hidden; }
+#tl .wave { position: absolute; inset: 20px 20px; background: repeating-linear-gradient(90deg, rgba(29,21,52,.18) 0 6px, transparent 6px 14px); border-radius: 8px;
+  -webkit-mask: linear-gradient(180deg, transparent 0, #000 30%, #000 70%, transparent 100%); }
+.seg { position: absolute; top: 12px; bottom: 12px; border: 5px solid var(--ink); border-radius: 14px; }
+#playhead { position: absolute; top: 0; bottom: 0; width: 8px; background: var(--ink); border-radius: 4px; }
+
+.phone { width: 300px; height: 533px; border-radius: 40px; background: #111; border: 7px solid var(--ink); box-shadow: 14px 14px 0 var(--ink); overflow: hidden; }
+.phone img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#ph2 { width: 340px; height: 604px; }
+.score { background: #fff; border: 5px solid var(--ink); border-radius: 99px; padding: 6px 20px; font-size: 30px; box-shadow: 5px 5px 0 var(--ink); white-space: nowrap; }
+.score b { font-weight: 500; }
+#thatsIt { left: 0; width: 1080px; top: 1290px; display: flex; justify-content: center; }
+#thatsIt .sticker { background: var(--lime); font-size: 100px; padding: 16px 56px; }
+#wholeJob { left: 640px; top: 1180px; background: var(--sun); font-size: 46px; padding: 10px 30px; }
+
+#bank { left: 110px; top: 360px; width: 860px; background: #fff; border: var(--bw) solid var(--ink); border-radius: 40px; box-shadow: 16px 16px 0 var(--ink); padding: 40px 44px; }
+#bank .t { font-size: 30px; color: var(--ink2); display: flex; justify-content: space-between; margin-bottom: 26px; }
+#bank .line { display: flex; justify-content: space-between; align-items: center; padding: 22px 0; border-top: 4px solid rgba(29,21,52,.12); font-size: 46px; font-weight: 800; }
+#bank .line .amt { font-size: 64px; font-weight: 900; font-stretch: 105%; letter-spacing: -0.03em; position: relative; }
+#bank .gone { color: #a79fb8; }
+#bank .gone .strike { height: 9px; }
+#steps { left: 0; width: 1080px; top: 900px; display: flex; justify-content: center; align-items: center; gap: 26px; }
+#steps .sticker { font-size: 50px; padding: 14px 36px; }
+#steps .arrow { font-size: 70px; font-weight: 900; }
+
+/* ---------- PLUM closer ---------- */
+#closer { background: var(--plum); }
+#closer::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,243,228,.07) 2.2px, transparent 2.6px); background-size: 44px 44px; }
+#cLogo { left: 0; width: 1080px; top: 330px; display: flex; justify-content: center; font-size: 170px; }
+#cLogo .brand { color: #fff3e4; }
+#cLogo .brand-cut { border-color: #fff3e4; }
+#cPrice { left: 0; width: 1080px; top: 610px; text-align: center; color: #fff3e4; font-size: 104px; font-weight: 900; font-stretch: 108%; letter-spacing: -0.04em; line-height: 1.05; }
+#cPrice mark { background: var(--pink); color: var(--ink); padding: 0 24px; border-radius: 26px; }
+#ctaBtn { left: 0; width: 1080px; top: 900px; display: flex; justify-content: center; }
+#ctaBtn .sticker { background: var(--sun); font-size: 96px; padding: 26px 70px; border-color: var(--ink); box-shadow: 14px 14px 0 #000; }
+#ctaStick { left: 640px; top: 840px; background: var(--lime); font-size: 40px; padding: 8px 26px; box-shadow: 8px 8px 0 #000; }
+#url { left: 0; width: 1080px; top: 1130px; text-align: center; color: #c4b8d9; font-size: 40px; }
+
+/* wipes */
+#wipeCream, #wipeClose { position: absolute; inset: 0; }
+
+/* footnote + captions */
+#foot { left: 0; width: 1080px; top: 200px; text-align: center; font-size: 22px; white-space: nowrap; }
+#cap { left: 120px; width: 840px; top: 1440px; text-align: center; font-size: 84px; font-weight: 900; font-stretch: 108%;
+  letter-spacing: -0.01em; line-height: 1.04; text-transform: uppercase; color: #fff;
+  -webkit-text-stroke: 11px var(--ink); paint-order: stroke fill; text-shadow: 0 6px 0 var(--ink); }
+#cap span { display: inline-block; margin: 0 .12em; transform-origin: 50% 70%; }
+#cap span.on { color: var(--sun); }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- DARK -->
+  <div id="dark" class="layer">
+    <div id="cam">
+      <div id="glow" class="abs"></div>
+      <div id="monitor" class="abs"><div id="screen">
+        <div class="hdr mono"><span>Clipping dashboard</span><span>Month 1</span></div>
+        <div id="dPay" class="dcard abs"><div class="k">Payouts<small>all campaigns</small></div><div class="v" id="vPay">$0.00</div></div>
+        <div id="dOpus" class="dcard abs"><div class="k">OpusClip Pro<small>monthly plan</small></div><div class="v" id="vOpus">−$29.00</div></div>
+        <div id="dBal" class="dcard abs"><div class="k">Balance<small>this month</small></div><div class="v" id="vBal">−$29.00</div></div>
+        <div id="redwash" class="abs"></div>
+      </div></div>
+      <svg id="jonas" class="abs" viewBox="0 0 900 920">
+        <defs>
+          <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a6a" stop-opacity=".75"/><stop offset=".25" stop-color="#ff5ca8" stop-opacity=".25"/><stop offset="1" stop-color="#ff5ca8" stop-opacity="0"/></linearGradient>
+        </defs>
+        <path d="M40 920 C40 700 170 600 330 575 L570 575 C730 600 860 700 860 920 Z" fill="#0b0714"/>
+        <path d="M40 920 C40 700 170 600 330 575 L570 575 C730 600 860 700 860 920" fill="none" stroke="url(#rim)" stroke-width="7"/>
+        <rect x="355" y="470" width="190" height="150" rx="60" fill="#0b0714"/>
+        <ellipse cx="450" cy="330" rx="185" ry="215" fill="#0d0918"/>
+        <path d="M268 300 C275 170 360 112 450 112 C540 112 625 170 632 300" fill="none" stroke="url(#rim)" stroke-width="7"/>
+        <path d="M245 330 C240 150 340 80 450 80 C560 80 660 150 655 330" fill="none" stroke="#1b1330" stroke-width="34" stroke-linecap="round"/>
+        <path d="M245 330 C240 150 340 80 450 80 C560 80 660 150 655 330" fill="none" stroke="url(#rim)" stroke-width="5" stroke-linecap="round"/>
+        <rect x="218" y="285" width="70" height="140" rx="30" fill="#1b1330"/><rect x="612" y="285" width="70" height="140" rx="30" fill="#1b1330"/>
+      </svg>
+      <div id="nameTag" class="abs">Jonas</div>
+      <div id="nameSub" class="abs mono">clipper · month 1</div>
+    </div>
+  </div>
+
+  <!-- CREAM -->
+  <div id="wipeCream"><div id="cream" class="layer">
+    <div id="logo" class="abs"><span class="brand"><span class="brand-cut"></span>snipt</span></div>
+    <div id="cOpus" class="pcard abs"><div class="who">OpusClip Pro</div><div><span class="price" id="pOpus">$29<small>/mo</small><span class="strike" id="sOpus"></span></span></div><div class="mins mono">300 min</div></div>
+    <div id="cSnipt" class="pcard abs"><div class="who">Snipt Pro</div><div><span class="price" id="pSnipt">$9<small>/mo</small></span></div><div class="mins mono">300 min</div></div>
+    <div id="nineTag" class="sticker abs">nine bucks.</div>
+
+    <div id="bigCents" class="abs"><mark>3¢</mark></div>
+    <div id="perMin" class="abs mono">per minute of video</div>
+    <div id="tenCents" class="sticker abs">10¢<span class="strike"></span></div>
+    <div id="keep" class="abs"><span class="sticker" id="keepTxt">+$0 / year</span></div>
+    <div id="keptTag" class="sticker abs">his to keep</div>
+
+    <div id="panel" class="abs">
+      <div class="lbl">Paste a link or drop a file</div>
+      <div class="row"><div id="fileChip" class="mono"><span>VOD_0312.mp4</span><span>3:00:00</span></div><div id="makeBtn">Make shorts</div></div>
+    </div>
+    <div id="tl" class="abs"><div class="wave"></div>
+      <div class="seg" id="sg1" style="left:16%;width:7%;background:var(--pink)"></div>
+      <div class="seg" id="sg2" style="left:47%;width:6%;background:var(--sun)"></div>
+      <div class="seg" id="sg3" style="left:77%;width:8%;background:var(--lime)"></div>
+      <div id="playhead"></div>
+    </div>
+    <div id="ph1" class="phone abs"><img id="im1" alt=""></div>
+    <div id="ph3" class="phone abs"><img id="im3" alt=""></div>
+    <div id="ph2" class="phone abs"><img id="im2" alt=""></div>
+    <div id="sc1" class="score abs mono"><b>87</b> pts</div>
+    <div id="sc2" class="score abs mono"><b>92</b> pts</div>
+    <div id="sc3" class="score abs mono"><b>81</b> pts</div>
+    <div id="thatsIt" class="abs"><span class="sticker">that's it.</span></div>
+    <div id="wholeJob" class="sticker abs">the whole job</div>
+
+    <div id="bank" class="abs">
+      <div class="t mono"><span>Jonas · month 2</span><span>tools</span></div>
+      <div class="line"><span>Snipt Pro</span><span class="amt">−$9.00</span></div>
+      <div class="line gone" id="goneLine"><span>OpusClip Pro</span><span class="amt">−$29.00<span class="strike" id="sGone"></span></span></div>
+    </div>
+    <div id="steps" class="abs"><span class="sticker" id="st1" style="background:var(--sky)">start free</span><span class="arrow" id="arr">→</span><span class="sticker" id="st2" style="background:var(--pink)">Pro when paid</span></div>
+  </div></div>
+
+  <!-- PLUM closer -->
+  <div id="wipeClose"><div id="closer" class="layer">
+    <div id="cLogo" class="abs"><span class="brand"><span class="brand-cut"></span>snipt</span></div>
+    <div id="cPrice" class="abs">$9 a month.<br><mark>3¢</mark> a minute.</div>
+    <div id="ctaBtn" class="abs"><span class="sticker">Comment “CLIP”</span></div>
+    <div id="ctaStick" class="sticker abs">start clipping</div>
+    <div id="url" class="abs mono">sniptclips.com</div>
+  </div></div>
+
+  <div id="foot" class="abs mono">Monthly plans · opus.pro/pricing, Dec 2026 · Snipt launch price</div>
+  <div id="cap" class="abs"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const k = (t, t0, d) => clamp((t - t0) / d);
+const outCubic = (p) => 1 - Math.pow(1 - p, 3);
+const inOut = (p) => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const outBack = (p, s = 1.9) => 1 + (s + 1) * Math.pow(p - 1, 3) + s * Math.pow(p - 1, 2);
+const lerp = (a, b, p) => a + (b - a) * p;
+
+let TL = null, W = {}, S = {};
+const CAP = {
+  jonas: ["This","is","Jonas.","First","month","clipping","streams.","Payouts:","$0.","","OpusClip","","bill:","$29."],
+  finds: ["Then","he","finds","Snipt.","Same","300","","minutes.","$9.",""],
+  cents: ["3¢","","a","minute","instead","of","10¢.","$240","","","","","a","year","he","keeps."],
+  vod:   ["He","drops","in","a","3-hour","VOD.","Snipt","finds","the","moments,","crops","to","the","streamer,","and","adds","captions","that","pop."],
+};
+let groups = [];
+
+function setup(tl) {
+  TL = tl;
+  for (const s of tl.scenes) { S[s.id] = s; W[s.id] = s.words.map((w) => w.t); }
+  // caption groups
+  for (const s of tl.scenes) {
+    const caps = CAP[s.id] || s.words.map((w) => w.w);
+    let g = null;
+    s.words.forEach((w, i) => {
+      const txt = caps[i]; if (!txt) return;
+      if (!g) { g = { t0: w.t, words: [] }; groups.push(g); }
+      g.words.push({ txt, t: w.t });
+      if (/[.,:!?]$/.test(txt) || g.words.length >= 3) g = null;
+    });
+  }
+  groups.forEach((g, i) => {
+    const last = g.words[g.words.length - 1].t;
+    const next = groups[i + 1] ? groups[i + 1].t0 : TL.total;
+    g.t1 = Math.min(next, last + 1.1);
+  });
+}
+const w = (id, i) => W[id][i];
+
+function put(el, { o = 1, x = 0, y = 0, s = 1, r = 0 } = {}) {
+  el = typeof el === "string" ? $(el) : el;
+  el.style.opacity = o;
+  el.style.transform = `translate(${x}px,${y}px) rotate(${r}deg) scale(${s})`;
+  el.style.visibility = o <= 0.001 ? "hidden" : "visible";
+}
+// pop in at t0 (back-out scale), optionally out at t1
+function pop(el, t, t0, { t1 = 1e9, r = 0, d = 0.45, from = 0, x = 0, y = 0, dy = 0 } = {}) {
+  const p = k(t, t0, d), q = k(t, t1, 0.25);
+  const s = lerp(from, 1, outBack(p)) * (1 - 0.15 * outCubic(q));
+  put(el, { o: Math.min(1, p * 3) * (1 - q), s: Math.max(0, s), r, x, y: y + dy * (1 - outCubic(p)) });
+}
+function rise(el, t, t0, { t1 = 1e9, dy = 80, r = 0, d = 0.5, x = 0, s = 1 } = {}) {
+  const p = outBack(k(t, t0, d), 1.3), q = k(t, t1, 0.25);
+  put(el, { o: Math.min(1, k(t, t0, d) * 2.5) * (1 - q), y: dy * (1 - p) - 40 * outCubic(q), r, x, s });
+}
+const money = (v) => "$" + Math.round(v);
+
+const clipN = { im1: [ "1_podcast", 166 ], im2: [ "2_gaming", 186 ], im3: [ "3_vlog", 210 ] };
+async function setClip(id, t, t0) {
+  const [name, n] = clipN[id];
+  const f = Math.floor(Math.max(0, t - t0) * 30) % n + 1;
+  const src = `frames/clips/${name}/${String(f).padStart(4, "0")}.jpg`;
+  const img = $(id);
+  if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; try { await img.decode(); } catch (e) {} }
+}
+
+async function render(t) {
+  const T_WIPE = w("finds", 0) - 0.05;           // cream wipe starts on "Then"
+  const T_CLOSE = w("cta", 0) - 0.25;             // plum closer
+
+  /* ---------- DARK ---------- */
+  const camP = k(t, 0, T_WIPE);
+  $("cam").style.transform = `scale(${1 + 0.07 * inOut(camP)}) translateY(${-14 * camP}px)`;
+  put("monitor", { o: k(t, 0, 0.35), y: 30 * (1 - outCubic(k(t, 0, 0.6))) });
+  put("jonas", { o: k(t, 0.05, 0.4), y: 80 * (1 - outCubic(k(t, 0.05, 0.7))) });
+  pop("nameTag", t, w("jonas", 2) - 0.05, { r: -5, t1: w("jonas", 7) });
+  pop("nameSub", t, w("jonas", 3), { r: 3, t1: w("jonas", 7), x: 40 });
+  rise("dPay", t, w("jonas", 7) - 0.05, { dy: 50 });
+  pop("vPay", t, w("jonas", 8) - 0.05, { from: 0.4 });
+  rise("dOpus", t, w("jonas", 10) - 0.1, { dy: 50 });
+  pop("vOpus", t, w("jonas", 13) - 0.05, { from: 0.4 });
+  // balance goes red
+  rise("dBal", t, w("red", 0) - 0.1, { dy: 50 });
+  const shake = k(t, w("red", 3), 0.5) > 0 && k(t, w("red", 3), 0.5) < 1 ? Math.sin(t * 90) * 8 * (1 - k(t, w("red", 3), 0.5)) : 0;
+  put("vBal", { o: k(t, w("red", 0), 0.3), x: shake, s: 1 + 0.12 * Math.sin(Math.PI * k(t, w("red", 3), 0.4)) });
+  $("redwash").style.opacity = 0.9 * k(t, w("red", 3), 0.35) * (0.75 + 0.25 * Math.sin(t * 7));
+  $("glow").style.background = `radial-gradient(closest-side, rgba(255,${Math.round(150 - 90 * k(t, w("red", 3), 0.4))},90,.30), rgba(255,92,168,.10) 55%, transparent 100%)`;
+
+  /* ---------- CREAM wipe ---------- */
+  const wp = inOut(k(t, T_WIPE, 0.5));
+  $("wipeCream").style.clipPath = `circle(${wp * 1500}px at 540px 640px)`;
+  $("wipeCream").style.visibility = wp > 0 ? "visible" : "hidden";
+
+  // logo + price cards
+  const T_C = w("cents", 0) - 0.15;
+  pop("logo", t, w("finds", 3) - 0.08, { t1: T_C, r: 0 });
+  rise("cOpus", t, w("finds", 4) - 0.05, { t1: T_C, r: -3, dy: 120 });
+  rise("cSnipt", t, w("finds", 5) + 0.08, { t1: T_C, r: 3, dy: 120 });
+  document.querySelectorAll(".pcard .mins").forEach((m) => {
+    const p = Math.sin(Math.PI * k(t, w("finds", 7) - 0.1, 0.5));
+    m.style.background = p > 0.05 ? "var(--lime)" : "#fff";
+    m.style.transform = `scale(${1 + 0.12 * p})`;
+  });
+  $("sOpus").style.transform = `scaleX(${outCubic(k(t, w("finds", 8) - 0.05, 0.3))})`;
+  $("pOpus").style.opacity = 1 - 0.45 * k(t, w("finds", 8), 0.3);
+  $("pSnipt").style.transform = `scale(${1 + 0.18 * Math.sin(Math.PI * k(t, w("finds", 8), 0.45))})`;
+  pop("nineTag", t, w("finds", 8) + 0.05, { t1: T_C, r: -6 });
+
+  // cents
+  const T_V = w("vod", 0) - 0.2;
+  pop("bigCents", t, w("cents", 0) - 0.08, { t1: T_V, r: -2, from: 0.3 });
+  rise("perMin", t, w("cents", 3) - 0.1, { t1: T_V, dy: 30 });
+  pop("tenCents", t, w("cents", 6) - 0.1, { t1: T_V, r: 8 });
+  $("tenCents").querySelector(".strike").style.transform = `scaleX(${outCubic(k(t, w("cents", 6) + 0.15, 0.25))})`;
+  pop("keep", t, w("cents", 7) - 0.1, { t1: T_V, r: -2 });
+  const cnt = outCubic(k(t, w("cents", 7), 1.15));
+  $("keepTxt").textContent = `+${money(240 * cnt)} / year`;
+  pop("keptTag", t, w("cents", 15) - 0.1, { t1: T_V, r: 7 });
+
+  // vod: panel, timeline, phones
+  const T_IT = w("thatsit", 0) - 0.15;
+  rise("panel", t, w("vod", 0) - 0.05, { t1: T_IT, dy: 100 });
+  const chip = outBack(k(t, w("vod", 1), 0.45));
+  $("fileChip").style.transform = `translateX(${(1 - chip) * -900}px) rotate(${-2 * chip}deg)`;
+  const press = Math.sin(Math.PI * k(t, w("vod", 5) - 0.05, 0.3));
+  $("makeBtn").style.transform = `translate(${4 * press}px,${4 * press}px)`;
+  $("makeBtn").style.boxShadow = `${6 - 5 * press}px ${6 - 5 * press}px 0 var(--ink)`;
+  rise("tl", t, w("vod", 5) + 0.05, { t1: T_IT, dy: 60 });
+  $("playhead").style.left = `${2 + 94 * inOut(k(t, w("vod", 5) + 0.2, w("vod", 9) - w("vod", 5)))}%`;
+  pop("sg1", t, w("vod", 7) - 0.05, { d: 0.35 });
+  pop("sg2", t, w("vod", 8), { d: 0.35 });
+  pop("sg3", t, w("vod", 9), { d: 0.35 });
+
+  const T_P = w("vod", 10) - 0.1, T_OUT = w("cheap", 0) - 0.2;
+  const toIt = inOut(k(t, T_IT, 0.5));           // phones lift + centre on "that's it"
+  const bump = Math.sin(Math.PI * k(t, w("vod", 18) - 0.05, 0.3));
+  const phones = [["ph1", -265, -7, 0.12], ["ph2", 0, 0, 0], ["ph3", 265, 7, 0.24]];
+  for (const [id, dx, r, dl] of phones) {
+    const p = k(t, T_P + dl, 0.55), q = k(t, T_OUT, 0.35);
+    const baseY = id === "ph2" ? 690 : 735, baseX = id === "ph2" ? 370 : 390;
+    const el = $(id);
+    el.style.left = baseX + "px"; el.style.top = baseY + "px";
+    put(el, { o: Math.min(1, p * 3) * (1 - q), x: dx * (1 + 0.1 * toIt), y: 700 * (1 - outBack(p, 1.2)) - 170 * toIt + 900 * inOut(q),
+              r: r * (1 - toIt * 0.3), s: (1 + 0.06 * bump) * (1 + 0.05 * toIt) });
+  }
+  if (t > T_P - 0.1 && t < T_OUT + 0.4) {
+    await Promise.all([setClip("im1", t, T_P + 0.12), setClip("im2", t, T_P), setClip("im3", t, T_P + 0.24)]);
+  }
+  const scs = [["sc1", 175, 690], ["sc2", 450, 640], ["sc3", 725, 690]];
+  scs.forEach(([id, x, y], i) => {
+    const el = $(id); el.style.left = x + "px"; el.style.top = y + "px";
+    pop(el, t, w("vod", 16) - 0.1 + i * 0.12, { t1: T_IT, r: i === 1 ? 0 : (i ? 5 : -5) });
+  });
+  pop("thatsIt", t, w("thatsit", 1) - 0.12, { t1: T_OUT, r: -4 });
+  pop("wholeJob", t, w("thatsit", 5) - 0.1, { t1: T_OUT, r: 6 });
+
+  // cheap: bank + steps
+  rise("bank", t, w("cheap", 0) - 0.05, { t1: T_CLOSE + 0.3, dy: 140, r: -1.5 });
+  $("sGone").style.transform = `scaleX(${outCubic(k(t, w("cheap", 0) + 0.25, 0.3))})`;
+  pop("st1", t, w("cheap", 1) - 0.05, { t1: T_CLOSE + 0.3, r: -4 });
+  pop("arr", t, w("cheap", 2) - 0.15, { t1: T_CLOSE + 0.3 });
+  pop("st2", t, w("cheap", 2), { t1: T_CLOSE + 0.3, r: 4 });
+
+  /* ---------- PLUM closer ---------- */
+  const cp = inOut(k(t, T_CLOSE, 0.5));
+  $("wipeClose").style.clipPath = `circle(${cp * 2000}px at 540px 1920px)`;
+  $("wipeClose").style.visibility = cp > 0 ? "visible" : "hidden";
+  pop("cLogo", t, T_CLOSE + 0.25);
+  rise("cPrice", t, w("cta", 1), { dy: 60 });
+  const pulse = t > w("cta", 3) + 0.5 ? 0.04 * Math.sin((t - w("cta", 3)) * 6) : 0;
+  pop("ctaBtn", t, w("cta", 3) - 0.1, { r: -2 });
+  $("ctaBtn").firstElementChild.style.transform = `scale(${1 + pulse})`;
+  pop("ctaStick", t, w("cta", 4) + 0.15, { r: 8 });
+  rise("url", t, w("cta", 4) + 0.35, { dy: 30 });
+
+  /* ---------- footnote ---------- */
+  const fIn = k(t, w("jonas", 10), 0.3), fOut = k(t, T_V, 0.3);
+  const dark = t < T_WIPE + 0.25;
+  $("foot").style.color = dark ? "rgba(255,243,228,.55)" : "rgba(29,21,52,.55)";
+  put("foot", { o: fIn * (1 - fOut) });
+
+  /* ---------- captions ---------- */
+  const g = groups.find((g) => t >= g.t0 - 0.02 && t < g.t1);
+  const cap = $("cap");
+  cap.style.top = (t > w("vod", 10) - 0.1 && t < T_OUT) ? "1500px" : "1440px";
+  const hideCap = t >= w("thatsit", 0) - 0.05 && t < w("cheap", 0) - 0.1;
+  if (!g || hideCap) { cap.innerHTML = ""; cap.dataset.key = ""; }
+  else {
+    const key = g.t0.toFixed(3);
+    if (cap.dataset.key !== key) {
+      cap.dataset.key = key;
+      cap.innerHTML = g.words.map((x) => `<span>${x.txt}</span>`).join("");
+    }
+    const spans = cap.children;
+    let cur = -1;
+    g.words.forEach((x, i) => { if (t >= x.t - 0.02) cur = i; });
+    g.words.forEach((x, i) => {
+      const p = k(t, x.t - 0.04, 0.18);
+      spans[i].style.opacity = p > 0 ? 1 : 0;
+      spans[i].style.transform = `scale(${lerp(0.6, 1, outBack(p, 2.4))})`;
+      spans[i].className = i === cur ? "on" : "";
+    });
+  }
+}
+window.setup = setup; window.render = render;
+</script>
+</body>
+</html>
