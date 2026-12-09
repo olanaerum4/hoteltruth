@@ -66,11 +66,10 @@ def test_plan_limits_and_allowed_seconds(settings):
     pro = accounts.plan_limits(settings, "pro")
     assert free.monthly_minutes == 30 and not free.visual_mode
     assert pro.monthly_minutes == 300 and pro.visual_mode
-    assert accounts.allowed_seconds(settings, free, 30 * 60, extra_minutes=5) == 5 * 60
-    assert accounts.allowed_seconds(settings, free, 0) == 30 * 60
-    assert accounts.allowed_seconds(settings, free, 25 * 60) == 5 * 60
-    assert accounts.allowed_seconds(settings, free, 40 * 60) == 0
-    assert accounts.allowed_seconds(settings, pro, 0) == 180 * 60
+    assert accounts.allowed_seconds(settings, free, 30 * 60) == 30 * 60
+    assert accounts.allowed_seconds(settings, free, 5 * 60) == 5 * 60
+    assert accounts.allowed_seconds(settings, free, -60) == 0
+    assert accounts.allowed_seconds(settings, pro, 10_000 * 60) == 180 * 60
 
 
 def test_webhook_signature():
@@ -980,3 +979,137 @@ def test_checkout_options_sent_to_stripe():
 def test_billing_needs_publishable_key(acc_settings):
     assert acc_settings.billing_enabled
     assert not acc_settings.model_copy(update={"stripe_publishable_key": None}).billing_enabled
+
+
+def test_job_done_email(app, acc_settings, monkeypatch):
+    from worker import tasks
+
+    sent: list[tuple[str, str, str]] = []
+    monkeypatch.setattr(
+        tasks, "send_mail", lambda s, to, subject, body: sent.append((to, subject, body)) or True
+    )
+    c = new_client(app)
+    signup(c)
+    job_id = add_job(acc_settings, "ola@example.com", 5)
+    with session_scope(acc_settings.database_url) as s:
+        job = repo.get_job(s, job_id)
+        assert job is not None
+        job.title = "Episode 12: Big news"
+    assert tasks.notify_job_done(acc_settings, job_id, 4) is True
+    to, subject, body = sent[0]
+    assert to == "ola@example.com" and subject == "Your 4 clips are ready 🎬"
+    assert f"https://snipt.example/job.html?id={job_id}" in body
+    assert "«Episode 12: Big news»" in body and "48 hours" in body
+    # ingen e-post uten klipp, uten konto eller når det er slått av
+    assert tasks.notify_job_done(acc_settings, job_id, 0) is False
+    off = acc_settings.model_copy(update={"notify_job_done": False})
+    assert tasks.notify_job_done(off, job_id, 3) is False
+    assert tasks.notify_job_done(acc_settings, "finnes-ikke", 3) is False
+    assert len(sent) == 1
+
+
+def test_reply_to_is_sent_to_resend(settings):
+    from core import mail
+
+    seen: dict[str, Any] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.update(json.loads(request.content))
+        return httpx.Response(200, json={"id": "e1"})
+
+    s = settings.model_copy(update={"mail_reply_to": "hello@x.no"})
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    assert mail._send_with_resend(s, "re_k", "a@b.no", "Hi", "x", client=client) is True
+    assert seen["reply_to"] == "hello@x.no"
+
+
+def test_add_months_clamps_to_month_end():
+    d = datetime(2027, 1, 31, 12, tzinfo=UTC)
+    assert repo.add_months(d, 1) == datetime(2027, 2, 28, 12, tzinfo=UTC)
+    assert repo.add_months(d, 13) == datetime(2028, 2, 29, 12, tzinfo=UTC)
+    assert repo.add_months(d, -2) == datetime(2026, 11, 30, 12, tzinfo=UTC)
+
+
+def test_period_start_follows_renewal_date():
+    anchor = datetime(2027, 3, 1, tzinfo=UTC)  # fornyes den 1.
+    assert repo.period_start(datetime(2027, 1, 15, tzinfo=UTC), anchor) == datetime(
+        2027, 1, 1, tzinfo=UTC
+    )
+    anchor = datetime(2027, 3, 12, 8, tzinfo=UTC)
+    now = datetime(2027, 2, 20, tzinfo=UTC)
+    assert repo.period_start(now, anchor) == datetime(2027, 2, 12, 8, tzinfo=UTC)
+    assert repo.period_start(datetime(2027, 2, 12, 7, tzinfo=UTC), anchor) == datetime(
+        2027, 1, 12, 8, tzinfo=UTC
+    )
+    assert repo.period_start(now) == datetime(2027, 2, 1, tzinfo=UTC)  # gratis: kalendermåned
+
+
+def _seed(s, created, minutes, kind):
+    from db.models import MinuteTopup
+
+    with session_scope(s.database_url) as db:
+        user = repo.get_user_by_email(db, "bal@example.com")
+        if user is None:
+            user = User(email="bal@example.com", password_hash="x", plan="pro")
+            db.add(user)
+            db.flush()
+        if kind == "topup":
+            db.add(
+                MinuteTopup(
+                    user_id=user.id,
+                    minutes=minutes,
+                    stripe_session_id=f"cs_{created}",
+                    created_at=created,
+                )
+            )
+        else:
+            repo.create_job(
+                db,
+                source_type="url",
+                source_url="https://example.com/v",
+                subtitle_style="bold",
+                user_id=user.id,
+                duration_seconds=minutes * 60,
+                status=JobStatus.SUCCEEDED,
+                created_at=created,
+            )
+        return user.id
+
+
+def test_topups_last_one_month_from_purchase(app):
+    """Pro fornyes den 1., 100 minutter kjøpt den 12.: kjøpet varer til den 12. neste måned."""
+    s = app.state.settings
+    day = lambda m, d: datetime(2027, m, d, 10, tzinfo=UTC)  # noqa: E731
+    anchor = day(1, 1)
+    uid = _seed(s, day(1, 12), 100, "topup")
+    _seed(s, day(1, 20), 350, "job")  # 300 fra planen, 50 fra kjøpet
+
+    def bal(now):
+        with session_scope(s.database_url) as db:
+            return repo.balance(db, uid, 300, anchor=anchor, now=now)
+
+    b = bal(day(1, 25))
+    assert b.plan_seconds_left == 0 and b.extra_seconds_left == 50 * 60
+    assert b.extra_expires_at == day(2, 12) and b.seconds_left == 50 * 60
+
+    # Ny periode den 1.: planen er full igjen, og de 50 kjøpte gjelder fortsatt til den 12.
+    b = bal(day(2, 5))
+    assert b.plan_seconds_left == 300 * 60 and b.extra_seconds_left == 50 * 60
+    assert b.total_seconds == 400 * 60
+
+    # En jobb i februar bruker planens minutter først.
+    _seed(s, day(2, 6), 280, "job")
+    b = bal(day(2, 7))
+    assert b.plan_seconds_left == 20 * 60 and b.extra_seconds_left == 50 * 60
+
+    # Etter den 12. er kjøpet borte, selv om det ikke ble brukt opp.
+    b = bal(day(2, 13))
+    assert b.topups == [] and b.seconds_left == 20 * 60
+
+    # To kjøp: det som utløper først, brukes først.
+    _seed(s, day(2, 14), 100, "topup")
+    _seed(s, day(2, 20), 100, "topup")
+    _seed(s, day(2, 25), 150, "job")  # 20 fra planen, så 100 + 30
+    b = bal(day(2, 26))
+    assert [round(left / 60) for _, _, left in b.topups] == [0, 70]
+    assert b.extra_expires_at == day(3, 20)

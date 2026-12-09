@@ -25,7 +25,7 @@
       <h1>Your account</h1>
       <p class="muted"><span id="acc-email"></span> · <button type="button" id="logout" class="link">Log out</button></p>
       <div id="upgraded" class="alert ok" role="status" hidden>Welcome aboard! 🎉 It can take a few seconds before your new plan shows up here.</div>
-      <div id="topped-up" class="alert ok" role="status" hidden>Thanks! Your extra minutes can take a few seconds to show up here. They're valid until the end of this month.</div>
+      <div id="topped-up" class="alert ok" role="status" hidden>Thanks! Your extra minutes can take a few seconds to show up here. They're valid for one month from today.</div>
 
       <div class="card plan-card">
         <div class="plan-head">
@@ -42,7 +42,7 @@
         </div>
         <p class="label" id="usage-label">Minutes this month</p>
         <div class="usage" role="progressbar" aria-labelledby="usage-label" aria-valuemin="0" id="usage-bar"><span id="usage-fill"></span></div>
-        <p class="small muted"><span id="acc-used"></span> of <span id="acc-total"></span><span id="acc-extra"></span> minutes used · resets on the 1st. Videos up to <span id="acc-max"></span> min<span id="acc-renews"></span>.</p>
+        <p class="small muted"><span id="acc-used"></span> of <span id="acc-total"></span><span id="acc-extra"></span> minutes used · <span id="acc-reset">resets on the 1st</span>. Videos up to <span id="acc-max"></span> min.</p>
         <div id="billing-error" class="alert error" role="alert" hidden></div>
       </div>
 

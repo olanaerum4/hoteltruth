@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -29,6 +30,11 @@ log = logging.getLogger("klipp.api")
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 
+def _origin(url: str) -> str:
+    parts = urlparse(url)
+    return f"{parts.scheme}://{parts.netloc}"
+
+
 def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
@@ -45,6 +51,7 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
         SecurityHeadersMiddleware,
         hsts=settings.public_base_url.startswith("https://"),
         frame_ancestors=settings.frame_ancestors,
+        analytics_origin=_origin(settings.analytics["src"]) if settings.analytics else "",
     )
     app.add_middleware(CsrfMiddleware, trusted_hosts=settings.trusted_origin_hosts)
     app.include_router(router)
@@ -104,6 +111,34 @@ def create_app(settings: Settings | None = None, dispatcher: Dispatcher | None =
                 }
             },
         )
+
+    # Søkemotorer: hvilke sider som skal indekseres, med adresse fra PUBLIC_BASE_URL.
+    public_pages = ("/", "/support.html")
+
+    @app.get("/robots.txt", include_in_schema=False)
+    def robots() -> Response:
+        base = settings.public_base_url.rstrip("/")
+        lines = [
+            "User-agent: *",
+            "Disallow: /api/",
+            "Disallow: /job.html",
+            "Disallow: /editor.html",
+            "Disallow: /account.html",
+            "Disallow: /checkout.html",
+            "Allow: /",
+            f"Sitemap: {base}/sitemap.xml",
+        ]
+        return Response("\n".join(lines) + "\n", media_type="text/plain")
+
+    @app.get("/sitemap.xml", include_in_schema=False)
+    def sitemap() -> Response:
+        base = settings.public_base_url.rstrip("/")
+        urls = "".join(f"<url><loc>{base}{path}</loc></url>" for path in public_pages)
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
+        )
+        return Response(xml, media_type="application/xml")
 
     @app.get("/healthz", tags=["drift"])
     def healthz() -> dict[str, str]:

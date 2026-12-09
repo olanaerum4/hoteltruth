@@ -173,3 +173,58 @@ def test_support_page(client):
     assert r.status_code == 200 and "hello@sniptclips.com" in r.text
     for page in ("/", "/terms.html", "/privacy.html", "/login.html", "/account.html"):
         assert 'href="/support.html"' in client.get(page).text, page
+
+
+def test_robots_sitemap_and_share_tags(client, migrated_settings):
+    base = migrated_settings.public_base_url.rstrip("/")
+    robots = client.get("/robots.txt")
+    assert robots.status_code == 200 and f"Sitemap: {base}/sitemap.xml" in robots.text
+    assert "Disallow: /api/" in robots.text
+    sitemap = client.get("/sitemap.xml")
+    assert sitemap.headers["content-type"].startswith("application/xml")
+    assert (
+        f"<loc>{base}/</loc>" in sitemap.text and f"<loc>{base}/support.html</loc>" in sitemap.text
+    )
+    page = client.get("/").text
+    assert 'property="og:image"' in page and 'name="twitter:card"' in page
+    assert client.get("/og.png").headers["content-type"] == "image/png"
+
+
+def test_analytics_off_by_default(client):
+    assert client.get("/api/config").json()["analytics"] is None
+    assert "plausible" not in client.get("/").headers["content-security-policy"]
+
+
+def test_analytics_plausible(migrated_settings, dispatcher):
+    from fastapi.testclient import TestClient
+
+    from api.main import create_app
+
+    s = migrated_settings.model_copy(
+        update={"analytics_provider": "plausible", "analytics_site": "sniptclips.com"}
+    )
+    c = TestClient(create_app(s, dispatcher=dispatcher))
+    assert c.get("/api/config").json()["analytics"] == {
+        "provider": "plausible",
+        "site": "sniptclips.com",
+        "src": "https://plausible.io/js/script.js",
+    }
+    for path in ("/", "/checkout.html"):
+        csp = c.get(path).headers["content-security-policy"]
+        assert "script-src 'self'" in csp and "https://plausible.io" in csp.split("script-src")[1]
+        assert "https://plausible.io" in csp.split("connect-src")[1].split(";")[0]
+    assert "/analytics.js" in c.get("/app.js").text
+
+
+def test_checkout_appearance_uses_only_supported_keys(client):
+    """initCheckoutFormSdk avviser ukjente appearance-nøkler, og da vises ikke skjemaet."""
+    js = client.get("/checkout.js").text
+    block = js.split("const APPEARANCE = {", 1)[1].split("\n};", 1)[0]
+    assert "rules" not in block
+    keys = {line.strip().split(":")[0] for line in block.splitlines() if ":" in line}
+    allowed = {
+        "theme", "labels", "inputs", "variables", "borderRadius", "colorBackground",
+        "colorDanger", "colorPrimary", "colorSuccess", "colorText", "fontFamily",
+        "fontSizeBase", "spacingUnit",
+    }  # fmt: skip
+    assert keys <= allowed, keys - allowed

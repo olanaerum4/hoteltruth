@@ -237,8 +237,8 @@ def _check_quota(db: Session, user: User | None, settings: Settings, *, visual: 
             status_code=429,
             detail="Wait until your current video is done before starting a new one.",
         )
-    extra = repo.topup_minutes(db, user.id)
-    allowed = allowed_seconds(settings, limits, repo.used_seconds(db, user.id), extra)
+    bal = repo.user_balance(db, user, limits.monthly_minutes)
+    allowed = allowed_seconds(settings, limits, bal.seconds_left)
     if allowed < settings.min_video_seconds:
         if user.plan == "free":
             hint = " Upgrade to Pro for more."
@@ -248,7 +248,7 @@ def _check_quota(db: Session, user: User | None, settings: Settings, *, visual: 
             hint = ""
         raise HTTPException(
             status_code=402,
-            detail=f"You've used your {limits.monthly_minutes + extra} minutes for this month.{hint}",
+            detail=f"You've used all your {round(bal.total_seconds / 60)} minutes.{hint}",
         )
     return allowed
 
@@ -283,6 +283,7 @@ def public_config(settings: SettingsDep) -> dict[str, object]:
         "billing": settings.billing_enabled,
         "stripe_publishable": settings.stripe_publishable_key if settings.billing_enabled else None,
         "google_login": settings.google_login_enabled,
+        "analytics": settings.analytics,
         "plans": [plan_limits(settings, p).__dict__ for p in visible_plans(settings)],
         "examples": _example_clips(),
         "watermark_free_plan": settings.watermark_free_plan

@@ -200,12 +200,10 @@ def visible_plans(settings: Settings) -> list[str]:
     return ["free", "pro", *(["studio"] if show_studio else [])]
 
 
-def allowed_seconds(
-    settings: Settings, limits: PlanLimits, used_seconds: float, extra_minutes: float = 0
-) -> float:
+def allowed_seconds(settings: Settings, limits: PlanLimits, seconds_left: float) -> float:
     """Lengste video brukeren kan lage nå: det minste av plangrense, minutter igjen og systemgrense.
 
-    `extra_minutes` er kjøpte ekstraminutter denne måneden.
+    `seconds_left` er planens minutter igjen denne perioden pluss kjøpte minutter som ikke er utløpt.
     """
-    left = max(0.0, (limits.monthly_minutes + extra_minutes) * 60 - used_seconds)
+    left = max(0.0, seconds_left)
     return min(left, limits.max_video_minutes * 60, settings.max_video_seconds)

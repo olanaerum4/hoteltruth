@@ -160,6 +160,12 @@ class Settings(BaseSettings):
     # Publiserbar nøkkel (pk_…) for Stripe.js i det innebygde betalingsskjemaet. Ikke hemmelig.
     stripe_publishable_key: str | None = None
 
+    # Analyse uten cookies (valgfritt). plausible: ANALYTICS_SITE = domenet (sniptclips.com).
+    # umami: ANALYTICS_SITE = website-ID. ANALYTICS_SCRIPT_URL overstyrer skriptets adresse.
+    analytics_provider: Literal["plausible", "umami"] | None = None
+    analytics_site: str | None = None
+    analytics_script_url: str | None = None
+
     # Innlogging med Google (OAuth-klient fra Google Cloud Console). Begge må være satt.
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
@@ -173,6 +179,10 @@ class Settings(BaseSettings):
     smtp_password: SecretStr | None = None
     smtp_starttls: bool = True
     mail_from: str = "Snipt <no-reply@localhost>"
+    # Svar på e-post fra Snipt går hit (f.eks. hello@ditt-domene). Tom = ingen Reply-To.
+    mail_reply_to: str | None = None
+    # E-post til brukeren når klippene er ferdige.
+    notify_job_done: bool = True
 
     # API-beskyttelse
     rate_limit_jobs_per_window: int = Field(default=5, ge=1)
@@ -199,10 +209,14 @@ class Settings(BaseSettings):
         "stripe_price_topup",
         "stripe_price_studio",
         "stripe_publishable_key",
+        "analytics_provider",
+        "analytics_site",
+        "analytics_script_url",
         "google_client_id",
         "google_client_secret",
         "smtp_host",
         "resend_api_key",
+        "mail_reply_to",
         "smtp_user",
         "smtp_password",
         "ytdlp_proxy",
@@ -240,6 +254,20 @@ class Settings(BaseSettings):
         if self.llm_fallback_backend is not None and self.llm_fallback_backend == self.llm_backend:
             raise ValueError("LLM_FALLBACK_BACKEND må være en annen leverandør enn LLM_BACKEND")
         return self
+
+    @property
+    def analytics(self) -> dict[str, str] | None:
+        """Det nettleseren trenger for å laste analyseskriptet, eller None når det er av."""
+        if not self.analytics_provider or not self.analytics_site:
+            return None
+        default = {
+            "plausible": "https://plausible.io/js/script.js",
+            "umami": "https://cloud.umami.is/script.js",
+        }[self.analytics_provider]
+        src = self.analytics_script_url or default
+        if not src.startswith("https://"):
+            return None
+        return {"provider": self.analytics_provider, "site": self.analytics_site, "src": src}
 
     @property
     def google_login_enabled(self) -> bool:

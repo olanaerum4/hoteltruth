@@ -1,5 +1,7 @@
 // Betalingssiden: Stripes innebygde betalingsskjema (Checkout, ui_mode "form").
 // Serveren lager Checkout-økten og gir oss bare client_secret; kortdata går rett til Stripe.
+import { initAnalytics, track } from "/analytics.js";
+
 const $ = (sel) => document.querySelector(sel);
 
 const PRODUCTS = {
@@ -10,8 +12,8 @@ const PRODUCTS = {
 
 // Skjemaet i Snipt sine farger: mørk knapp, runde hjørner, samme blekk som resten av siden.
 // Flaten rundt er alltid hvit (også i mørk modus), så skjemaet passer inn.
-const SYSTEM_FONT =
-  'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+// Bare nøklene Checkout Studio bruker: skjemaet avviser alt annet (f.eks. `rules`),
+// og da vises det ikke i det hele tatt.
 const APPEARANCE = {
   theme: "stripe",
   labels: "auto",
@@ -23,16 +25,9 @@ const APPEARANCE = {
     colorPrimary: "#1d1534",
     colorSuccess: "#2f6b00",
     colorText: "#1d1534",
-    colorTextSecondary: "#5d5272",
-    fontFamily: SYSTEM_FONT,
+    fontFamily: "default",
     fontSizeBase: "16px",
     spacingUnit: "4px",
-  },
-  rules: {
-    ".Input": { border: "1.5px solid rgba(29, 21, 52, 0.22)", boxShadow: "none" },
-    ".Input:focus": { border: "1.5px solid #1d1534", boxShadow: "0 0 0 3px #7fd3ff" },
-    ".Tab": { border: "1.5px solid rgba(29, 21, 52, 0.22)", boxShadow: "none" },
-    ".Tab--selected": { border: "1.5px solid #1d1534", boxShadow: "0 0 0 1px #1d1534" },
   },
 };
 
@@ -114,7 +109,11 @@ async function main() {
   const product = PRODUCTS[what];
   if (!product) return showError("Unknown product. Go back to your account and try again.");
   const cfg = await request("/api/config").catch(() => null);
-  if (cfg) renderOrder(cfg, what);
+  if (cfg) {
+    renderOrder(cfg, what);
+    initAnalytics(cfg);
+    track("Checkout opened", { product: what });
+  }
   if (!cfg?.billing || !cfg.stripe_publishable) {
     return showError("Payments are not available right now. Please try again later.");
   }
