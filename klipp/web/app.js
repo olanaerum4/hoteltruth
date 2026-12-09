@@ -217,7 +217,7 @@ function showQuota(cfg, me) {
     return;
   }
   const left = Math.floor(me.minutes_left);
-  line.textContent = `${left} of ${me.total_minutes} minutes left this month (${me.plan.label}).`;
+  line.textContent = `${left} of ${me.total_minutes} minutes left (${me.plan.label}).`;
   if (left <= 0) {
     const a = document.createElement("a");
     a.href = "/account.html";
@@ -488,12 +488,14 @@ async function initAccount() {
   $("#usage-bar").setAttribute("aria-valuenow", String(Math.round(used)));
   $("#acc-used").textContent = Math.round(me.used_minutes);
   $("#acc-total").textContent = me.total_minutes;
+  const day = (iso) => new Date(iso).toLocaleDateString();
   if (me.extra_minutes > 0) {
-    $("#acc-extra").textContent = ` (incl. ${me.extra_minutes} extra)`;
+    const expires = me.extra_expires_at ? `, ${Math.floor(me.extra_minutes_left)} left until ${day(me.extra_expires_at)}` : "";
+    $("#acc-extra").textContent = ` (incl. ${me.extra_minutes} extra${expires})`;
   }
   $("#acc-max").textContent = me.plan.max_video_minutes;
   if (me.renews_at) {
-    $("#acc-renews").textContent = ` · renews ${new Date(me.renews_at).toLocaleDateString()}`;
+    $("#acc-reset").textContent = `plan minutes reset ${day(me.renews_at)}`;
   }
 
   const billingError = $("#billing-error");

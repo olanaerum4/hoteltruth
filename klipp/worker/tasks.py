@@ -64,12 +64,8 @@ def _settings_for_user(s: Any, settings: Settings, job: Job) -> Settings:
         return settings
     settings = _watermark_settings(s, settings, user.id)
     limits = plan_limits(settings, user.plan)
-    allowed = allowed_seconds(
-        settings,
-        limits,
-        repo.used_seconds(s, user.id, exclude_job=job.id),
-        repo.topup_minutes(s, user.id),
-    )
+    left = repo.user_balance(s, user, limits.monthly_minutes, exclude_job=job.id).seconds_left
+    allowed = allowed_seconds(settings, limits, left)
     # Aldri under minimumslengden, ellers blir feilmeldingen misvisende.
     allowed = max(allowed, settings.min_video_seconds)
     if allowed >= settings.max_video_seconds:

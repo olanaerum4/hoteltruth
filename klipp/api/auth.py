@@ -145,7 +145,10 @@ class MeOut(BaseModel):
     used_minutes: float
     minutes_left: float
     extra_minutes: int
+    extra_minutes_left: float
+    extra_expires_at: datetime | None
     total_minutes: int
+    period_start: datetime
     subscription_status: str | None
     renews_at: datetime | None
     can_upgrade: bool
@@ -162,9 +165,7 @@ def _plan_out(settings: Settings, plan: str) -> PlanOut:
 
 def me_out(db: Session, user: User, settings: Settings) -> MeOut:
     limits = plan_limits(settings, user.plan)
-    used = repo.used_seconds(db, user.id) / 60
-    extra = repo.topup_minutes(db, user.id)
-    total = limits.monthly_minutes + extra
+    bal = repo.user_balance(db, user, limits.monthly_minutes)
     # Bytte mellom betalte planer skjer i Stripe-portalen, så knappene vises bare for Free.
     options: list[str] = []
     if settings.billing_enabled and user.plan == Plan.FREE:
@@ -172,10 +173,13 @@ def me_out(db: Session, user: User, settings: Settings) -> MeOut:
     return MeOut(
         email=user.email,
         plan=_plan_out(settings, user.plan),
-        used_minutes=round(used, 1),
-        minutes_left=round(max(0.0, total - used), 1),
-        extra_minutes=extra,
-        total_minutes=total,
+        used_minutes=round(bal.used_seconds / 60, 1),
+        minutes_left=round(bal.seconds_left / 60, 1),
+        extra_minutes=round(bal.extra_seconds / 60),
+        extra_minutes_left=round(bal.extra_seconds_left / 60, 1),
+        extra_expires_at=bal.extra_expires_at,
+        total_minutes=round(bal.total_seconds / 60),
+        period_start=bal.period_start,
         subscription_status=user.subscription_status,
         renews_at=user.current_period_end,
         can_upgrade=bool(options),
