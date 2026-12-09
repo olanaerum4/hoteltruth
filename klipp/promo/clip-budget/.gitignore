@@ -1,0 +1,7 @@
+audio/
+frames/
+sfx/
+music/
+out/
+*.wav
+*.mp4
