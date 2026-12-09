@@ -14,7 +14,7 @@ cues += [("swipe", w("vod",0)-.05), ("swipe", w("vod",1)), ("pop", w("vod",5)-.0
          ("hit", w("thatsit",1)-.12), ("pop", w("thatsit",5)-.1), ("swipe", w("cheap",0)-.05), ("stamp", w("cheap",0)+.25),
          ("pop", w("cheap",1)-.05), ("pop", w("cheap",2)), ("whoosh", w("cta",0)-.3), ("hit", w("cta",3)-.1), ("pop", w("cta",4)+.15)]
 vol = {"pop": .45, "hit": .5, "whoosh": .45, "swipe": .4, "stamp": .45, "tick": .22, "cash": .45, "error": .35}
-args = ["ffmpeg", "-v", "error", "-y", "-i", "out/video_silent.mp4", "-i", "voice.wav", "-i", "music/bed.mp3"]
+args = ["ffmpeg", "-v", "error", "-y", "-i", "out/video_silent.mp4", "-i", "voice.wav", "-i", "music/bed_edit.wav"]
 f = [f"[2]atrim=0:{total},afade=t=in:d=0.3,afade=t=out:st={total-1.3}:d=1.3,volume=0.32[mus]",
      "[1]asplit=2[v1][v2]", "[mus][v2]sidechaincompress=threshold=0.03:ratio=6:attack=15:release=350[duck]"]
 labels = []
