@@ -1,0 +1,15 @@
+{
+  "voice": "FGY2WhTYpPnrIDTdsKH5",
+  "model": "eleven_multilingual_v2",
+  "speed": 1.12,
+  "scenes": [
+    {"id": "intro",   "say": "This is Jonas. Every week, he records a two-hour podcast."},
+    {"id": "scrub",   "say": "And every Sunday, he scrubs through all of it, looking for something worth posting."},
+    {"id": "flop",    "say": "Three hours later: one clip. It starts with \"hey guys, welcome back\"... and gets forty-one views."},
+    {"id": "find",    "say": "Then Jonas finds Snipt. He pastes one link."},
+    {"id": "pick",    "say": "Snipt reads the whole episode, and picks the three to five moments that work on their own."},
+    {"id": "clips",   "say": "Cropped to vertical. Captions that follow every word. And every clip starts on the hook."},
+    {"id": "payoff",  "say": "Long video in. Clips out. And his Sunday back."},
+    {"id": "cta",     "say": "If you're Jonas, comment Snipt."}
+  ]
+}
