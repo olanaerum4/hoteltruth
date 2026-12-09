@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jonas 3D – Snipt promo (9:16)</title>
+<style>
+@font-face { font-family: "Archivo"; src: url(fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: "Plex Mono"; src: url(fonts/plex-mono-500.woff2) format("woff2"); font-weight: 500; }
+:root { --ink: #1d1534; --ink2: #6b6380; --grey: #9a93a8; --pink: #ff5ca8; --sun: #ffd84a; --lime: #c6f35e; --sky: #7fd3ff; --red: #e0453a; --cream: #fff6ea; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; background: #120c1f; }
+body { font-family: "Archivo", sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+.mono { font-family: "Plex Mono", monospace; font-weight: 500; }
+canvas#gl { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+.o { position: absolute; transform-origin: 50% 50%; will-change: transform, opacity; visibility: hidden; }
+
+/* floating UI cards */
+.card { background: rgba(255,255,255,.97); border-radius: 36px; padding: 30px 36px; box-shadow: 0 40px 90px rgba(0,0,0,.45), 0 10px 24px rgba(0,0,0,.25); }
+.card .lab { font-size: 30px; color: var(--ink2); font-weight: 600; }
+.card .big { font-size: 96px; font-weight: 900; font-stretch: 106%; letter-spacing: -0.04em; line-height: 1; margin-top: 6px; position: relative; display: inline-block; }
+.card .big small { font-size: 38px; letter-spacing: 0; font-weight: 800; color: var(--ink2); }
+.card .note { font-size: 24px; color: var(--grey); margin-top: 12px; }
+.strike { position: absolute; left: -8px; right: -8px; top: 52%; height: 10px; border-radius: 6px; background: var(--ink); transform-origin: 0 50%; transform: scaleX(0); }
+.pill { border-radius: 99px; padding: 18px 40px; font-size: 54px; font-weight: 900; font-stretch: 108%; letter-spacing: -0.03em; white-space: nowrap;
+  box-shadow: 0 30px 70px rgba(0,0,0,.45); }
+#c1 { left: 70px; top: 210px; width: 560px; }
+#c2 { left: 450px; top: 470px; width: 560px; }
+#c3 { left: 110px; top: 770px; background: var(--red); color: #fff; }
+#c4 { left: 450px; top: 470px; width: 560px; background: var(--pink); }
+#c4 .lab, #c4 .big small, #c4 .note { color: var(--ink); }
+#c4 .note { opacity: .7; }
+#c5 { left: 110px; top: 770px; background: var(--lime); color: var(--ink); }
+#c6 { left: 0; width: 1080px; top: 260px; display: flex; justify-content: center; }
+#c6 .card { text-align: center; padding: 34px 64px 40px; }
+#c6 .big { font-size: 190px; }
+#c6 mark { background: var(--pink); color: var(--ink); border-radius: 30px; padding: 0 28px; }
+#c7 { left: 0; width: 1080px; top: 300px; display: flex; flex-direction: column; align-items: center; gap: 26px; }
+#c7 .pill { background: var(--sun); color: var(--ink); font-size: 86px; padding: 24px 64px; }
+#c7 .url { color: #fff3e4; font-size: 34px; opacity: .85; }
+
+/* inside-the-monitor: Snipt results */
+#inside { position: absolute; inset: 0; background: radial-gradient(1100px 900px at 50% 38%, #fffaf2 0%, #fff6ea 60%, #f6e8d6 100%); visibility: hidden; }
+#res { position: absolute; left: 80px; top: 330px; width: 920px; border-radius: 44px; background: var(--cream);
+  border: 6px solid var(--ink); box-shadow: 14px 14px 0 var(--ink), 0 60px 120px rgba(45,30,70,.22); padding: 34px 36px 38px; }
+#res .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 26px; }
+.brand { display: inline-flex; align-items: center; gap: 14px; font-weight: 900; font-stretch: 115%; letter-spacing: -0.05em; font-size: 54px; }
+.brand-cut { position: relative; width: 30px; height: 42px; border-radius: 8px; background: var(--pink); border: 4px solid var(--ink); transform: rotate(-8deg); }
+.brand-cut::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: 4px; height: 6px; border-radius: 3px; background: var(--sun); }
+#res .file { background: #fff; border: 4px solid var(--ink); border-radius: 99px; padding: 8px 22px; font-size: 26px; }
+#res .found { font-size: 44px; font-weight: 900; font-stretch: 106%; letter-spacing: -0.02em; margin-bottom: 24px; }
+#phones { display: flex; justify-content: space-between; }
+.ph { position: relative; width: 262px; }
+.ph .scr { width: 262px; height: 466px; border-radius: 30px; overflow: hidden; border: 5px solid var(--ink); background: #111; }
+.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph .sc { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); background: #fff; border: 4px solid var(--ink); border-radius: 99px; padding: 4px 16px; font-size: 25px; white-space: nowrap; }
+#chips { display: flex; gap: 16px; justify-content: center; margin-top: 30px; }
+.chip { border: 4px solid var(--ink); border-radius: 99px; padding: 10px 26px; font-size: 32px; font-weight: 800; box-shadow: 4px 4px 0 var(--ink); white-space: nowrap; }
+
+/* captions */
+#cap { position: absolute; left: 70px; width: 940px; top: 1545px; text-align: center; font-size: 74px; font-weight: 900; font-stretch: 106%;
+  letter-spacing: -0.015em; line-height: 1.06; color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,.55), 0 10px 30px rgba(0,0,0,.55); }
+#cap.light { color: var(--ink); text-shadow: none; }
+#cap span { display: inline-block; margin: 0 .11em; }
+#cap span.on { color: var(--pink); }
+#vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(1200px 1500px at 50% 50%, transparent 55%, rgba(0,0,0,.45) 100%); }
+</style>
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="gl" width="1080" height="1920"></canvas>
+<div id="vig"></div>
+
+<div id="c1" class="o card"><div class="lab">Clipping · month 1</div><div class="big">$20 <small>budget</small></div></div>
+<div id="c2" class="o card"><div class="lab">OpusClip Pro</div><div class="big">$29<small>/mo</small><span class="strike"></span></div><div class="note mono">300 min · opus.pro/pricing, Dec 2026</div></div>
+<div id="c3" class="o pill">over budget: −$9</div>
+<div id="c4" class="o card"><div class="lab">Snipt Pro</div><div class="big">$9<small>/mo</small></div><div class="note mono">300 min · launch price</div></div>
+<div id="c5" class="o pill">$11 left</div>
+<div id="c6" class="o"><div class="card"><div class="big"><mark>3¢</mark></div><div class="lab" style="margin-top:14px">a minute of video</div></div></div>
+<div id="c7" class="o"><span class="pill">Comment “CLIP”</span><span class="url mono">sniptclips.com</span></div>
+
+<div id="inside">
+  <div id="res">
+    <div class="top"><span class="brand"><span class="brand-cut"></span>snipt</span><span class="file mono">VOD_0312.mp4 · 3:00:00</span></div>
+    <div class="found">Your clips are ready</div>
+    <div id="phones">
+      <div class="ph" id="p1"><div class="sc mono">87 pts</div><div class="scr"><img id="im1" alt=""></div></div>
+      <div class="ph" id="p2"><div class="sc mono">92 pts</div><div class="scr"><img id="im2" alt=""></div></div>
+      <div class="ph" id="p3"><div class="sc mono">81 pts</div><div class="scr"><img id="im3" alt=""></div></div>
+    </div>
+    <div id="chips"><span class="chip" id="h1" style="background:var(--sky)">9:16 crop</span><span class="chip" id="h2" style="background:var(--sun)">captions</span><span class="chip" id="h3" style="background:var(--lime)">ready to post</span></div>
+  </div>
+</div>
+<div id="cap"></div>
+
+<script type="module">
+import * as THREE from "three";
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const k = (t, t0, d) => clamp((t - t0) / d);
+const outCubic = (p) => 1 - Math.pow(1 - p, 3);
+const inOut = (p) => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+const outBack = (p, s = 1.6) => 1 + (s + 1) * Math.pow(p - 1, 3) + s * Math.pow(p - 1, 2);
+const lerp = (a, b, p) => a + (b - a) * p;
+
+/* ---------------- three.js scene ---------------- */
+const renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(1080, 1920, false);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x150e24);
+scene.fog = new THREE.Fog(0x150e24, 4, 9);
+const camera = new THREE.PerspectiveCamera(40, 1080 / 1920, 0.05, 50);
+
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, metalness: 0, ...o });
+const add = (parent, geo, m, x = 0, y = 0, z = 0, cast = true) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = cast; me.receiveShadow = true; parent.add(me); return me; };
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 6, 14);
+
+// room
+const M = { floor: mat(0x3a3040), wall: mat(0x3a3150), wall2: mat(0x332b46), desk: mat(0x6b4a3a, { roughness: .7 }), dark: mat(0x1b1527),
+  hood: mat(0xe8559b, { roughness: .9 }), skin: mat(0xc68b67, { roughness: .75 }), hair: mat(0x22171a), jeans: mat(0x2b3352), shoe: mat(0xf2ece4),
+  phones: mat(0x1c1626, { roughness: .5 }), cup: mat(0xff5ca8, { roughness: .5 }), chair: mat(0x231c33, { roughness: .6 }), sticky: mat(0xffd84a), plant: mat(0x3f7a4a), pot: mat(0xd9cbb8) };
+add(scene, new THREE.PlaneGeometry(12, 12).rotateX(-Math.PI / 2), M.floor, 0, 0, 0, false);
+add(scene, new THREE.PlaneGeometry(8, 4), M.wall, 0, 2, -0.95, false);
+add(scene, new THREE.PlaneGeometry(6, 4).rotateY(Math.PI / 2), M.wall2, -1.5, 2, 1.5, false);
+// LED strip + glow
+const led = add(scene, box(2.6, 0.025, 0.03), new THREE.MeshBasicMaterial({ color: 0xff5ca8 }), 0, 2.15, -0.93, false);
+const ledL = new THREE.PointLight(0xff4fa3, 2.6, 4, 1.6); ledL.position.set(-0.4, 2.0, -0.75); scene.add(ledL);
+const ledL2 = new THREE.PointLight(0x8a5cff, 2.2, 4, 1.6); ledL2.position.set(-1.35, 1.6, 0.6); scene.add(ledL2);
+// desk
+const desk = new THREE.Group(); scene.add(desk);
+add(desk, box(1.7, 0.05, 0.75), M.desk, 0, 0.74, -0.42);
+for (const [x, z] of [[-0.8, -0.75], [0.8, -0.75], [-0.8, -0.1], [0.8, -0.1]]) add(desk, box(0.05, 0.72, 0.05), M.dark, x, 0.36, z);
+// monitor
+add(desk, box(0.08, 0.28, 0.06), M.dark, 0, 0.9, -0.62);
+add(desk, box(0.3, 0.02, 0.2), M.dark, 0, 0.775, -0.62);
+add(desk, box(1.0, 0.6, 0.04), M.dark, 0, 1.12, -0.6);
+const scrCanvas = document.createElement("canvas"); scrCanvas.width = 1280; scrCanvas.height = 744;
+const scrTex = new THREE.CanvasTexture(scrCanvas); scrTex.colorSpace = THREE.SRGBColorSpace;
+const screen = add(desk, new THREE.PlaneGeometry(0.95, 0.552), new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false }), 0, 1.12, -0.577, false);
+const scrLight = new THREE.PointLight(0xbfd8ff, 3.2, 3, 1.5); scrLight.position.set(0, 1.12, -0.3); scene.add(scrLight);
+// keyboard, mouse, mug, sticky notes, plant
+add(desk, box(0.46, 0.02, 0.15), M.dark, -0.02, 0.775, -0.2);
+add(desk, box(0.06, 0.02, 0.1), M.dark, 0.38, 0.775, -0.2);
+add(desk, new THREE.CylinderGeometry(0.045, 0.04, 0.11, 18), M.cup, 0.62, 0.82, -0.35);
+for (const [x, y, r] of [[-0.75, 1.45, .08], [-0.62, 1.52, -.06], [0.7, 1.48, .1]]) { const s = add(scene, new THREE.PlaneGeometry(0.12, 0.12), M.sticky, x, y, -0.94, false); s.rotation.z = r; }
+add(desk, new THREE.CylinderGeometry(0.07, 0.055, 0.12, 16), M.pot, -0.68, 0.83, -0.6);
+for (const [x, y, z, r] of [[-0.68, 0.95, -0.6, .08], [-0.64, 1.0, -0.57, .06], [-0.72, 0.99, -0.62, .065]]) add(desk, new THREE.SphereGeometry(r, 12, 10), M.plant, x, y, z);
+add(scene, new THREE.CylinderGeometry(0.95, 0.95, 0.01, 40), mat(0x7a5a8c), 0.1, 0.005, 0.35, false);
+const lampG = new THREE.Group(); lampG.position.set(-1.1, 0, -0.5); scene.add(lampG);
+add(lampG, new THREE.CylinderGeometry(0.015, 0.015, 1.5, 8), M.dark, 0, 0.75, 0); add(lampG, new THREE.CylinderGeometry(0.12, 0.17, 0.22, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xffe2b8, emissive: 0xffc98a, emissiveIntensity: 0.9, side: THREE.DoubleSide }), 0, 1.55, 0, false);
+const lampL = new THREE.PointLight(0xffc27a, 3.5, 3.5, 1.5); lampL.position.set(-1.1, 1.45, -0.45); scene.add(lampL);
+// shelf + boxes
+add(scene, box(0.9, 0.03, 0.18), M.desk, 0.6, 1.75, -0.86); add(scene, box(0.14, 0.2, 0.12), mat(0x7fd3ff), 0.35, 1.87, -0.86); add(scene, box(0.1, 0.16, 0.12), mat(0xc6f35e), 0.5, 1.85, -0.86);
+
+// lights
+scene.add(new THREE.HemisphereLight(0xc4bce0, 0x1a1020, 0.6));
+const key = new THREE.SpotLight(0xffc89a, 34, 8, 0.8, 0.6, 1.3); key.position.set(1.5, 2.8, 1.6); key.target.position.set(0, 0.9, -0.1);
+key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; scene.add(key, key.target);
+const rim = new THREE.PointLight(0xff6fb5, 3, 3, 1.5); rim.position.set(-0.6, 1.6, 1.0); scene.add(rim);
+
+// ---- Jonas ----
+const chair = new THREE.Group(); chair.position.set(0, 0, 0.42); scene.add(chair);
+add(chair, box(0.5, 0.07, 0.48), M.chair, 0, 0.47, 0); add(chair, box(0.48, 0.62, 0.06), M.chair, 0, 0.84, 0.25); add(chair, new THREE.CylinderGeometry(0.03, 0.03, 0.4, 10), M.dark, 0, 0.25, 0);
+const jonas = new THREE.Group(); jonas.position.set(0, 0.55, 0.02); chair.add(jonas);
+add(jonas, cap(0.15, 0.12).rotateZ(Math.PI / 2), M.jeans, 0, 0, 0);
+const spine = new THREE.Group(); spine.position.set(0, 0.04, 0); jonas.add(spine);
+const torso = add(spine, cap(0.17, 0.3), M.hood, 0, 0.25, 0); torso.scale.set(1.15, 1, 0.82);
+add(spine, new THREE.SphereGeometry(0.12, 16, 12), M.hood, 0, 0.45, 0.08).scale.set(1.2, 0.7, 0.8); // hood
+const neck = new THREE.Group(); neck.position.set(0, 0.47, 0); spine.add(neck);
+add(neck, new THREE.CylinderGeometry(0.045, 0.05, 0.08, 12), M.skin, 0, 0.03, 0);
+const head = new THREE.Group(); head.position.set(0, 0.07, 0); neck.add(head);
+add(head, new THREE.SphereGeometry(0.115, 24, 18), M.skin, 0, 0.1, 0).scale.set(0.95, 1.05, 1);
+add(head, new THREE.SphereGeometry(0.122, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.55), M.hair, 0, 0.115, 0.012).rotation.x = 0.35;
+add(head, new THREE.TorusGeometry(0.13, 0.016, 8, 24, Math.PI), M.phones, 0, 0.11, 0);
+for (const sx of [-1, 1]) add(head, new THREE.SphereGeometry(0.014, 10, 8), mat(0x140d1c, { roughness: .3 }), sx * 0.038, 0.105, -0.106, false).scale.set(1, 1.35, 0.6);
+for (const sx of [-1, 1]) { const c = add(head, new THREE.CylinderGeometry(0.05, 0.05, 0.04, 18).rotateZ(Math.PI / 2), M.phones, sx * 0.125, 0.09, 0); add(head, new THREE.CylinderGeometry(0.035, 0.035, 0.042, 18).rotateZ(Math.PI / 2), M.cup, sx * 0.13, 0.09, 0, false); }
+const arms = {};
+for (const [side, sx] of [["L", -1], ["R", 1]]) {
+  const sh = new THREE.Group(); sh.position.set(sx * 0.21, 0.42, 0); spine.add(sh);
+  add(sh, cap(0.058, 0.18), M.hood, 0, -0.13, 0);
+  const el = new THREE.Group(); el.position.set(0, -0.27, 0); sh.add(el);
+  add(el, cap(0.052, 0.17), M.hood, 0, -0.11, 0);
+  add(el, new THREE.SphereGeometry(0.048, 14, 12), M.skin, 0, -0.25, 0);
+  arms[side] = { sh, el };
+}
+for (const sx of [-1, 1]) {
+  const th = new THREE.Group(); th.position.set(sx * 0.1, 0, 0); th.rotation.x = 1.5; jonas.add(th);
+  add(th, cap(0.075, 0.3), M.jeans, 0, -0.2, 0);
+  const kn = new THREE.Group(); kn.position.set(0, -0.42, 0); kn.rotation.x = -1.55; th.add(kn);
+  add(kn, cap(0.06, 0.32), M.jeans, 0, -0.22, 0);
+  add(kn, box(0.1, 0.07, 0.2), M.shoe, 0, -0.47, -0.05);
+}
+
+// poses: lean (spine x, + = back), hx/hy head, arm shoulder x/z, elbow x, chair yaw
+const P = {
+  type:  { lean: -0.16, hx: 0.12, hy: 0, Lx: 1.05, Lz: 0.12, Le: 0.75, Rx: 1.05, Rz: -0.12, Re: 0.75, yaw: 0 },
+  lean:  { lean: -0.3, hx: 0.05, hy: 0, Lx: 1.15, Lz: 0.15, Le: 0.65, Rx: 1.15, Rz: -0.15, Re: 0.65, yaw: 0 },
+  slump: { lean: 0.32, hx: -0.25, hy: 0, Lx: 2.7, Lz: 0.55, Le: 2.2, Rx: 2.7, Rz: -0.55, Re: 2.2, yaw: 0 },
+  up:    { lean: -0.05, hx: -0.05, hy: 0, Lx: 0.95, Lz: 0.1, Le: 0.8, Rx: 0.95, Rz: -0.1, Re: 0.8, yaw: 0 },
+  fist:  { lean: 0.05, hx: -0.15, hy: 0.15, Lx: 0.95, Lz: 0.1, Le: 0.8, Rx: 2.9, Rz: -0.35, Re: 0.5, yaw: 0 },
+  turn:  { lean: 0.02, hx: -0.05, hy: 0, Lx: 0.3, Lz: 0.15, Le: 0.6, Rx: 0.3, Rz: -0.15, Re: 0.6, yaw: -2.5 },
+  wave:  { lean: 0.02, hx: -0.08, hy: 0, Lx: 0.3, Lz: 0.15, Le: 0.6, Rx: 0.4, Rz: 2.5, Re: 0.9, yaw: -2.5 },
+};
+function applyPose(p, t, typing) {
+  spine.rotation.x = p.lean; head.rotation.x = p.hx; head.rotation.y = p.hy; neck.rotation.x = 0;
+  const tap = typing ? 1 : 0;
+  arms.L.sh.rotation.set(p.Lx + tap * 0.05 * Math.sin(t * 23), 0, p.Lz); arms.L.el.rotation.x = p.Le + tap * 0.12 * Math.sin(t * 31);
+  arms.R.sh.rotation.set(p.Rx + tap * 0.05 * Math.sin(t * 19 + 1), 0, p.Rz); arms.R.el.rotation.x = p.Re + tap * 0.12 * Math.sin(t * 27 + 2);
+  chair.rotation.y = p.yaw;
+  if (p.Rz > 1.5) arms.R.el.rotation.z = 0.35 * Math.sin(t * 11); else arms.R.el.rotation.z = 0;
+}
+const mix = (a, b, f) => { const o = {}; for (const key in a) o[key] = lerp(a[key], b[key], f); return o; };
+function poseAt(t, keys) {
+  let i = 0; while (i + 1 < keys.length && t >= keys[i + 1][0]) i++;
+  const [t0, n0] = keys[i]; const prev = i > 0 ? P[keys[i - 1][1]] : P[n0];
+  return mix(prev, P[n0], inOut(k(t, t0, keys[i][2] || 0.45)));
+}
+function camAt(t, keys) {
+  let i = 0; while (i + 1 < keys.length && t >= keys[i + 1][0]) i++;
+  const a = keys[i], b = keys[Math.min(i + 1, keys.length - 1)];
+  const f = b === a ? 0 : inOut(k(t, a[0], b[0] - a[0]));
+  return { pos: new THREE.Vector3(...a[1]).lerp(new THREE.Vector3(...b[1]), f), tgt: new THREE.Vector3(...a[2]).lerp(new THREE.Vector3(...b[2]), f), fov: lerp(a[3], b[3], f) };
+}
+
+/* monitor screen drawing */
+const sc = scrCanvas.getContext("2d");
+const clipImgs = {};
+function rr(x, y, w, h, r) { sc.beginPath(); sc.roundRect(x, y, w, h, r); }
+function drawScreen(t, mode) {
+  const W = 1280, H = 744;
+  if (mode === "editor") {
+    sc.fillStyle = "#14101e"; sc.fillRect(0, 0, W, H);
+    sc.fillStyle = "#1f1830"; sc.fillRect(0, 0, W, 64);
+    sc.fillStyle = "#a99bc4"; sc.font = "500 26px 'Plex Mono'"; sc.fillText("VOD_0312.mp4", 34, 42); sc.fillText("3:00:00", W - 160, 42);
+    sc.fillStyle = "#0b0814"; rr(60, 110, W - 120, 330, 18); sc.fill();
+    sc.fillStyle = "#3a2f55"; sc.font = "900 54px Archivo"; sc.fillText("▶", W / 2 - 20, 300);
+    sc.fillStyle = "#231a37"; rr(60, 480, W - 120, 200, 18); sc.fill();
+    for (let i = 0; i < 220; i++) { const h = 20 + 70 * Math.abs(Math.sin(i * 0.37) * Math.cos(i * 0.11)); sc.fillStyle = "#5a4a80"; sc.fillRect(80 + i * 5.1, 580 - h / 2, 3, h); }
+    const ph = 80 + ((t * 0.37) % 1) * (W - 160); sc.fillStyle = "#ff5ca8"; sc.fillRect(ph, 470, 5, 220);
+  } else {
+    sc.fillStyle = "#fff6ea"; sc.fillRect(0, 0, W, H);
+    sc.fillStyle = "#ff5ca8"; rr(40, 34, 30, 42, 7); sc.fill(); sc.fillStyle = "#1d1534"; sc.font = "900 44px Archivo"; sc.fillText("snipt", 84, 72);
+    sc.fillStyle = "#fff"; rr(60, 120, W - 120, 120, 26); sc.fill(); sc.lineWidth = 5; sc.strokeStyle = "#1d1534"; sc.stroke();
+    sc.fillStyle = "#7fd3ff"; rr(84, 142, 760, 76, 18); sc.fill(); sc.stroke();
+    sc.fillStyle = "#1d1534"; sc.font = "500 30px 'Plex Mono'"; sc.fillText("VOD_0312.mp4 · 3:00:00", 110, 191);
+    sc.fillStyle = "#ff5ca8"; rr(880, 146, 320, 70, 35); sc.fill(); sc.stroke(); sc.fillStyle = "#1d1534"; sc.font = "800 34px Archivo"; sc.fillText("Make shorts", 940, 192);
+    const names = ["1_podcast", "2_gaming", "3_vlog"];
+    names.forEach((n, i) => {
+      const x = 170 + i * 330, y = 280, w = 260, h = 420;
+      const img = clipImgs[n]; sc.fillStyle = "#111"; rr(x, y, w, h, 24); sc.fill(); sc.save(); rr(x, y, w, h, 24); sc.clip();
+      if (img && img.complete) sc.drawImage(img, x, y - 20, w, w * 768 / 432); sc.restore(); sc.lineWidth = 5; rr(x, y, w, h, 24); sc.stroke();
+    });
+  }
+  scrTex.needsUpdate = true;
+}
+
+/* ---------------- timeline wiring ---------------- */
+let TL, W = {}, groups = [], CAMK, POSEK;
+const w = (id, i) => W[id][i];
+const CAP = {
+  budget: ["Month","one","of","clipping.","My","budget?","$20.",""],
+  opus:   ["Everyone","told","me","to","get","OpusClip","","Pro.","That's","$29","a","month."],
+  snipt:  ["Then","I","found","Snipt.","$9.","","Same","300","","minutes."],
+  left:   ["$11","","left."],
+  what:   ["I","drop","in","a","VOD,","and","it","finds","the","best","moments.","Cropped,","captioned,","ready","to","post."],
+  cents:  ["That's","3¢","","a","minute."],
+};
+async function setup(tl) {
+  TL = tl; for (const s of tl.scenes) W[s.id] = s.words.map((x) => x.t);
+  for (const s of tl.scenes) {
+    const caps = CAP[s.id] || s.words.map((x) => x.w); let g = null;
+    s.words.forEach((x, i) => { const txt = caps[i]; if (!txt) return; if (!g) { g = { t0: x.t, words: [] }; groups.push(g); }
+      g.words.push({ txt, t: x.t }); if (/[.,?!]$/.test(txt) || g.words.length >= 4) g = null; });
+  }
+  groups.forEach((g, i) => { const nx = groups[i + 1] ? groups[i + 1].t0 : TL.total; g.t1 = Math.min(nx, g.words[g.words.length - 1].t + 1.0); });
+  const IN0 = w("what", 0) - 0.55, IN1 = w("what", 0) + 0.15;
+  CAMK = [
+    [0,                    [2.1, 1.75, 3.0],  [0, 0.95, -0.2], 38],
+    [w("opus", 0),         [1.25, 1.55, 2.25], [0, 1.0, -0.3], 36],
+    [w("over", 0) - 0.1,   [1.15, 1.5, 2.1],  [0, 1.0, -0.25], 36],
+    [w("over", 2) + 0.2,   [2.7, 1.35, 0.4],  [0, 1.0, 0.32], 40],
+    [w("snipt", 0),        [2.55, 1.3, 0.55], [0, 1.02, 0.3], 40],
+    [w("snipt", 3) + 0.2,  [1.15, 1.5, 2.15], [0, 1.05, -0.15], 36],
+    [w("left", 0) - 0.3,   [1.05, 1.45, 2.0], [0, 1.05, -0.15], 36],
+    [w("left", 0) + 0.15,  [1.5, 1.95, 2.45], [0, 1.15, 0.2], 38],
+    [IN0,                  [1.1, 1.6, 1.85],  [0, 1.1, -0.3], 36],
+    [IN1,                  [0, 1.12, -0.05],  [0, 1.12, -0.6], 34],
+    [w("cents", 0) - 0.2,  [0, 1.12, -0.05],  [0, 1.12, -0.6], 34],
+    [w("cents", 0) + 0.5,  [1.3, 1.6, 2.6],   [0, 1.0, -0.2], 38],
+    [w("cta", 0) - 0.2,    [1.45, 1.55, 2.75], [0, 1.0, -0.1], 38],
+    [w("cta", 0) + 0.6,    [1.9, 1.4, 3.0],   [0, 1.0, 0.3], 36],
+    [TL.total,             [1.6, 1.35, 2.6],  [0, 1.0, 0.3], 36],
+  ];
+  POSEK = [[0, "type"], [w("opus", 5), "lean"], [w("over", 2) - 0.1, "slump", 0.5], [w("snipt", 2), "up", 0.5],
+           [w("left", 0), "fist", 0.35], [w("left", 2) - 0.15, "type", 0.35], [w("cta", 0) - 0.3, "turn", 0.7], [w("cta", 2), "wave", 0.4]];
+  for (const n of ["1_podcast", "2_gaming", "3_vlog"]) { const im = new Image(); im.src = `../jonas-clipper/frames/clips/${n}/0040.jpg`; await im.decode().catch(() => {}); clipImgs[n] = im; }
+}
+const clipN = { im1: ["1_podcast", 166], im2: ["2_gaming", 186], im3: ["3_vlog", 210] };
+async function setClip(id, t, t0) {
+  const [name, n] = clipN[id]; const f = Math.floor(Math.max(0, t - t0) * 30) % n + 1;
+  const src = `../jonas-clipper/frames/clips/${name}/${String(f).padStart(4, "0")}.jpg`; const img = $(id);
+  if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; try { await img.decode(); } catch (e) {} }
+}
+function show(id, t, t0, t1 = 1e9, { r = 0, dy = 60, s0 = 0.85 } = {}) {
+  const el = $(id), p = k(t, t0, 0.5), q = k(t, t1, 0.3);
+  const o = Math.min(1, p * 2.5) * (1 - q);
+  el.style.visibility = o > 0.001 ? "visible" : "hidden"; el.style.opacity = o;
+  el.style.transform = `translateY(${(1 - outBack(p, 1.3)) * dy - 30 * outCubic(q)}px) rotate(${r}deg) scale(${lerp(s0, 1, outBack(p, 1.3))})`;
+}
+
+async function render(t) {
+  const pose = poseAt(t, POSEK);
+  const typing = (t < w("over", 2) - 0.1) || (t > w("left", 2) + 0.3 && t < w("cta", 0) - 0.3);
+  applyPose(pose, t, typing);
+  // breathing
+  spine.position.y = 0.04 + 0.004 * Math.sin(t * 2.2);
+  const c = camAt(t, CAMK); camera.position.copy(c.pos); camera.fov = c.fov; camera.updateProjectionMatrix(); camera.lookAt(c.tgt);
+  // light mood: colder/red-ish when over budget, warm after Snipt
+  const sad = k(t, w("over", 2), 0.5) * (1 - k(t, w("snipt", 2), 0.6));
+  key.color.setRGB(lerp(1, 0.75, sad), lerp(0.78, 0.6, sad), lerp(0.6, 0.85, sad));
+  key.intensity = lerp(34, 16, sad);
+  drawScreen(t, t < w("snipt", 3) ? "editor" : "snipt");
+  renderer.render(scene, camera);
+
+  // inside-the-monitor overlay
+  const IN = w("what", 0) - 0.05, OUT = w("cents", 0) - 0.25;
+  const io = k(t, IN - 0.2, 0.3) * (1 - k(t, OUT, 0.35));
+  const ins = $("inside"); ins.style.visibility = io > 0.001 ? "visible" : "hidden"; ins.style.opacity = io;
+  if (io > 0.001) {
+    const rin = outBack(k(t, IN, 0.6), 1.2);
+    $("res").style.transform = `translateY(${(1 - rin) * 200}px) scale(${0.94 + 0.06 * rin})`;
+    ["p1", "p2", "p3"].forEach((id, i) => { const p = k(t, w("what", 7) - 0.15 + i * 0.13, 0.45);
+      $(id).style.opacity = Math.min(1, p * 2); $(id).style.transform = `translateY(${(1 - outBack(p, 1.4)) * 60}px)`; });
+    [["h1", w("what", 11)], ["h2", w("what", 12)], ["h3", w("what", 13)]].forEach(([id, t0], i) => { const p = k(t, t0 - 0.08, 0.4);
+      $(id).style.opacity = Math.min(1, p * 3); $(id).style.transform = `scale(${lerp(0.4, 1, outBack(p, 2))}) rotate(${i === 1 ? 2 : -2}deg)`; });
+    await Promise.all([setClip("im1", t, IN), setClip("im2", t, IN), setClip("im3", t, IN)]);
+  }
+
+  // floating cards
+  const CLR = w("what", 0) - 0.6;
+  show("c1", t, w("budget", 4) - 0.1, CLR, { r: -3 });
+  show("c2", t, w("opus", 5) - 0.1, w("snipt", 3) - 0.3, { r: 3 });
+  $("c2").querySelector(".strike").style.transform = `scaleX(${outCubic(k(t, w("snipt", 0), 0.35))})`;
+  show("c3", t, w("over", 2) - 0.05, w("snipt", 0) + 0.2, { r: -4 });
+  show("c4", t, w("snipt", 3) - 0.1, CLR, { r: 3 });
+  show("c5", t, w("left", 0) - 0.1, CLR, { r: -4 });
+  show("c6", t, w("cents", 1) - 0.1, w("cta", 0) - 0.1, { r: -2 });
+  show("c7", t, w("cta", 3) - 0.15, 1e9, { r: -2 });
+
+  // captions
+  const g = groups.find((g) => t >= g.t0 - 0.02 && t < g.t1), capEl = $("cap");
+  capEl.className = io > 0.5 ? "light" : "";
+  if (!g) { capEl.innerHTML = ""; capEl.dataset.key = ""; }
+  else {
+    const kk = g.t0.toFixed(3);
+    if (capEl.dataset.key !== kk) { capEl.dataset.key = kk; capEl.innerHTML = g.words.map((x) => `<span>${x.txt}</span>`).join(""); }
+    let cur = -1; g.words.forEach((x, i) => { if (t >= x.t - 0.02) cur = i; });
+    g.words.forEach((x, i) => { const p = k(t, x.t - 0.04, 0.16), s = capEl.children[i];
+      s.style.opacity = p; s.style.transform = `translateY(${(1 - outCubic(p)) * 14}px)`; s.className = i === cur ? "on" : ""; });
+  }
+}
+window.setup = setup; window.render = render; window.ready = true;
+</script>
+</body>
+</html>

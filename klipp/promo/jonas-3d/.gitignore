@@ -1,0 +1,7 @@
+node_modules/
+audio/
+out/
+music/
+sfx/
+*.wav
+*.mp4

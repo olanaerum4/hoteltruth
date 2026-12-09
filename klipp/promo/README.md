@@ -8,6 +8,7 @@ Each folder is one video: `script.json` (lines + voice) → `tts.py` (ElevenLabs
 | --- | --- |
 | `jonas-clipper/` | "Jonas the clipper": OpusClip $29 vs Snipt $9, Liam voice, 1.22× (≈31 s) |
 | `clip-budget/` | "My clipping budget": native notes-style, lo-fi bed, Liam voice (≈24 s) |
+| `jonas-3d/` | 3D Jonas (three.js, built in code: pink hoodie, headset) in his room; same voice as clip-budget (≈24 s). `npm i` first; render.js serves promo/ over http |
 | `story/` | First draft (podcast Jonas), voice only |
 
 Phone clips use the real Snipt example outputs in `web/examples/`. Extract their frames once:

@@ -1,0 +1,15 @@
+{
+  "voice": "TX3LPaxmHKxFdv7VOQHJ",
+  "model": "eleven_multilingual_v2",
+  "speed": 1.22,
+  "scenes": [
+    {"id": "budget", "say": "Month one of clipping. My budget? Twenty dollars."},
+    {"id": "opus",   "say": "Everyone told me to get Opus Clip Pro. That's twenty-nine a month."},
+    {"id": "over",   "say": "So I'm over budget... before my first clip."},
+    {"id": "snipt",  "say": "Then I found Snipt. Nine dollars. Same three hundred minutes."},
+    {"id": "left",   "say": "Eleven dollars left."},
+    {"id": "what",   "say": "I drop in a vod, and it finds the best moments. Cropped, captioned, ready to post."},
+    {"id": "cents",  "say": "That's three cents a minute."},
+    {"id": "cta",    "say": "Starting out too? Comment CLIP."}
+  ]
+}
