@@ -214,3 +214,17 @@ def test_analytics_plausible(migrated_settings, dispatcher):
         assert "script-src 'self'" in csp and "https://plausible.io" in csp.split("script-src")[1]
         assert "https://plausible.io" in csp.split("connect-src")[1].split(";")[0]
     assert "/analytics.js" in c.get("/app.js").text
+
+
+def test_checkout_appearance_uses_only_supported_keys(client):
+    """initCheckoutFormSdk avviser ukjente appearance-nøkler, og da vises ikke skjemaet."""
+    js = client.get("/checkout.js").text
+    block = js.split("const APPEARANCE = {", 1)[1].split("\n};", 1)[0]
+    assert "rules" not in block
+    keys = {line.strip().split(":")[0] for line in block.splitlines() if ":" in line}
+    allowed = {
+        "theme", "labels", "inputs", "variables", "borderRadius", "colorBackground",
+        "colorDanger", "colorPrimary", "colorSuccess", "colorText", "fontFamily",
+        "fontSizeBase", "spacingUnit",
+    }  # fmt: skip
+    assert keys <= allowed, keys - allowed
